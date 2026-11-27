@@ -1,19 +1,8 @@
-type Attempt = { email: string, attempt: number }
+import type { Attempt, TooManyRequests } from "@/lib/auth/form-state"
 
-type TooManyRequests = Attempt & { status: "tooManyRequests", retryAfterSeconds: number }
+type Submitted = Attempt & { email: string }
 
 export type SignInState
-  = | Attempt & { status: "idle" | "incorrect" | "unverified" | "failed" }
-    | TooManyRequests
+  = | Submitted & { status: "idle" | "incorrect" | "unverified" | "failed" }
+    | Submitted & TooManyRequests
     | { status: "signedIn", returnTo: string }
-
-export type ResendState
-  = | { status: "idle" }
-    | Attempt & { status: "sent" | "failed" }
-    | TooManyRequests
-
-export function attemptOf(state: SignInState | ResendState): number {
-  return "attempt" in state
-    ? state.attempt
-    : 0
-}
