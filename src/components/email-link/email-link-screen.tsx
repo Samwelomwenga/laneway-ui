@@ -1,11 +1,11 @@
 "use client"
 
-import type { ActionScreen, LinkPage, PageCopy, Screen } from "@/components/email-link/email-link-copy"
+import type { ActionScreen, PageCopy, Screen } from "@/components/email-link/email-link-copy"
 import type { FieldErrors, LinkOutcome, PasswordField } from "@/lib/auth/link-outcome"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useEffect, useState, useSyncExternalStore } from "react"
-import { COPY, FIELD_COPY, MISSING } from "@/components/email-link/email-link-copy"
+import { startTransition, useActionState, useEffect, useState, useSyncExternalStore } from "react"
+import { FIELD_COPY, MISSING } from "@/components/email-link/email-link-copy"
 import { ResendVerificationForm } from "@/components/email-link/resend-verification-form"
 import { Mascot } from "@/components/mascot"
 import { Button } from "@/components/ui/button"
@@ -13,28 +13,15 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { postAuthMessage } from "@/lib/auth/broadcast"
-import { confirmEmailChange, resetPassword, undoEmailChange, verifyEmail } from "@/lib/auth/email-link-actions"
 import { FALLBACK_ERROR_COPY } from "@/lib/auth/error-copy"
 
-type PressPhase = LinkOutcome["phase"] | "working"
+type LinkAction = (form: FormData) => Promise<LinkOutcome>
 
-type Phase = PressPhase | "unread" | "missing"
+type Phase = LinkOutcome["phase"] | "working" | "unread" | "missing"
 
-type LinkState = Readonly<{
-  phase: PressPhase
-  errors: FieldErrors
-  formError?: string
-  focusOnChange: boolean
-}>
+type ScreenProps = Readonly<{ copy: PageCopy, action: LinkAction }>
 
-type Values = Record<PasswordField, string>
-
-const ACTIONS: Record<LinkPage, (token: string, values: Values) => Promise<LinkOutcome>> = {
-  verify: async token => verifyEmail(token),
-  reset: async (token, { newPassword }) => resetPassword(token, newPassword),
-  confirm: async token => confirmEmailChange(token),
-  undo: async (token, { recentPassword, newPassword }) => undoEmailChange(token, recentPassword, newPassword),
-}
+const READY: LinkOutcome = { phase: "ready", errors: {} }
 
 function tokenInFragment(): string | null {
   const token = new URLSearchParams(location.hash.slice(1)).get("token")
@@ -71,7 +58,7 @@ function notReadOnServer(): undefined {
   return undefined
 }
 
-export function EmailLinkPage({ page }: Readonly<{ page: LinkPage }>) {
+export function EmailLinkScreen({ copy, action }: ScreenProps) {
   const [store] = useState(createLinkTokenStore)
   const token = useSyncExternalStore(store.subscribe, store.read, notReadOnServer)
 
@@ -81,43 +68,30 @@ export function EmailLinkPage({ page }: Readonly<{ page: LinkPage }>) {
   const key = token === undefined || token === null
     ? String(token)
     : `token:${token}`
-  return <LinkScreen key={key} page={page} token={token} />
+  return <LinkScreen key={key} copy={copy} action={action} token={token} />
 }
 
-function LinkScreen({ page, token }: Readonly<{ page: LinkPage, token: string | null | undefined }>) {
-  const copy = COPY[page]
+function LinkScreen({ copy, action, token }: ScreenProps & Readonly<{ token: string | null | undefined }>) {
   const router = useRouter()
-  const [state, setState] = useState<LinkState>({ phase: "ready", errors: {}, focusOnChange: false })
-
-  async function press(values: Values) {
-    if (typeof token !== "string") {
-      return
-    }
-    const errors = emptyFieldErrors(copy, values)
+  const [state, submit, isPending] = useActionState(async (_previous: LinkOutcome, form: FormData): Promise<LinkOutcome> => {
+    const errors = emptyFieldErrors(copy, form)
     if (Object.keys(errors).length > 0) {
-      setState({ phase: "ready", errors, focusOnChange: true })
-      return
+      return { phase: "ready", errors }
     }
-    setState({ phase: "working", errors: {}, focusOnChange: true })
-    const outcome = await ACTIONS[page](token, values)
-    if (page === "verify" && outcome.phase === "done") {
+    const outcome = await action(form)
+    if (outcome.phase === "done" && copy.done === "sign-in-and-go-to-boards") {
       postAuthMessage({ type: "signed-in" })
       router.replace("/")
-      return
     }
-    setState(outcome.phase === "taken" && copy.taken === undefined
-      ? {
-          phase: "ready",
-          errors: {},
-          formError: FALLBACK_ERROR_COPY,
-          focusOnChange: true,
-        }
-      : { errors: {}, ...outcome, focusOnChange: true })
-  }
+    if (outcome.phase === "taken" && copy.taken === undefined) {
+      return { phase: "ready", errors: {}, formError: FALLBACK_ERROR_COPY }
+    }
+    return outcome
+  }, READY)
 
-  const phase = phaseOf(token, state.phase)
+  const phase = phaseOf(token, state, isPending, copy)
   const text = screenText(copy, phase)
-  const acting = phase === "unread" || phase === "ready" || phase === "working"
+  const showsForm = phase === "unread" || phase === "ready" || phase === "working"
 
   return (
     <main className="@container flex min-h-svh flex-col pb-40">
@@ -129,7 +103,9 @@ function LinkScreen({ page, token }: Readonly<{ page: LinkPage, token: string | 
           <EmptyTitle
             level={1}
             key={phase}
-            ref={state.focusOnChange ? focusHeading : undefined}
+            ref={state === READY && !isPending
+              ? undefined
+              : focusHeading}
             tabIndex={-1}
             className="outline-none"
           >
@@ -138,17 +114,38 @@ function LinkScreen({ page, token }: Readonly<{ page: LinkPage, token: string | 
           <EmptyDescription>{text.description}</EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
-          {acting
+          {showsForm
             ? (
                 <>
-                  <LinkForm
-                    copy={copy}
-                    phase={phase}
-                    state={state}
-                    onPress={(values) => {
-                      void press(values)
+                  <form
+                    noValidate
+                    className="flex w-full flex-col gap-form-gap text-left"
+                    onSubmit={(event) => {
+                      event.preventDefault()
+                      if (typeof token !== "string") {
+                        return
+                      }
+                      const form = new FormData(event.currentTarget)
+                      form.set("token", token)
+                      startTransition(() => submit(form))
                     }}
-                  />
+                  >
+                    {copy.fields.length > 0 && (
+                      <FieldGroup>
+                        {copy.fields.map(field => (
+                          <PasswordInput key={field} field={field} error={errorsOf(state)[field]} disabled={isPending} />
+                        ))}
+                      </FieldGroup>
+                    )}
+                    {state.phase === "ready" && state.formError !== undefined && (
+                      <p role="alert" className="text-meta text-destructive">{state.formError}</p>
+                    )}
+                    <Button type="submit" disabled={phase !== "ready"} className="w-full">
+                      {phase === "working"
+                        ? `${copy.ready.working}…`
+                        : copy.ready.button}
+                    </Button>
+                  </form>
                   <p className="text-meta text-muted-foreground">{copy.lifetime}</p>
                 </>
               )
@@ -159,22 +156,30 @@ function LinkScreen({ page, token }: Readonly<{ page: LinkPage, token: string | 
   )
 }
 
-function phaseOf(token: string | null | undefined, pressed: PressPhase): Phase {
+function phaseOf(token: string | null | undefined, state: LinkOutcome, isPending: boolean, copy: PageCopy): Phase {
   if (token === undefined)
     return "unread"
   if (token === null)
     return "missing"
-  return pressed
+  if (isPending || (state.phase === "done" && copy.done === "sign-in-and-go-to-boards"))
+    return "working"
+  return state.phase
+}
+
+function errorsOf(state: LinkOutcome): FieldErrors {
+  return state.phase === "ready"
+    ? state.errors
+    : {}
 }
 
 function focusHeading(element: HTMLHeadingElement | null) {
   element?.focus()
 }
 
-function emptyFieldErrors(copy: PageCopy, values: Values): FieldErrors {
+function emptyFieldErrors(copy: PageCopy, form: FormData): FieldErrors {
   const errors: FieldErrors = {}
   for (const field of copy.fields) {
-    if (values[field] === "") {
+    if (form.get(field) === "") {
       errors[field] = FIELD_COPY[field].empty
     }
   }
@@ -192,7 +197,7 @@ function mascotFor(phase: Phase) {
 }
 
 function outcomeScreen(copy: PageCopy, phase: Phase): ActionScreen | undefined {
-  if (phase === "done")
+  if (phase === "done" && copy.done !== "sign-in-and-go-to-boards")
     return copy.done
   if (phase === "taken")
     return copy.taken
@@ -205,44 +210,6 @@ function screenText(copy: PageCopy, phase: Phase): Screen {
   return phase === "missing"
     ? MISSING
     : outcomeScreen(copy, phase) ?? copy.ready
-}
-
-function LinkForm({ copy, phase, state, onPress }: Readonly<{
-  copy: PageCopy
-  phase: Phase
-  state: LinkState
-  onPress: (values: Values) => void
-}>) {
-  const working = phase === "working"
-
-  return (
-    <form
-      noValidate
-      className="flex w-full flex-col gap-form-gap text-left"
-      onSubmit={(event) => {
-        event.preventDefault()
-        const data = new FormData(event.currentTarget)
-        onPress({
-          recentPassword: String(data.get("recentPassword") ?? ""),
-          newPassword: String(data.get("newPassword") ?? ""),
-        })
-      }}
-    >
-      {copy.fields.length > 0 && (
-        <FieldGroup>
-          {copy.fields.map(field => (
-            <PasswordInput key={field} field={field} error={state.errors[field]} disabled={working} />
-          ))}
-        </FieldGroup>
-      )}
-      {state.formError !== undefined && <p role="alert" className="text-meta text-destructive">{state.formError}</p>}
-      <Button type="submit" disabled={phase !== "ready"} className="w-full">
-        {working
-          ? `${copy.ready.working}…`
-          : copy.ready.button}
-      </Button>
-    </form>
-  )
 }
 
 function PasswordInput({ field, error, disabled }: Readonly<{

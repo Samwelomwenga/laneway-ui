@@ -1,15 +1,16 @@
 "use client"
 
-import { useState } from "react"
+import type { ResendState } from "@/lib/auth/email-link-actions"
+import { startTransition, useActionState } from "react"
 import { Button } from "@/components/ui/button"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { resendVerification } from "@/lib/auth/email-link-actions"
 
-type ResendState = { step: "idle" | "sending" | "sent", error?: string }
+const ASKING: ResendState = { step: "asking" }
 
 export function ResendVerificationForm() {
-  const [state, setState] = useState<ResendState>({ step: "idle" })
+  const [state, submit, isPending] = useActionState(resendVerification, ASKING)
 
   if (state.step === "sent") {
     return (
@@ -19,28 +20,18 @@ export function ResendVerificationForm() {
     )
   }
 
-  const sending = state.step === "sending"
-
-  async function send(email: string) {
-    setState({ step: "sending" })
-    const result = await resendVerification(email)
-    setState(result.sent
-      ? { step: "sent" }
-      : { step: "idle", error: result.error })
-  }
+  const invalid = state.error !== undefined
 
   return (
     <form
       className="flex w-full max-w-sm flex-col gap-3 text-left"
       onSubmit={(event) => {
         event.preventDefault()
-        void send(String(new FormData(event.currentTarget).get("email") ?? ""))
+        const form = new FormData(event.currentTarget)
+        startTransition(() => submit(form))
       }}
     >
-      <Field data-invalid={state.error === undefined
-        ? undefined
-        : true}
-      >
+      <Field data-invalid={invalid ? true : undefined}>
         <FieldLabel htmlFor="resend-email">Email</FieldLabel>
         <Input
           id="resend-email"
@@ -48,15 +39,13 @@ export function ResendVerificationForm() {
           type="email"
           required
           autoComplete="email"
-          disabled={sending}
-          aria-describedby={state.error === undefined
-            ? undefined
-            : "resend-email-error"}
+          disabled={isPending}
+          aria-describedby={invalid ? "resend-email-error" : undefined}
         />
-        {state.error !== undefined && <FieldError id="resend-email-error">{state.error}</FieldError>}
+        {invalid && <FieldError id="resend-email-error">{state.error}</FieldError>}
       </Field>
-      <Button type="submit" disabled={sending}>
-        {sending ? "Sending…" : "Send a new link"}
+      <Button type="submit" disabled={isPending}>
+        {isPending ? "Sending…" : "Send a new link"}
       </Button>
     </form>
   )
