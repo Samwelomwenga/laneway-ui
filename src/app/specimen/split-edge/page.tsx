@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import Link from "next/link"
+import { FooterLink } from "@/components/auth/footer-link"
 import { SplitEdge } from "@/components/split-edge"
 import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -7,10 +7,6 @@ import { Input } from "@/components/ui/input"
 
 export const metadata: Metadata = {
   title: "Split edge · Laneway",
-}
-
-function FooterLink({ href, children }: Readonly<{ href: string, children: React.ReactNode }>) {
-  return <Link className="text-foreground underline underline-offset-4 hover:text-ring" href={href}>{children}</Link>
 }
 
 export default function SplitEdgeSpecimenPage() {
