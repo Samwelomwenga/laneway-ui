@@ -6,11 +6,12 @@ import { Controller, useFormContext } from "react-hook-form"
 import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { describedBy } from "@/lib/auth/form-values"
 
 type PasswordFieldProps<T extends FieldValues> = Readonly<{
   name: Path<T>
   label: string
-  hint: string
+  hint?: string
   autoComplete: string
 }>
 
@@ -32,9 +33,7 @@ export function PasswordField<T extends FieldValues>({ name, label, hint, autoCo
               type={shown ? "text" : "password"}
               autoComplete={autoComplete}
               aria-invalid={fieldState.invalid || undefined}
-              aria-describedby={fieldState.invalid
-                ? `${name}-error ${name}-hint`
-                : `${name}-hint`}
+              aria-describedby={describedBy(name, fieldState.invalid, hint !== undefined)}
             />
             <Button
               type="button"
@@ -46,7 +45,7 @@ export function PasswordField<T extends FieldValues>({ name, label, hint, autoCo
             </Button>
           </div>
           <FieldError id={`${name}-error`}>{fieldState.error?.message}</FieldError>
-          <FieldDescription id={`${name}-hint`}>{hint}</FieldDescription>
+          {hint !== undefined && <FieldDescription id={`${name}-hint`}>{hint}</FieldDescription>}
         </Field>
       )}
     />

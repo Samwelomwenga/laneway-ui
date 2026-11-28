@@ -9,6 +9,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { startTransition, useActionState } from "react"
 import { useForm } from "react-hook-form"
 import { FALLBACK_ERROR_COPY } from "@/lib/auth/error-copy"
+import { formDataOf, serverFieldErrors } from "@/lib/auth/form-values"
 
 export type LinkPhase = "unread" | "missing" | "ready" | "working" | "done" | "dead" | "taken"
 
@@ -37,16 +38,6 @@ type LinkForm<T extends FieldValues, P extends LinkPhase> = Readonly<{
 }>
 
 const UNPRESSED = { phase: "ready", pressed: false } as const
-
-function serverFieldErrors<T extends FieldValues>(errors: Readonly<Record<string, string | undefined>>): FieldErrors<T> | undefined {
-  const entries = Object.entries(errors).map(([field, message]) => [
-    field,
-    { type: "server", message },
-  ])
-  return entries.length > 0
-    ? Object.fromEntries(entries) as FieldErrors<T>
-    : undefined
-}
 
 export function useLinkForm<T extends FieldValues>(options: Options<T> & Readonly<{ canBeTaken: true }>): LinkForm<T, LinkPhase>
 export function useLinkForm<T extends FieldValues>(options: Options<T> & Readonly<{ canBeTaken?: false }>): LinkForm<T, Exclude<LinkPhase, "taken">>
@@ -84,12 +75,7 @@ export function useLinkForm<T extends FieldValues>({ token, schema, defaultValue
       if (token.state !== "present") {
         return
       }
-      const data = new FormData()
-      data.set("token", token.value)
-      for (const [name, value] of Object.entries(values)) {
-        data.set(name, String(value))
-      }
-      startTransition(() => run(data))
+      startTransition(() => run(formDataOf({ ...values, token: token.value })))
     })(event)
   }
 
