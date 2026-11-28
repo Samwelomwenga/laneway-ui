@@ -1,141 +1,118 @@
 "use client"
 
-import { useEffect, useId, useState } from "react"
+import type { UseQueryResult } from "@tanstack/react-query"
+import type { SignUpValues } from "@/app/(public)/sign-up/sign-up-form"
+import { queryOptions, useQuery } from "@tanstack/react-query"
+import { Controller, useFormContext, useWatch } from "react-hook-form"
+import { isUsername, normalizeUsername, USERNAME_COPY } from "@/app/(public)/sign-up/username-copy"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { accountFreeCopy } from "@/lib/auth/error-copy"
 
 const CHECK_DELAY_MS = 400
 
-const USERNAME = /^[a-z0-9][a-z0-9_-]{2,49}$/
-
 type CheckResult = "available" | "taken" | "unchecked"
 
 type UsernameStatus = "idle" | "invalid" | "checking" | CheckResult
 
-/** laneway-api's `Usernames.Normalize`: trim, then lowercase ASCII letters only. */
-function normalize(username: string): string {
-  return username.trim().replaceAll(/[A-Z]/g, letter => letter.toLowerCase())
-}
-
-async function checkUsername(name: string, signal: AbortSignal): Promise<CheckResult> {
-  const response = await fetch(`/data/username-available?${new URLSearchParams({ username: name })}`, {
-    signal,
-    headers: { accept: "application/json" },
-  })
-  if (!response.ok) {
-    return "unchecked"
-  }
-  const body = await response.json() as { data: { available: boolean } | null }
-  return body.data?.available
-    ? "available"
-    : "taken"
-}
-
-function UsernameMessage({ status, id }: Readonly<{ status: UsernameStatus, id: string }>) {
-  if (status === "taken") {
-    return <FieldError id={id}>Someone already has that username. Try another.</FieldError>
-  }
-  if (status === "invalid") {
-    return <FieldError id={id}>Use 3 to 50 of a-z, 0-9, _ and -, starting with a letter or digit.</FieldError>
-  }
-  if (status === "available") {
-    return <FieldDescription id={id} className="text-success">That one's free.</FieldDescription>
-  }
-  if (status === "unchecked") {
-    return <FieldDescription id={id}>{accountFreeCopy.usernameCheckUnavailable}</FieldDescription>
-  }
-  return (
-    <FieldDescription id={id}>
-      {status === "checking"
-        ? "Checking…"
-        : "3 to 50 characters: a-z, 0-9, _ and -."}
-    </FieldDescription>
-  )
-}
-
-type UsernameFieldProps = Readonly<{
-  defaultValue: string
-  refused: { username: string, taken: boolean } | null
-}>
-
-export function UsernameField({ defaultValue, refused }: UsernameFieldProps) {
-  const id = useId()
-  const [username, setUsername] = useState(defaultValue)
-  const [checked, setChecked] = useState<{ name: string, result: CheckResult } | null>(null)
-  const name = normalize(username)
-  const valid = USERNAME.test(name)
-
-  useEffect(() => {
-    if (!valid) {
-      return
-    }
-    const controller = new AbortController()
-    const timer = setTimeout(() => {
-      checkUsername(name, controller.signal)
-        .then(result => setChecked({ name, result }))
-        .catch(() => {
-          if (!controller.signal.aborted) {
-            setChecked({ name, result: "unchecked" })
-          }
-        })
-    }, CHECK_DELAY_MS)
-    return () => {
+async function wait(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, ms)
+    signal.addEventListener("abort", () => {
       clearTimeout(timer)
-      controller.abort()
-    }
-  }, [name, valid])
-
-  const status = usernameStatus({
-    name,
-    valid,
-    checked,
-    refused: refused && {
-      ...refused,
-      username: normalize(refused.username),
-    },
+      reject(signal.reason)
+    }, { once: true })
   })
-
-  return (
-    <Field>
-      <FieldLabel htmlFor={id}>Username</FieldLabel>
-      <Input
-        id={id}
-        name="username"
-        autoComplete="username"
-        autoCapitalize="none"
-        spellCheck={false}
-        required
-        value={username}
-        onChange={event => setUsername(event.target.value)}
-        aria-invalid={status === "taken" || status === "invalid" || undefined}
-        aria-describedby={`${id}-message`}
-      />
-      <UsernameMessage status={status} id={`${id}-message`} />
-    </Field>
-  )
 }
 
-type StatusInputs = {
-  name: string
-  valid: boolean
-  checked: { name: string, result: CheckResult } | null
-  refused: { username: string, taken: boolean } | null
+function usernameAvailability(name: string) {
+  return queryOptions({
+    queryKey: ["username-available", name],
+    queryFn: async ({ signal }): Promise<CheckResult> => {
+      await wait(CHECK_DELAY_MS, signal)
+      const response = await fetch(`/data/username-available?${new URLSearchParams({ username: name })}`, {
+        signal,
+        headers: { accept: "application/json" },
+      })
+      if (!response.ok) {
+        return "unchecked"
+      }
+      const body = await response.json() as { data: { available: boolean } | null }
+      return body.data?.available
+        ? "available"
+        : "taken"
+    },
+    enabled: isUsername(name),
+    retry: false,
+    staleTime: 30_000,
+  })
 }
 
-function usernameStatus({ name, valid, checked, refused }: StatusInputs): UsernameStatus {
-  if (refused?.username === name) {
-    return refused.taken
-      ? "taken"
-      : "invalid"
-  }
+function usernameStatus(name: string, check: UseQueryResult<CheckResult>): UsernameStatus {
   if (name === "") {
     return "idle"
   }
-  if (!valid) {
+  if (!isUsername(name)) {
     return "invalid"
   }
-  return checked?.name === name
-    ? checked.result
-    : "checking"
+  switch (check.status) {
+    case "pending":
+      return "checking"
+    case "error":
+      return "unchecked"
+    case "success":
+      return check.data
+  }
+}
+
+function UsernameMessage({ status, id }: Readonly<{ status: UsernameStatus, id: string }>) {
+  switch (status) {
+    case "taken":
+      return <FieldError id={id}>{USERNAME_COPY.taken}</FieldError>
+    case "invalid":
+      return <FieldError id={id}>{USERNAME_COPY.format}</FieldError>
+    case "available":
+      return <FieldDescription id={id} className="text-success">{USERNAME_COPY.available}</FieldDescription>
+    case "unchecked":
+      return <FieldDescription id={id}>{accountFreeCopy.usernameCheckUnavailable}</FieldDescription>
+    case "checking":
+      return <FieldDescription id={id}>{USERNAME_COPY.checking}</FieldDescription>
+    case "idle":
+      return <FieldDescription id={id}>{USERNAME_COPY.hint}</FieldDescription>
+  }
+}
+
+export function UsernameField() {
+  const { control } = useFormContext<SignUpValues>()
+  const name = normalizeUsername(useWatch({ control, name: "username" }))
+  const check = useQuery(usernameAvailability(name))
+  const status = usernameStatus(name, check)
+  const messageId = "username-message"
+
+  return (
+    <Controller
+      control={control}
+      name="username"
+      render={({ field, fieldState }) => {
+        const invalid = fieldState.invalid || status === "taken" || status === "invalid"
+        return (
+          <Field data-invalid={invalid || undefined}>
+            <FieldLabel htmlFor="username">Username</FieldLabel>
+            <Input
+              {...field}
+              id="username"
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              aria-invalid={invalid || undefined}
+              aria-describedby={messageId}
+            />
+            {fieldState.error
+              ? <FieldError id={messageId}>{fieldState.error.message}</FieldError>
+              : <UsernameMessage status={status} id={messageId} />}
+          </Field>
+        )
+      }}
+    />
+  )
 }

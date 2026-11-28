@@ -1,4 +1,4 @@
-import type { SignUpState } from "@/app/(public)/sign-up/sign-up-state"
+import type { SignUpState } from "@/app/(public)/sign-up/actions"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { signUp } from "@/app/(public)/sign-up/actions"
 
@@ -6,16 +6,10 @@ vi.hoisted(() => {
   vi.stubEnv("LANEWAY_API_URL", "http://api.test:8080")
 })
 
-const incoming = new Headers({ "cf-connecting-ip": "203.0.113.9", "accept-language": "fr-KE,fr;q=0.9,en;q=0.8" })
+const incoming = new Headers({ "cf-connecting-ip": "203.0.113.9" })
 
 vi.mock("next/headers", () => ({
   headers: async () => incoming,
-}))
-
-vi.mock("next/navigation", () => ({
-  redirect: (url: string) => {
-    throw new Error(`redirect ${url}`)
-  },
 }))
 
 function apiReply(status: number, errors: { field: string | null, code: string }[] = [], init: ResponseInit = {}) {
@@ -38,19 +32,14 @@ function form(fields: Record<string, string>): FormData {
 
 const idle: SignUpState = { status: "idle", attempt: 0 }
 
-const entered = {
+const fromTheBrowser = {
   firstName: "Sam",
   lastName: "Otieno",
   username: "sam-o",
   email: "sam@laneway.test",
-}
-
-const fromTheBrowser = {
-  ...entered,
   password: "correct horse battery",
   language: "sw-KE",
   timeZone: "Africa/Nairobi",
-  navigation: "client",
 }
 
 const fetchMock = vi.fn<typeof fetch>()
@@ -79,18 +68,10 @@ describe("signUp", () => {
     const sent = new Request(input, init)
     expect(sent.url).toBe("http://api.test:8080/api/v1/auth/sign-up")
     expect(sent.method).toBe("POST")
-    await expect(sentBody()).resolves.toEqual({
-      firstName: "Sam",
-      lastName: "Otieno",
-      username: "sam-o",
-      email: "sam@laneway.test",
-      password: "correct horse battery",
-      language: "sw-KE",
-      timeZone: "Africa/Nairobi",
-    })
+    await expect(sentBody()).resolves.toEqual(fromTheBrowser)
   })
 
-  it("returns the email on a 202 when the page navigates on the client", async () => {
+  it("returns the email on a 202", async () => {
     fetchMock.mockResolvedValue(apiReply(202))
 
     await expect(signUp(idle, form(fromTheBrowser)))
@@ -98,15 +79,7 @@ describe("signUp", () => {
       .toEqual({ status: "sent", email: "sam@laneway.test" })
   })
 
-  it("redirects to check your email on a 202 when the form posted without JavaScript", async () => {
-    fetchMock.mockResolvedValue(apiReply(202))
-    const { language: _, timeZone: __, navigation: ___, ...nativeFields } = fromTheBrowser
-
-    await expect(signUp(idle, form(nativeFields))).rejects.toThrow("redirect /check-your-email")
-    await expect(sentBody()).resolves.toEqual(expect.objectContaining({ language: "fr-KE", timeZone: "UTC" }))
-  })
-
-  it("keeps what the user typed, except the password, and marks a taken username on a 409", async () => {
+  it("puts the taken copy on the username on a 409", async () => {
     fetchMock.mockResolvedValue(apiReply(409, [
       { field: "username", code: "duplicate" },
     ]))
@@ -116,26 +89,49 @@ describe("signUp", () => {
       .toEqual({
         status: "rejected",
         attempt: 1,
-        values: entered,
-        errors: [
-          { field: "username", code: "duplicate" },
-        ],
+        errors: { username: "Someone already has that username. Try another." },
       })
   })
 
-  it("passes the password policy codes on a 400", async () => {
+  it("puts the format copy on the username for any other username code", async () => {
+    fetchMock.mockResolvedValue(apiReply(400, [
+      { field: "username", code: "invalidFormat" },
+    ]))
+
+    await expect(signUp(idle, form(fromTheBrowser)))
+      .resolves
+      .toEqual(expect.objectContaining({
+        errors: { username: "Use 3 to 50 of a-z, 0-9, _ and -, starting with a letter or digit." },
+      }))
+  })
+
+  it("puts the password policy copy on the password on a 400", async () => {
     fetchMock.mockResolvedValue(apiReply(400, [
       { field: "password", code: "containsContextWord" },
     ]))
 
     await expect(signUp(idle, form(fromTheBrowser)))
       .resolves
-      .toEqual(expect.objectContaining({
+      .toEqual({
         status: "rejected",
-        errors: [
-          { field: "password", code: "containsContextWord" },
-        ],
-      }))
+        attempt: 1,
+        errors: { password: "Use a stronger password. Leave out your username, the part of your email before the @, and the word laneway." },
+      })
+  })
+
+  it("adds a form error for a code on a field the form can't place", async () => {
+    fetchMock.mockResolvedValue(apiReply(400, [
+      { field: "timeZone", code: "invalid" },
+    ]))
+
+    await expect(signUp(idle, form(fromTheBrowser)))
+      .resolves
+      .toEqual({
+        status: "rejected",
+        attempt: 1,
+        errors: {},
+        formError: "Something went wrong. Try again.",
+      })
   })
 
   it("passes Retry-After on a 429", async () => {
@@ -146,14 +142,12 @@ describe("signUp", () => {
     await expect(signUp({
       status: "tooManyRequests",
       attempt: 2,
-      values: entered,
       retryAfterSeconds: 60,
     }, form(fromTheBrowser)))
       .resolves
       .toEqual({
         status: "tooManyRequests",
         attempt: 3,
-        values: entered,
         retryAfterSeconds: 300,
       })
   })
@@ -163,6 +157,6 @@ describe("signUp", () => {
 
     await expect(signUp(idle, form(fromTheBrowser)))
       .resolves
-      .toEqual({ status: "failed", attempt: 1, values: entered })
+      .toEqual({ status: "failed", attempt: 1 })
   })
 })
