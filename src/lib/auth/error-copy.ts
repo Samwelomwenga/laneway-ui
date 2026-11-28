@@ -5,7 +5,7 @@ export type ApiError = {
   message: string
 }
 
-const FALLBACK = "Something went wrong. Try again."
+export const FALLBACK_ERROR_COPY = "Something went wrong. Try again."
 
 const COPY_BY_CODE = new Map([
   ["invalidCredentials", "Those credentials are incorrect. Give it another go."],
@@ -22,9 +22,9 @@ export function copyForError({ field, code }: Pick<ApiError, "field" | "code">):
   if (code === "duplicate") {
     return field === "newEmail"
       ? "Another user already signs in with that email."
-      : FALLBACK
+      : FALLBACK_ERROR_COPY
   }
-  return COPY_BY_CODE.get(code) ?? FALLBACK
+  return COPY_BY_CODE.get(code) ?? FALLBACK_ERROR_COPY
 }
 
 // Matches laneway-api's `SignInBlock`: a block every `FailuresPerStep` failures, capped at `LongestBlock`.
