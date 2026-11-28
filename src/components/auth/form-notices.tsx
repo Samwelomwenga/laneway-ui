@@ -2,7 +2,7 @@
 
 import { Notice } from "@/components/auth/notice"
 import { useCountdown } from "@/hooks/use-countdown"
-import { copyForError, tooManyRequestsCopy } from "@/lib/auth/error-copy"
+import { FALLBACK_ERROR_COPY, tooManyRequestsCopy } from "@/lib/auth/error-copy"
 
 export function TooManyRequestsNotice({ seconds, attempt }: Readonly<{ seconds: number, attempt: number }>) {
   const left = useCountdown(seconds, attempt)
@@ -13,5 +13,5 @@ export function TooManyRequestsNotice({ seconds, attempt }: Readonly<{ seconds: 
 }
 
 export function FailedNotice() {
-  return <Notice tone="error" className="mt-section-gap">{copyForError({ field: null, code: "unknown" })}</Notice>
+  return <Notice tone="error" className="mt-section-gap">{FALLBACK_ERROR_COPY}</Notice>
 }
