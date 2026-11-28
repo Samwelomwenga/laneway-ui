@@ -1,26 +1,33 @@
 "use client"
 
-import type { SignInState } from "@/app/(public)/sign-in/sign-in-state"
-import type { ResendState } from "@/lib/auth/form-state"
+import type { SignInState } from "@/app/(public)/sign-in/actions"
+import { zodResolver } from "@hookform/resolvers/zod"
 import { useRouter } from "next/navigation"
-import { useActionState, useEffect, useId } from "react"
+import { startTransition, useActionState, useEffect } from "react"
+import { FormProvider, useForm } from "react-hook-form"
+import { z } from "zod"
 import { signIn } from "@/app/(public)/sign-in/actions"
-import { SignInNoticeView } from "@/app/(public)/sign-in/sign-in-notice-view"
-import { StoredSignInNotice } from "@/app/(public)/sign-in/stored-sign-in-notice"
+import { SignInNotice } from "@/app/(public)/sign-in/sign-in-notice"
 import { FooterLink } from "@/components/auth/footer-link"
 import { FailedNotice, TooManyRequestsNotice } from "@/components/auth/form-notices"
 import { Notice } from "@/components/auth/notice"
-import { PasswordInput } from "@/components/auth/password-input"
-import { ResendForm } from "@/components/auth/resend-form"
-import { ClientOnly } from "@/components/client-only"
+import { PasswordField } from "@/components/auth/password-field"
+import { ResendVerificationButton } from "@/components/auth/resend-verification-button"
+import { TextField } from "@/components/auth/text-field"
 import { Button } from "@/components/ui/button"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { FieldGroup } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { useHydrated } from "@/hooks/use-hydrated"
 import { postAuthMessage, subscribeToAuthMessages } from "@/lib/auth/broadcast"
 import { copyForError, signInBlockHint } from "@/lib/auth/error-copy"
-import { resendVerification } from "@/lib/auth/resend-verification"
-import { signInNotice } from "@/lib/auth/sign-in-notice"
+import { emailField } from "@/lib/auth/form-fields"
+import { formDataOf } from "@/lib/auth/form-values"
+
+const SIGN_IN_FIELDS = z.object({
+  email: emailField,
+  password: z.string().min(1, { error: "Enter your password." }),
+})
+
+const IDLE: SignInState = { status: "idle", email: "", attempt: 0 }
 
 type SignInFormProps = Readonly<{
   returnTo: string
@@ -29,11 +36,25 @@ type SignInFormProps = Readonly<{
 
 export function SignInForm({ returnTo, sessionEnded }: SignInFormProps) {
   const router = useRouter()
-  const emailId = useId()
-  const passwordId = useId()
-  const [state, signInAction, pending] = useActionState(signIn, { status: "idle", email: "", attempt: 0 })
-  const [resendState, resendAction, resendPending] = useActionState(resendVerification, { status: "idle" })
-  const hydrated = useHydrated()
+  const [nativeState, nativeAction] = useActionState(signIn, IDLE)
+  const [state, run, pending] = useActionState(async (previous: SignInState, data: FormData) => {
+    const next = await signIn(previous, data)
+    if (next.status === "signedIn") {
+      postAuthMessage({ type: "signed-in" })
+      router.replace(next.returnTo)
+    }
+    return next
+  }, nativeState)
+
+  const form = useForm({
+    resolver: zodResolver(SIGN_IN_FIELDS),
+    defaultValues: {
+      email: nativeState.status === "signedIn"
+        ? ""
+        : nativeState.email,
+      password: "",
+    },
+  })
 
   useEffect(() => subscribeToAuthMessages((message) => {
     if (message.type === "signed-in") {
@@ -41,105 +62,70 @@ export function SignInForm({ returnTo, sessionEnded }: SignInFormProps) {
     }
   }), [])
 
-  useEffect(() => {
-    if (state.status === "signedIn") {
-      postAuthMessage({ type: "signed-in" })
-      router.replace(state.returnTo)
-    }
-  }, [state, router])
-
-  const email = "email" in state
-    ? state.email
-    : ""
+  const busy = pending || state.status === "signedIn"
 
   return (
     <>
       <SignInNotice sessionEnded={sessionEnded} />
       <SignInResult state={state} />
-      <UnverifiedNotice signInState={state} resendState={resendState} resendAction={resendAction} resendPending={resendPending} />
-      <form action={signInAction} className="mt-section-gap">
-        <input type="hidden" name="returnTo" value={returnTo} />
-        {hydrated && <input type="hidden" name="navigation" value="client" />}
-        <FieldGroup>
-          <Field>
-            <FieldLabel htmlFor={emailId}>Email</FieldLabel>
-            <Input id={emailId} name="email" type="email" autoComplete="email" required defaultValue={email} />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor={passwordId}>Password</FieldLabel>
-            <PasswordInput id={passwordId} name="password" autoComplete="current-password" required />
-          </Field>
-          <Button type="submit" className="w-full" disabled={pending || state.status === "signedIn"}>
-            {pending || state.status === "signedIn"
-              ? "One moment…"
-              : "Sign in"}
-          </Button>
-        </FieldGroup>
-      </form>
+      <FormProvider {...form}>
+        <form
+          noValidate
+          action={nativeAction}
+          className="mt-section-gap"
+          onSubmit={(event) => {
+            void form.handleSubmit((values) => {
+              startTransition(() => run(formDataOf({ ...values, returnTo, navigation: "client" })))
+            })(event)
+          }}
+        >
+          {/* Not `signIn.bind(null, returnTo)`: on Next 16.4 a bound action never finishes the page after a failed native post. */}
+          <Input type="hidden" name="returnTo" value={returnTo} />
+          <FieldGroup>
+            <TextField name="email" label="Email" type="email" autoComplete="email" />
+            <PasswordField name="password" label="Password" autoComplete="current-password" />
+            <Button type="submit" className="w-full" disabled={busy}>
+              {busy
+                ? "One moment…"
+                : "Sign in"}
+            </Button>
+          </FieldGroup>
+        </form>
+      </FormProvider>
     </>
   )
 }
 
-function SignInNotice({ sessionEnded }: Readonly<{ sessionEnded: boolean }>) {
-  const serverNotice = signInNotice({ sessionEnded, kicked: null, lost: [] })
-  return (
-    <ClientOnly fallback={serverNotice && <SignInNoticeView notice={serverNotice} />}>
-      <StoredSignInNotice sessionEnded={sessionEnded} />
-    </ClientOnly>
-  )
-}
-
 function SignInResult({ state }: Readonly<{ state: SignInState }>) {
-  if (state.status === "incorrect") {
-    return (
-      <Notice tone="error" className="mt-section-gap">
-        {copyForError({ field: null, code: "invalidCredentials" })}
-        <span className="mt-1.5 block text-meta text-muted-foreground">
-          {signInBlockHint.text}
+  switch (state.status) {
+    case "incorrect":
+      return (
+        <Notice tone="error" className="mt-section-gap">
+          {copyForError({ field: null, code: "invalidCredentials" })}
+          <span className="mt-1.5 block text-meta text-muted-foreground">
+            {signInBlockHint.text}
+            {" "}
+            <FooterLink href={signInBlockHint.link.href}>{signInBlockHint.link.text}</FooterLink>
+          </span>
+        </Notice>
+      )
+    case "unverified":
+      return (
+        <Notice className="mt-section-gap">
+          Confirm your email first. Open the link we sent to
           {" "}
-          <FooterLink href={signInBlockHint.link.href}>{signInBlockHint.link.text}</FooterLink>
-        </span>
-      </Notice>
-    )
+          <strong className="font-semibold">{state.email}</strong>
+          {" "}
+          when you signed up.
+          <ResendVerificationButton key={state.email} email={state.email} className="mt-2" />
+        </Notice>
+      )
+    case "tooManyRequests":
+      return <TooManyRequestsNotice seconds={state.retryAfterSeconds} attempt={state.attempt} />
+    case "failed":
+      return <FailedNotice />
+    case "idle":
+    case "signedIn":
+      return null
   }
-  if (state.status === "tooManyRequests") {
-    return <TooManyRequestsNotice seconds={state.retryAfterSeconds} attempt={state.attempt} />
-  }
-  if (state.status === "failed") {
-    return <FailedNotice />
-  }
-  return null
-}
-
-type UnverifiedNoticeProps = Readonly<{
-  signInState: SignInState
-  resendState: ResendState
-  resendAction: (formData: FormData) => void
-  resendPending: boolean
-}>
-
-function emailAwaitingVerification(signInState: SignInState, resendState: ResendState): string | null {
-  if (resendState.status !== "idle") {
-    return resendState.email
-  }
-  return signInState.status === "unverified"
-    ? signInState.email
-    : null
-}
-
-function UnverifiedNotice({ signInState, resendState, resendAction, resendPending }: UnverifiedNoticeProps) {
-  const email = emailAwaitingVerification(signInState, resendState)
-  if (email === null) {
-    return null
-  }
-  return (
-    <Notice className="mt-section-gap">
-      Confirm your email first. Open the link we sent to
-      {" "}
-      <strong className="font-semibold">{email}</strong>
-      {" "}
-      when you signed up.
-      <ResendForm email={email} state={resendState} action={resendAction} pending={resendPending} className="mt-2" />
-    </Notice>
-  )
 }

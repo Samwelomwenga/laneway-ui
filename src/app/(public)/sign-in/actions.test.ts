@@ -1,4 +1,4 @@
-import type { SignInState } from "@/app/(public)/sign-in/sign-in-state"
+import type { SignInState } from "@/app/(public)/sign-in/actions"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { signIn } from "@/app/(public)/sign-in/actions"
 
@@ -113,6 +113,16 @@ describe("signIn", () => {
     await expect(signIn(idle, form(credentials)))
       .resolves
       .toEqual({ status: "unverified", email: "sam@laneway.test", attempt: 1 })
+  })
+
+  it("treats a 403 without emailNotVerified as a generic failure", async () => {
+    fetchMock.mockResolvedValue(apiReply(403, [
+      { field: null, code: "forbidden" },
+    ]))
+
+    await expect(signIn(idle, form(credentials)))
+      .resolves
+      .toEqual({ status: "failed", email: "sam@laneway.test", attempt: 1 })
   })
 
   it("passes Retry-After on a 429", async () => {

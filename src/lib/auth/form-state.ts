@@ -2,9 +2,9 @@ export type Attempt = { attempt: number }
 
 export type TooManyRequests = { status: "tooManyRequests", retryAfterSeconds: number }
 
-export type EmailRequestState = Attempt & { email: string } & ({ status: "sent" | "failed" } | TooManyRequests)
+export type EmailLinkReply = { status: "sent" | "failed" } | TooManyRequests
 
-export type ResendState = { status: "idle" } | EmailRequestState
+export type EmailRequestState = Attempt & { email: string } & EmailLinkReply
 
 export type FormState = { status: string } & Partial<Attempt>
 

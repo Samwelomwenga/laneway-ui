@@ -1,18 +1,20 @@
 "use server"
 
 import type { ApiReply } from "@/lib/api/client"
+import type { EmailLinkReply } from "@/lib/auth/form-state"
 import type { LinkOutcome } from "@/lib/auth/link-outcome"
 import { cookies, headers } from "next/headers"
 import { callApi } from "@/lib/api/client"
 import { relayApiCookies } from "@/lib/api/relay"
-import { FALLBACK_ERROR_COPY, tooManyRequestsCopy } from "@/lib/auth/error-copy"
+import { FALLBACK_ERROR_COPY } from "@/lib/auth/error-copy"
+import { formString, sendEmailLink } from "@/lib/auth/form-reply"
 import { linkOutcome } from "@/lib/auth/link-outcome"
 
 const UNREACHABLE: LinkOutcome = { phase: "ready", errors: {}, formError: FALLBACK_ERROR_COPY }
 
 export async function verifyEmail(form: FormData): Promise<LinkOutcome> {
   const reply = await post("/api/v1/auth/verify-email", {
-    token: field(form, "token"),
+    token: formString(form, "token"),
   })
   if (reply === null) {
     return UNREACHABLE
@@ -26,48 +28,27 @@ export async function verifyEmail(form: FormData): Promise<LinkOutcome> {
 
 export async function resetPassword(form: FormData): Promise<LinkOutcome> {
   return submitLink("/api/v1/auth/reset-password", {
-    token: field(form, "token"),
-    newPassword: field(form, "newPassword"),
+    token: formString(form, "token"),
+    newPassword: formString(form, "newPassword"),
   })
 }
 
 export async function confirmEmailChange(form: FormData): Promise<LinkOutcome> {
   return submitLink("/api/v1/auth/confirm-email-change", {
-    token: field(form, "token"),
+    token: formString(form, "token"),
   })
 }
 
 export async function undoEmailChange(form: FormData): Promise<LinkOutcome> {
   return submitLink("/api/v1/auth/undo-email-change", {
-    token: field(form, "token"),
-    recentPassword: field(form, "recentPassword"),
-    newPassword: field(form, "newPassword"),
+    token: formString(form, "token"),
+    recentPassword: formString(form, "recentPassword"),
+    newPassword: formString(form, "newPassword"),
   })
 }
 
-export type ResendState = { step: "asking", error?: string } | { step: "sent" }
-
-export async function resendVerification(_previous: ResendState, form: FormData): Promise<ResendState> {
-  const reply = await post("/api/v1/auth/resend-verification", {
-    email: field(form, "email"),
-  })
-  if (reply?.status === 202) {
-    return { step: "sent" }
-  }
-  if (reply?.status === 429 && reply.retryAfterSeconds !== null) {
-    return {
-      step: "asking",
-      error: tooManyRequestsCopy(reply.retryAfterSeconds),
-    }
-  }
-  return { step: "asking", error: FALLBACK_ERROR_COPY }
-}
-
-function field(form: FormData, name: string): string {
-  const value = form.get(name)
-  return typeof value === "string"
-    ? value
-    : ""
+export async function resendVerification(email: string): Promise<EmailLinkReply> {
+  return sendEmailLink("/api/v1/auth/resend-verification", email)
 }
 
 async function submitLink(path: string, body: Record<string, string>): Promise<LinkOutcome> {

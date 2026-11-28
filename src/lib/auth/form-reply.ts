@@ -1,8 +1,7 @@
 import type { ApiReply } from "@/lib/api/client"
-import type { EmailRequestState, FormState } from "@/lib/auth/form-state"
+import type { EmailLinkReply } from "@/lib/auth/form-state"
 import { headers } from "next/headers"
 import { callApi } from "@/lib/api/client"
-import { attemptOf } from "@/lib/auth/form-state"
 import "server-only"
 
 const DEFAULT_RETRY_AFTER_SECONDS = 60
@@ -20,17 +19,18 @@ export function formString(formData: FormData, name: string): string {
     : ""
 }
 
-export async function sendEmailLink(path: string, email: string, previous: FormState): Promise<EmailRequestState> {
-  const reply = await callApi(path, {
-    method: "POST",
-    body: { email },
-    incoming: await headers(),
-  })
-  return {
-    email,
-    attempt: attemptOf(previous) + 1,
-    ...(reply.status === 202
-      ? { status: "sent" } as const
-      : tooManyRequestsOr(reply, "failed")),
+export async function sendEmailLink(path: string, email: string): Promise<EmailLinkReply> {
+  try {
+    const reply = await callApi(path, {
+      method: "POST",
+      body: { email },
+      incoming: await headers(),
+    })
+    return reply.status === 202
+      ? { status: "sent" }
+      : tooManyRequestsOr(reply, "failed")
+  }
+  catch {
+    return { status: "failed" }
   }
 }

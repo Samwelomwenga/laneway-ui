@@ -1,4 +1,4 @@
-import type { ForgotPasswordState } from "@/app/(public)/forgot-password/forgot-password-state"
+import type { ForgotPasswordState } from "@/app/(public)/forgot-password/actions"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { requestPasswordReset } from "@/app/(public)/forgot-password/actions"
 

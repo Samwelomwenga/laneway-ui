@@ -1,8 +1,16 @@
 "use server"
 
-import type { ForgotPasswordState } from "@/app/(public)/forgot-password/forgot-password-state"
+import type { Attempt, EmailRequestState } from "@/lib/auth/form-state"
 import { formString, sendEmailLink } from "@/lib/auth/form-reply"
+import { attemptOf } from "@/lib/auth/form-state"
+
+export type ForgotPasswordState = Attempt & { email: string, status: "idle" } | EmailRequestState
 
 export async function requestPasswordReset(previous: ForgotPasswordState, formData: FormData): Promise<ForgotPasswordState> {
-  return sendEmailLink("/api/v1/auth/forgot-password", formString(formData, "email"), previous)
+  const email = formString(formData, "email")
+  return {
+    email,
+    attempt: attemptOf(previous) + 1,
+    ...await sendEmailLink("/api/v1/auth/forgot-password", email),
+  }
 }
