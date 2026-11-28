@@ -8,9 +8,9 @@ export type LinkReply = {
 
 const PASSWORD_FIELDS = ["recentPassword", "newPassword"] as const
 
-export type PasswordField = typeof PASSWORD_FIELDS[number]
+type PasswordField = typeof PASSWORD_FIELDS[number]
 
-export type FieldErrors = Partial<Record<PasswordField, string>>
+type FieldErrors = Partial<Record<PasswordField, string>>
 
 export type LinkOutcome
   = | { phase: "done" }
