@@ -35,15 +35,18 @@ export function MascotStill({ file, size, className }: MascotBoxProps & Readonly
     loading: "eager",
   })
   return (
-    // eslint-disable-next-line next/no-img-element -- next/image builds srcset widths from its own size list and drops a srcSet prop, so it can't point each width at its own folder.
-    <img
-      {...props}
-      alt=""
-      aria-hidden
-      srcSet={widths.map(width => `/mascot/${width}/${file} ${width}w`).join(", ")}
-      sizes={sizes}
-      className={cn(boxClassName, className)}
-      src={src}
-    />
+    <picture className="contents">
+      <source
+        srcSet={widths.map(width => `/mascot/${width}/${file} ${width}w`).join(", ")}
+        sizes={sizes}
+      />
+      <img
+        {...props}
+        alt=""
+        aria-hidden
+        className={cn(boxClassName, className)}
+        src={src}
+      />
+    </picture>
   )
 }
