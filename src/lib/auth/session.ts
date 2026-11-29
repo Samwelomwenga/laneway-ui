@@ -16,6 +16,10 @@ export type Profile = {
   profilePictureUrl: string | null
 }
 
+export function fullName({ firstName, lastName }: Pick<Profile, "firstName" | "lastName">): string {
+  return `${firstName} ${lastName}`.trim()
+}
+
 export const verifySession = cache(async (): Promise<Profile | null> => {
   const reply = await callApi<Profile>("/api/v1/profile", { incoming: await headers() })
   if (reply.status === 401) {

@@ -510,6 +510,8 @@ Cobble, a small matte pebble creature. It appears only on screens that would oth
 | Email-link page, ready or working                   | neutral base, waiting while working | still                     | hero                         |
 | Email-link page, done                               | pleased                             | still                     | hero                         |
 | Email-link page, any failure                        | puzzled                             | still                     | hero                         |
+| Signed out                                          | inviting                            | still                     | hero                         |
+| Left Laneway                                        | neutral base                        | still                     | hero                         |
 
 - 404 and "can't read this board" share one screen, so the app never reveals that a private board exists.
 - Stills are transparent PNGs, named like `cobble-pleased.png`. The one clip is WebM with an HEVC fallback for Safari. It plays once in under 5 seconds and rests on its last frame. Nothing loops.

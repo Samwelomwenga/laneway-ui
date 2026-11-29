@@ -3,7 +3,6 @@
 import { DashboardSquare01Icon } from "@hugeicons/core-free-icons"
 import Link from "next/link"
 import { Icon } from "@/components/icon"
-import { ModeToggle } from "@/components/mode-toggle"
 import {
   Sidebar,
   SidebarContent,
@@ -19,7 +18,13 @@ import {
 
 export type SidebarBoard = { id: string, name: string, href: string }
 
-export function AppSidebar({ boards, currentBoardId }: Readonly<{ boards: SidebarBoard[], currentBoardId?: string }>) {
+type AppSidebarProps = Readonly<{
+  boards: SidebarBoard[]
+  currentBoardId?: string
+  footer?: React.ReactNode
+}>
+
+export function AppSidebar({ boards, currentBoardId, footer }: AppSidebarProps) {
   const { setOpenMobile } = useSidebar()
 
   return (
@@ -50,9 +55,7 @@ export function AppSidebar({ boards, currentBoardId }: Readonly<{ boards: Sideba
           </SidebarGroup>
         )}
       </SidebarContent>
-      <SidebarFooter>
-        <ModeToggle />
-      </SidebarFooter>
+      {footer !== undefined && <SidebarFooter>{footer}</SidebarFooter>}
     </Sidebar>
   )
 }

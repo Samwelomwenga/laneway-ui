@@ -12,7 +12,7 @@ export const STILL_EXPRESSIONS = [
   "pleased",
 ] as const
 
-type StillExpression = typeof STILL_EXPRESSIONS[number]
+export type StillExpression = typeof STILL_EXPRESSIONS[number]
 
 type MascotProps = Readonly<{ size: MascotSize, className?: string } & (
   | { expression: StillExpression | "welcoming" }
