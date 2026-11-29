@@ -1,3 +1,6 @@
+import type { Profile } from "@/lib/auth/session"
+import { EmailSettings } from "@/app/(protected)/settings/email-settings"
+import { PasswordForm } from "@/app/(protected)/settings/password-form"
 import { ThemeRadioGroup } from "@/components/theme-choices"
 import { fullName, requireSession } from "@/lib/auth/session"
 
@@ -44,6 +47,55 @@ export async function AppearancePane({ path }: PaneProps) {
     <>
       <PaneHeading title="Appearance" description="How Laneway looks on this device." />
       <ThemeRadioGroup />
+    </>
+  )
+}
+
+export async function EmailPane({ path }: PaneProps) {
+  const profile = await requireSession(path)
+  return (
+    <>
+      <PaneHeading
+        title="Email"
+        description={`You sign in with ${profile.email}. A new address only takes over once you open the link we send it.`}
+      />
+      <EmailSettings returnTo={path} email={profile.email} pending={pendingChange(profile)} />
+    </>
+  )
+}
+
+function pendingChange({ pendingEmail, pendingEmailExpiresAt, timeZone }: Profile) {
+  if (pendingEmail === null || pendingEmailExpiresAt === null) {
+    return null
+  }
+  return {
+    address: pendingEmail,
+    expiresAt: formatInTimeZone(pendingEmailExpiresAt, timeZone),
+  }
+}
+
+function formatInTimeZone(iso: string, timeZone: string): string {
+  const options: Intl.DateTimeFormatOptions = {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  }
+  try {
+    return new Intl.DateTimeFormat("en-US", { ...options, timeZone }).format(new Date(iso))
+  }
+  catch {
+    return new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" }).format(new Date(iso))
+  }
+}
+
+export async function PasswordPane({ path }: PaneProps) {
+  await requireSession(path)
+  return (
+    <>
+      <PaneHeading title="Password" description="Changing your password signs out every other device. This one stays signed in." />
+      <PasswordForm returnTo={path} />
     </>
   )
 }
