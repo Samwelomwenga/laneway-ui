@@ -4,7 +4,7 @@ The web client for Laneway, built with Next.js and TypeScript.
 
 ## Local development
 
-Doppler holds the env vars. You need the Doppler CLI and a laneway-api running on port 8080.
+Doppler holds the env vars. You need the Doppler CLI and a laneway-api running on port 5062.
 
 ```sh
 pnpm install

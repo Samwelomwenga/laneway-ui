@@ -2,7 +2,7 @@ const KICKED_KEY = "lnw:kicked"
 
 const SIGN_OUT_REASONS = ["signed-out", "ended"] as const
 
-type SignOutReason = typeof SIGN_OUT_REASONS[number]
+export type SignOutReason = typeof SIGN_OUT_REASONS[number]
 
 type AuthMessage
   = | { type: "signed-out", reason: SignOutReason }
@@ -44,4 +44,10 @@ function isAuthMessage(data: unknown): data is AuthMessage {
   }
   const { type, reason } = data as { type?: unknown, reason?: unknown }
   return type === "signed-in" || (type === "signed-out" && SIGN_OUT_REASONS.includes(reason as SignOutReason))
+}
+
+export function takeKick(): SignOutReason | null {
+  const reason = sessionStorage.getItem(KICKED_KEY)
+  sessionStorage.removeItem(KICKED_KEY)
+  return SIGN_OUT_REASONS.find(known => known === reason) ?? null
 }

@@ -4,13 +4,14 @@ import type { LinkToken } from "@/components/email-link/use-link-token"
 import Link from "next/link"
 import { FormProvider } from "react-hook-form"
 import { z } from "zod"
+import { PasswordField } from "@/components/auth/password-field"
 import { LinkActions, LinkButton, LinkButtons } from "@/components/email-link/link-actions"
 import { EMAIL_SETTINGS, FORGOT_PASSWORD, NEW_PASSWORD, RECENT_PASSWORD, SIGN_IN } from "@/components/email-link/link-copy"
 import { LinkEdge, MissingLink } from "@/components/email-link/link-edge"
 import { LinkForm } from "@/components/email-link/link-form"
-import { PasswordField } from "@/components/email-link/password-field"
 import { useLinkForm } from "@/components/email-link/use-link-form"
 import { linkTokenKey, useLinkToken } from "@/components/email-link/use-link-token"
+import { linkClassName } from "@/components/ui/button"
 import { FieldGroup } from "@/components/ui/field"
 import { undoEmailChange } from "@/lib/auth/email-link-actions"
 import { newPasswordField } from "@/lib/auth/form-fields"
@@ -66,7 +67,7 @@ function UndoEmailChange({ token }: Readonly<{ token: LinkToken }>) {
             <p className="text-body text-muted-foreground">
               Still signed in on another device?
               {" "}
-              <Link href={EMAIL_SETTINGS.href} className="text-foreground underline underline-offset-2">
+              <Link href={EMAIL_SETTINGS.href} className={linkClassName}>
                 Change your email back in Settings.
               </Link>
             </p>

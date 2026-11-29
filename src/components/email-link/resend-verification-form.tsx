@@ -1,40 +1,52 @@
 "use client"
 
 import type { FieldErrors } from "react-hook-form"
-import type { ResendState } from "@/lib/auth/email-link-actions"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { startTransition, useActionState } from "react"
-import { Controller, useForm } from "react-hook-form"
+import { FormProvider, useForm } from "react-hook-form"
 import { z } from "zod"
+import { TextField } from "@/components/auth/text-field"
 import { Button } from "@/components/ui/button"
-import { Field, FieldError, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
 import { resendVerification } from "@/lib/auth/email-link-actions"
+import { FALLBACK_ERROR_COPY, tooManyRequestsCopy } from "@/lib/auth/error-copy"
 import { emailField } from "@/lib/auth/form-fields"
 
 const RESEND_FIELDS = z.object({ email: emailField })
 
-type Resend = ResendState & Readonly<{ fieldErrors?: FieldErrors<z.infer<typeof RESEND_FIELDS>> }>
+type Resend
+  = | { step: "asking", fieldErrors?: FieldErrors<z.infer<typeof RESEND_FIELDS>> }
+    | { step: "sent" }
 
 const ASKING: Resend = { step: "asking" }
 
+function asking(message: string): Resend {
+  return {
+    step: "asking",
+    fieldErrors: {
+      email: { type: "server", message },
+    },
+  }
+}
+
 export function ResendVerificationForm() {
-  const [state, run, isPending] = useActionState(async (previous: Resend, data: FormData): Promise<Resend> => {
-    const next = await resendVerification(previous, data)
-    return next.step === "asking" && next.error !== undefined
-      ? {
-          ...next,
-          fieldErrors: {
-            email: { type: "server", message: next.error },
-          },
-        }
-      : next
+  const [state, run, isPending] = useActionState(async (_previous: Resend, email: string): Promise<Resend> => {
+    const reply = await resendVerification(email)
+    switch (reply.status) {
+      case "sent":
+        return { step: "sent" }
+      case "tooManyRequests":
+        return asking(tooManyRequestsCopy(reply.retryAfterSeconds))
+      case "failed":
+        return asking(FALLBACK_ERROR_COPY)
+    }
   }, ASKING)
 
   const form = useForm({
     resolver: zodResolver(RESEND_FIELDS),
     defaultValues: { email: "" },
-    errors: state.fieldErrors,
+    errors: state.step === "asking"
+      ? state.fieldErrors
+      : undefined,
   })
 
   switch (state.step) {
@@ -46,41 +58,24 @@ export function ResendVerificationForm() {
       )
     case "asking":
       return (
-        <form
-          noValidate
-          className="flex w-full max-w-sm flex-col gap-3 text-left"
-          onSubmit={(event) => {
-            void form.handleSubmit(({ email }) => {
-              const data = new FormData()
-              data.set("email", email)
-              startTransition(() => run(data))
-            })(event)
-          }}
-        >
-          <fieldset disabled={isPending} className="contents">
-            <Controller
-              control={form.control}
-              name="email"
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid || undefined}>
-                  <FieldLabel htmlFor="resend-email">Email</FieldLabel>
-                  <Input
-                    {...field}
-                    id="resend-email"
-                    type="email"
-                    autoComplete="email"
-                    aria-invalid={fieldState.invalid || undefined}
-                    aria-describedby={fieldState.invalid ? "resend-email-error" : undefined}
-                  />
-                  <FieldError id="resend-email-error">{fieldState.error?.message}</FieldError>
-                </Field>
-              )}
-            />
-          </fieldset>
-          <Button type="submit" disabled={isPending}>
-            {isPending ? "Sending…" : "Send a new link"}
-          </Button>
-        </form>
+        <FormProvider {...form}>
+          <form
+            noValidate
+            className="flex w-full max-w-sm flex-col gap-3 text-left"
+            onSubmit={(event) => {
+              void form.handleSubmit(({ email }) => {
+                startTransition(() => run(email))
+              })(event)
+            }}
+          >
+            <fieldset disabled={isPending} className="contents">
+              <TextField name="email" label="Email" type="email" autoComplete="email" />
+            </fieldset>
+            <Button type="submit" disabled={isPending}>
+              {isPending ? "Sending…" : "Send a new link"}
+            </Button>
+          </form>
+        </FormProvider>
       )
   }
 }

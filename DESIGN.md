@@ -496,20 +496,20 @@ The sidebar uses `sidebar`, 1.25rem `nav` icons, and lime `sidebar-accent` with 
 
 Cobble, a small matte pebble creature. It appears only on screens that would otherwise be empty or blocked, never on a screen with cards, and never in a dialog, toast, or banner. It is always decorative: `aria-hidden="true"` and an empty `alt`. The heading and text beside it carry the whole message. [ADR 0004](docs/adr/0004-mascot-raster-from-masko.md) records why it is raster art from masko.ai.
 
-| Placement                           | Expression                          | Format                    | Size  |
-| ----------------------------------- | ----------------------------------- | ------------------------- | ----- |
-| No workspaces yet                   | welcoming                           | animated once, then still | hero  |
-| Onboarding, first step              | welcoming                           | animated once, then still | hero  |
-| Onboarding, later steps             | pointing toward the action          | still                     | hero  |
-| Empty board, no lists yet           | inviting, gesturing at "Add a list" | still                     | small |
-| 404, and a board you can't read     | puzzled                             | still                     | hero  |
-| Full-page error                     | apologetic                          | still                     | hero  |
-| Full-page offline, nothing cached   | waiting                             | still                     | hero  |
-| Sign-in, sign-up                    | neutral base                        | still                     | hero  |
-| Email verified, password reset done | pleased                             | still                     | hero  |
-| Email-link page, ready or working   | neutral base, waiting while working | still                     | hero  |
-| Email-link page, done               | pleased                             | still                     | hero  |
-| Email-link page, any failure        | puzzled                             | still                     | hero  |
+| Placement                                           | Expression                          | Format                    | Size                         |
+| --------------------------------------------------- | ----------------------------------- | ------------------------- | ---------------------------- |
+| No workspaces yet                                   | welcoming                           | animated once, then still | hero                         |
+| Onboarding, first step                              | welcoming                           | animated once, then still | hero                         |
+| Onboarding, later steps                             | pointing toward the action          | still                     | hero                         |
+| Empty board, no lists yet                           | inviting, gesturing at "Add a list" | still                     | small                        |
+| 404, and a board you can't read                     | puzzled                             | still                     | hero                         |
+| Full-page error                                     | apologetic                          | still                     | hero                         |
+| Full-page offline, nothing cached                   | waiting                             | still                     | hero                         |
+| Sign-in, sign-up, forgot password, check your email | neutral base                        | still                     | panel from 64rem, hero below |
+| Email verified, password reset done                 | pleased                             | still                     | hero                         |
+| Email-link page, ready or working                   | neutral base, waiting while working | still                     | hero                         |
+| Email-link page, done                               | pleased                             | still                     | hero                         |
+| Email-link page, any failure                        | puzzled                             | still                     | hero                         |
 
 - 404 and "can't read this board" share one screen, so the app never reveals that a private board exists.
 - Stills are transparent PNGs, named like `cobble-pleased.png`. The one clip is WebM with an HEVC fallback for Safari. It plays once in under 5 seconds and rests on its last frame. Nothing loops.
@@ -518,7 +518,9 @@ Cobble, a small matte pebble creature. It appears only on screens that would oth
 - A size is the edge of the square image box, transparent padding included. masko.ai exports squares, so every pose lines up without a per-pose crop.
 - Hero is `min(12rem, 30svh)` from 40rem up and `min(8rem, 30svh)` below. That's 192px and 128px when height isn't tight, and the phone size keeps sign-in's heading, fields, and button above the fold on a 375×667 phone. The `30svh` cap is for phones in landscape. It can take the hero under the small size there, which is accepted for decorative art.
 - Small is 7.5rem at every width. It's the smallest size the drafts were checked at, so going smaller needs a fresh check.
-- Stills ship at 384px and 768px wide as a `srcset` through `next/image`. The clip stays at 720px.
+- Panel is `min(28rem, 50svh)`, and only a split edge's panel uses it, from 64rem up. Every other edge keeps hero.
+- Stills ship at 384, 768, and 1024px wide in `public/mascot/<width>/`, with the same file names in each folder. Every still gets all three. The panel's `srcset` uses all three widths, and hero and small use 384 and 768. The clip stays at 720px. Its last-frame still comes from the clip, so its 768 and 1024 files are upscales of a 720px frame.
+- The panel at 448px needs 896px on a 2x screen, and 1024 covers it. masko.ai exports stills up to 2048px at no credit cost, but its docs work from 1024px images, so a larger export is probably upscaled.
 - Seven expressions plus the neutral base is the cap. A new placement reuses one before anyone adds an eighth. Failure screens (puzzled, apologetic, waiting) stay gentle, never comic.
 
 Character brief: one matte, clay-like river pebble, wider than tall, flattened on top, with two tiny feet and two stubby arms. A greenish warm gray shell (`#bdbcae`, about `oklch(0.79 0.018 105)`) with fine darker speckles and one thin, pale quartz vein at a slight angle. Small round dark olive eyes (`#1c2608`, the `primary-foreground` token) with one white catchlight each, two brow dashes, and a small mouth line. A low, lopsided patch of lime moss (`#c3f150`, the `primary` token) on the crown that droops on apologetic and perks up on pleased. No nose, ears, blush, teeth, tongue, props, or text. Cheek shows in the eyes, never as slapstick, sparkles, hearts, or tears. The name Cobble never appears in UI copy.
@@ -541,6 +543,22 @@ Style card for masko.ai, added to every prompt. Each expression's prompt is its 
 > Cobble, a small smooth pebble creature. One rounded river-pebble body, wider than it is tall, gently flattened on top, flat base with two tiny rounded feet. Two short stubby arms. Matte, soft, clay-like 3D render with gentle even studio light and a soft rim light. No gloss, no cracks, no rough rock texture. Body color greenish warm gray `#bdbcae`, never tan, beige, or sand, with fine darker speckles like a river stone. One thin, soft-edged quartz vein, only a little paler than the shell, curving around the body at a slight angle like a natural vein in the stone, not a stripe or a strap. Face on the upper front: two small round eyes with dark olive `#1c2608` irises and one small white catchlight each, two short dark olive brow dashes, and a small dark olive mouth line. No nose, ears, blush, teeth, or tongue. Eyes stay small, not anime-sized. A small, low, lopsided patch of bright lime moss `#c3f150` on the crown, covering only the top of the head, short and dense like real cushion moss, creeping slightly down one side. It sits flat on the stone and never looks like hair, a wig, or a mohawk. No leaves. No other colors besides the pale quartz vein. No clothing, accessories, props, or text. Transparent background, no cast shadow, full body centered. Calm, tidy, a little cheeky. Never sweet or babyish.
 
 The shell is only 1.5 to 3.7:1 against the light board. That is accepted for `aria-hidden` art.
+
+### Split edge
+
+The split edge is the layout for sign-in, sign-up, forgot password, and check your email, and for no other screen. Email-link pages, 404, errors, onboarding, and empty states stay centered edges. `SplitEdge` in `src/components/split-edge.tsx` builds it.
+
+- From 64rem up there are two equal columns with no gap and no page padding. The form is on the left and the panel on the right.
+- The form column has "Laneway" in `title` at the top left, with 1.5rem padding above and below, 1rem at the sides, and 2.5rem at the sides from 64rem up. The form is centered in its half. It stops at 24rem wide, and at 28rem from 64rem up, so less empty space surrounds it on a wide screen.
+- The panel runs to the top, right, and bottom edges of the window. Only its two left corners round, at the 1.5rem dialog radius, the same way the members panel rounds only the corners that face the board. It has 2.5rem padding, sticks to the top, and is as tall as the viewport.
+- The panel fill is `accent` in both themes, the same tint the centered edge's backdrop uses. There's no new token. Nothing on the panel is interactive, so a hover tint never disappears into the fill.
+- From top to bottom the panel holds an eyebrow, the display headline at 22ch max, the panel mascot centered in the space left over, and one caption at 40ch max in `muted-foreground`.
+- The form's heading and the panel headline both use display, so the split edge shows two display headlines from 64rem up. That's intended.
+- `muted-foreground` on `accent` is 5.36:1 in light and 5.46:1 in dark, so the eyebrow and caption pass WCAG AA.
+- The eyebrow is `meta`, uppercase, with 0.12em tracking. It's allowed on the split edge's panel only and isn't a type role.
+- Below 64rem the panel hides, and a hero mascot sits above the heading.
+- The caption is the same on every screen: "A list for each stage, a card for each task. Drag the card when the work moves."
+- Call it "the split edge's panel". It's never a term of its own, so it doesn't clash with the members panel.
 
 ### Motion
 
