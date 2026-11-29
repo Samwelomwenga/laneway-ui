@@ -83,7 +83,12 @@ export function SignInForm({ returnTo, sessionEnded }: SignInFormProps) {
           <Input type="hidden" name="returnTo" value={returnTo} />
           <FieldGroup>
             <TextField name="email" label="Email" type="email" autoComplete="email" />
-            <PasswordField name="password" label="Password" autoComplete="current-password" />
+            <PasswordField
+              name="password"
+              label="Password"
+              autoComplete="current-password"
+              labelAction={<FooterLink href="/forgot-password">Forgot password?</FooterLink>}
+            />
             <Button type="submit" className="w-full" disabled={busy}>
               {busy
                 ? "One moment…"

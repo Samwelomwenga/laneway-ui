@@ -20,7 +20,7 @@ export default function SignUpPage({ searchParams }: Readonly<PageProps<"/sign-u
       <Suspense>
         <SignedOutOnly searchParams={searchParams} />
       </Suspense>
-      <p className="mt-section-gap text-meta text-muted-foreground">
+      <p className="mt-section-gap text-center text-meta text-muted-foreground">
         {accountFreeCopy.alreadySignedUp.text}
         {" "}
         <FooterLink href="/sign-in">{accountFreeCopy.alreadySignedUp.link}</FooterLink>

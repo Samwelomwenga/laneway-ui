@@ -15,9 +15,10 @@ type PasswordFieldProps<T extends FieldValues> = Readonly<{
   label: string
   hint?: string
   autoComplete: string
+  labelAction?: React.ReactNode
 }>
 
-export function PasswordField<T extends FieldValues>({ name, label, hint, autoComplete }: PasswordFieldProps<T>) {
+export function PasswordField<T extends FieldValues>({ name, label, hint, autoComplete, labelAction }: PasswordFieldProps<T>) {
   const { control } = useFormContext<T>()
   const [shown, setShown] = useState(false)
 
@@ -27,7 +28,10 @@ export function PasswordField<T extends FieldValues>({ name, label, hint, autoCo
       name={name}
       render={({ field, fieldState }) => (
         <Field data-invalid={fieldState.invalid || undefined}>
-          <FieldLabel htmlFor={name}>{label}</FieldLabel>
+          <div className="flex items-baseline justify-between gap-2">
+            <FieldLabel htmlFor={name}>{label}</FieldLabel>
+            {labelAction !== undefined && <span className="text-meta">{labelAction}</span>}
+          </div>
           <div className="relative">
             <Input
               {...field}

@@ -20,14 +20,11 @@ export default function SignInPage({ searchParams }: Readonly<PageProps<"/sign-i
       <Suspense>
         <SignedOutOnly searchParams={searchParams} />
       </Suspense>
-      <div className="mt-section-gap flex flex-col gap-2 text-meta text-muted-foreground">
-        <FooterLink href="/forgot-password">Forgot your password?</FooterLink>
-        <span>
-          New to Laneway?
-          {" "}
-          <FooterLink href="/sign-up">Sign up</FooterLink>
-        </span>
-      </div>
+      <p className="mt-section-gap text-center text-meta text-muted-foreground">
+        New to Laneway?
+        {" "}
+        <FooterLink href="/sign-up">Sign up</FooterLink>
+      </p>
     </SplitEdge>
   )
 }
