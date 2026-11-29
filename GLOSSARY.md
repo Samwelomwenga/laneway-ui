@@ -19,7 +19,7 @@ A screen that would otherwise be empty or blocked, such as an empty state, onboa
 _Avoid_: Empty page, splash, marketing page
 
 **Split edge**:
-An edge with the form on one side and an inset panel on the other that holds a headline, the mascot, and a line about the product. Only the sign-in and sign-up family of screens uses it.
+An edge with the form on one side and a full-height panel on the other. The panel holds a headline, the mascot, and a line about the product. Only the sign-in and sign-up family of screens uses it.
 _Avoid_: Auth panel, hero panel, split screen
 
 **Sign-in notice**:

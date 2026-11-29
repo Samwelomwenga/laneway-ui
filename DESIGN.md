@@ -548,9 +548,9 @@ The shell is only 1.5 to 3.7:1 against the light board. That is accepted for `ar
 
 The split edge is the layout for sign-in, sign-up, forgot password, and check your email, and for no other screen. Email-link pages, 404, errors, onboarding, and empty states stay centered edges. `SplitEdge` in `src/components/split-edge.tsx` builds it.
 
-- From 64rem up there are two columns at `1fr` and `0.85fr`, with a 0.75rem gap and 0.75rem page padding. The form is on the left and the panel on the right.
-- The form column has "Laneway" in `title` at the top left, with 1.5rem padding above and below, 1rem at the sides, and 2.5rem at the sides from 64rem up. The form is centered in its half and stops at 24rem wide.
-- The panel has the 1.5rem dialog radius and 2.5rem padding. It's sticky 0.75rem from the top, and its height is the viewport's minus 1.5rem.
+- From 64rem up there are two equal columns with no gap and no page padding. The form is on the left and the panel on the right.
+- The form column has "Laneway" in `title` at the top left, with 1.5rem padding above and below, 1rem at the sides, and 2.5rem at the sides from 64rem up. The form is centered in its half. It stops at 24rem wide, and at 28rem from 64rem up, so less empty space surrounds it on a wide screen.
+- The panel runs to the top, right, and bottom edges of the window. Only its two left corners round, at the 1.5rem dialog radius, the same way the members panel rounds only the corners that face the board. It has 2.5rem padding, sticks to the top, and is as tall as the viewport.
 - The panel fill is `accent` in both themes, the same tint the centered edge's backdrop uses. There's no new token. Nothing on the panel is interactive, so a hover tint never disappears into the fill.
 - From top to bottom the panel holds an eyebrow, the display headline at 22ch max, the panel mascot centered in the space left over, and one caption at 40ch max in `muted-foreground`.
 - The form's heading and the panel headline both use display, so the split edge shows two display headlines from 64rem up. That's intended.
