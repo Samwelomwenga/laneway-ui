@@ -46,7 +46,6 @@ export async function signIn(page: Page, user: Credentials): Promise<void> {
   await page.getByRole("button", { name: "Sign in" }).click()
 }
 
-/** A fresh, verified user signed in on the boards. */
 export async function signedInUser(page: Page): Promise<NewUser> {
   const user = newUser()
   await signUp(page, user)
