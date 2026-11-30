@@ -41,6 +41,9 @@ export function usePasswordChecked<T extends FieldValues>(form: UseFormReturn<T>
         case "invalid":
           showFieldErrors(result.errors)
           return
+        case "refused":
+          setOutcome({ kind: "message", text: result.message })
+          return
         case "failed":
           setOutcome({ kind: "message", text: FALLBACK_ERROR_COPY })
       }

@@ -1,6 +1,6 @@
 const BROWSERS = [
   { name: "Edge", pattern: /Edg(?:e|A|iOS)?\// },
-  { name: "Opera", pattern: /OPR\/|Opera/ },
+  { name: "Opera", pattern: /OPR\/|OPT\/|Opera/ },
   { name: "Samsung Internet", pattern: /SamsungBrowser\// },
   { name: "Firefox", pattern: /Firefox\/|FxiOS\// },
   { name: "Chrome", pattern: /Chrome\/|CriOS\// },

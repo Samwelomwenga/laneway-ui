@@ -1,6 +1,8 @@
 import type { Profile } from "@/lib/auth/session"
 import { EmailSettings } from "@/app/(protected)/settings/email-settings"
+import { LeaveForm } from "@/app/(protected)/settings/leave-form"
 import { PasswordForm } from "@/app/(protected)/settings/password-form"
+import { SessionsList } from "@/app/(protected)/settings/sessions-list"
 import { ThemeRadioGroup } from "@/components/theme-choices"
 import { fullName, requireSession } from "@/lib/auth/session"
 import { formatDateTimeIn } from "@/lib/dates"
@@ -81,6 +83,36 @@ export async function PasswordPane({ path }: PaneProps) {
     <>
       <PaneHeading title="Password" description="Changing your password signs out every other device. This one stays signed in." />
       <PasswordForm returnTo={path} />
+    </>
+  )
+}
+
+export async function SessionsPane({ path }: PaneProps) {
+  const profile = await requireSession(path)
+  return (
+    <>
+      <PaneHeading title="Sessions" description="Every device signed in as you. A session ends on its own 30 days after sign-in." />
+      <SessionsList returnTo={path} timeZone={profile.timeZone} />
+    </>
+  )
+}
+
+const LEAVING_MEANS = [
+  "You leave every workspace and board you're in.",
+  "Your accounts get deleted too.",
+  "Every device you're signed in on gets signed out.",
+  "Cards, comments, and activity you made stay, under your name.",
+]
+
+export async function LeavePane({ path }: PaneProps) {
+  await requireSession(path)
+  return (
+    <>
+      <PaneHeading title="Leave Laneway" description="Leaving deletes you from Laneway for good. Nobody can undo it." />
+      <ul className="flex max-w-[68ch] list-disc flex-col gap-1 ps-5 text-body">
+        {LEAVING_MEANS.map(line => <li key={line}>{line}</li>)}
+      </ul>
+      <LeaveForm returnTo={path} />
     </>
   )
 }
