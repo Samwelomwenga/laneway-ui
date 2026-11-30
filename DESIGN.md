@@ -423,6 +423,7 @@ Calm and solid. 0.75rem corners, 2.25rem tall, 0.875rem inline padding, 2.75rem 
 - **Primary:** lime fill with dark olive text. One per view at most.
 - **Secondary:** `secondary` fill with `foreground` text. Share in the board header uses it.
 - **Ghost and icon:** no fill at rest and the faint lime `accent` on hover. Icon buttons are 1.75rem.
+- **Destructive:** a faint `destructive` tint with `destructive` text, shadcn's own variant. Only for an action nobody can undo, like Leave Laneway and Sign out everywhere.
 - **Focus:** a visible ring in `ring`, which is olive in light mode and lime in dark mode, at 3:1 or better against what it sits on.
 
 ### Chips and labels
@@ -510,6 +511,8 @@ Cobble, a small matte pebble creature. It appears only on screens that would oth
 | Email-link page, ready or working                   | neutral base, waiting while working | still                     | hero                         |
 | Email-link page, done                               | pleased                             | still                     | hero                         |
 | Email-link page, any failure                        | puzzled                             | still                     | hero                         |
+| Signed out                                          | inviting                            | still                     | hero                         |
+| Left Laneway                                        | neutral base                        | still                     | hero                         |
 
 - 404 and "can't read this board" share one screen, so the app never reveals that a private board exists.
 - Stills are transparent PNGs, named like `cobble-pleased.png`. The one clip is WebM with an HEVC fallback for Safari. It plays once in under 5 seconds and rests on its last frame. Nothing loops.

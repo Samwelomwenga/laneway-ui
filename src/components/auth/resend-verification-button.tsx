@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { useCountdown } from "@/hooks/use-countdown"
 import { resendVerification } from "@/lib/auth/email-link-actions"
 import { FALLBACK_ERROR_COPY, tooManyRequestsCopy } from "@/lib/auth/error-copy"
+import { formatClock } from "@/lib/clock"
 
 const RESEND_COOLDOWN_SECONDS = 60
 
@@ -73,8 +74,4 @@ function ResendLine({ state, left }: Readonly<{ state: ResendState, left: number
     case "idle":
       return null
   }
-}
-
-function formatClock(seconds: number): string {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
 }
