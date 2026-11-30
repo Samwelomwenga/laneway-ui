@@ -12,6 +12,29 @@ doppler setup --project laneway-ui --config dev
 doppler run -- pnpm dev
 ```
 
+## End-to-end tests
+
+`pnpm test:e2e` runs Playwright against a production build and a real laneway-api. `compose.e2e.yaml` starts the API, its migrations, and Postgres. It needs no Doppler.
+
+```sh
+export LANEWAY_API_IMAGE=ghcr.io/samwelomwenga/laneway-api@sha256:<digest from ci.yml>
+docker compose -f compose.e2e.yaml up -d
+pnpm exec playwright install chromium
+pnpm test:e2e
+docker compose -f compose.e2e.yaml down
+```
+
+laneway-api publishes its image for arm64 only. On an x64 machine, build the tag that `ci.yml` names next to the digest, and point `LANEWAY_API_IMAGE` at it:
+
+```sh
+tag=<tag from ci.yml>
+git -C ../laneway-api archive -o /tmp/laneway-api.tar "$tag"
+docker build -t "laneway-api:$tag" - < /tmp/laneway-api.tar
+export LANEWAY_API_IMAGE="laneway-api:$tag"
+```
+
+The stack takes ports 3000, 8080, and 55432. Postgres keeps its data in memory, so `down` wipes it.
+
 ## CI
 
 Every PR to `main` runs checks on GitHub Actions, and the `main` ruleset blocks a red PR from merging. See [docs/ci.md](docs/ci.md) for each check and [docs/runbooks/repo-setup.md](docs/runbooks/repo-setup.md) for the settings and rulesets.

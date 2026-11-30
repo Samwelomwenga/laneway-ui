@@ -42,6 +42,20 @@ A run that finds zero tests exits non-zero. Keep it that way. Do not add `--pass
 
 To fix a red run, run `pnpm test` locally and fix the failing test or the code it caught.
 
+## `E2E`
+
+Runs `pnpm test:e2e`, which is Playwright on Chromium against `next build` plus `next start`. Tests live in `e2e/` as `*.spec.ts`. It skips on docs-only PRs.
+
+The job runs on `ubuntu-24.04-arm`, because laneway-api publishes its image for arm64 only. `LANEWAY_API_IMAGE` in `ci.yml` pins that image by digest. The job runs `gh attestation verify` on it, then starts `compose.e2e.yaml`: Postgres 18, the image's migration bundle, then the API on the host network. The README's [End-to-end tests](../README.md#end-to-end-tests) section runs the same file on a laptop.
+
+The API trusts `127.0.0.1` as a proxy. Each test sends its own `CF-Connecting-IP`, so each test gets its own rate-limit buckets. `api.brevo.com` points at `127.0.0.1` inside the API container. Every email send then fails and retries, and the tests read the token from `"Deliveries"."Secret"`. A shared fixture fails every test that logs a Content-Security-Policy violation.
+
+To fix a red run, download the `playwright-report` artifact from the run. It holds the HTML report and a trace for each failed test. Open a trace with `pnpm exec playwright show-trace`. Or start the stack locally and run `pnpm test:e2e`.
+
+To move to a newer API, take the digest from that laneway-api release's notes. Put it in `LANEWAY_API_IMAGE` and the release's tag in the comment above it, in the PR that needs it.
+
+`playwright install --with-deps` installs Chromium's system libraries with apt. Ubuntu's arm64 mirrors serve over plain HTTP, so this job allows `ports.ubuntu.com:80` and `azure.ports.ubuntu.com:80`. apt checks the package signatures. They are the only port-80 hosts in `ci.yml`.
+
 ## `Clean tree`
 
 Runs `pnpm install` and `next typegen`, then fails if `git status --porcelain` prints anything, untracked files included. On failure it prints the status and diff.

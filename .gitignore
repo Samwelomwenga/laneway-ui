@@ -22,3 +22,6 @@ next-env.d.ts
 
 .claude/settings.local.json
 .impeccable/
+
+/playwright-report/
+/test-results/

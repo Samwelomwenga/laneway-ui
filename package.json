@@ -12,6 +12,7 @@
     "lint:fix": "next typegen && eslint . --fix",
     "knip": "knip",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "prepare": "husky"
   },
   "dependencies": {
@@ -44,8 +45,10 @@
     "@commitlint/types": "^21.2.3",
     "@eslint-react/eslint-plugin": "^5.30.5",
     "@next/eslint-plugin-next": "16.4.6",
+    "@playwright/test": "^1.65.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^26",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "babel-plugin-react-compiler": "1.0.0",
@@ -61,6 +64,7 @@
     "husky": "^9.1.7",
     "knip": "^6.47.0",
     "lint-staged": "^17.6.1",
+    "pg": "^8.23.1",
     "tailwindcss": "4.3.3",
     "typescript": "~6.0",
     "vitest": "^5.1.2"
