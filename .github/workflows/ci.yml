@@ -202,6 +202,7 @@ jobs:
             registry-1.docker.io:443
             auth.docker.io:443
             production.cloudflare.docker.com:443
+            production.cloudfront.docker.com:443
             cdn.playwright.dev:443
             playwright.download.prss.microsoft.com:443
             ports.ubuntu.com:80
