@@ -205,6 +205,7 @@ jobs:
             production.cloudfront.docker.com:443
             cdn.playwright.dev:443
             playwright.download.prss.microsoft.com:443
+            storage.googleapis.com:443
             ports.ubuntu.com:80
             azure.ports.ubuntu.com:80
             results-receiver.actions.githubusercontent.com:443
