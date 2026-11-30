@@ -1,0 +1,30 @@
+import { expect } from "@playwright/test"
+import pg from "pg"
+import { DATABASE_URL } from "./stack"
+
+/** The laneway-api `MessageType` names whose emails carry a link, stored as strings in `"Deliveries"."Type"`. */
+type EmailType = "VerifyEmail" | "ResetPassword" | "ConfirmEmailChange" | "EmailChanged"
+
+const pool = new pg.Pool({ connectionString: DATABASE_URL, max: 2, allowExitOnIdle: true })
+
+export async function markVerified(email: string): Promise<void> {
+  const { rowCount } = await pool.query(`UPDATE "Users" SET "Verified" = true WHERE "Email" = $1`, [email])
+  expect(rowCount, `no user signs in with ${email}`).toBe(1)
+}
+
+// The plain token stays in "Secret" only while a send is pending. compose.e2e.yaml makes Brevo
+// unreachable, so every send retries and the token stays readable for about 12 minutes.
+export async function emailToken(address: string, type: EmailType): Promise<string> {
+  let token = ""
+  await expect.poll(async () => {
+    const { rows } = await pool.query<{ Secret: string }>(
+      `SELECT d."Secret" FROM "Deliveries" d LEFT JOIN "Users" u ON u."Id" = d."UserId"
+       WHERE coalesce(d."Address", u."Email") = $1 AND d."Type" = $2 AND d."Status" = 'Pending' AND d."Secret" IS NOT NULL
+       ORDER BY d."CreatedAt" DESC LIMIT 1`,
+      [address, type],
+    )
+    token = rows[0]?.Secret ?? ""
+    return token
+  }, { message: `no pending ${type} email to ${address}` }).not.toBe("")
+  return token
+}

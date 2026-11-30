@@ -1,0 +1,53 @@
+name: laneway-e2e
+
+x-api: &api
+  image: ${LANEWAY_API_IMAGE:?Set LANEWAY_API_IMAGE to a laneway-api image at v0.1.4 or later}
+  network_mode: host
+  environment: &api-environment
+    CONNECTIONSTRINGS__DEFAULTCONNECTION: Host=127.0.0.1;Port=55432;Database=laneway;Username=laneway;Password=laneway
+
+services:
+  postgres:
+    image: postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+    environment:
+      POSTGRES_DB: laneway
+      POSTGRES_USER: laneway
+      POSTGRES_PASSWORD: laneway
+    ports:
+      - 127.0.0.1:55432:5432
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: [CMD, pg_isready, --host, localhost, --username, laneway, --dbname, laneway]
+      interval: 1s
+      timeout: 5s
+      retries: 60
+
+  migrate:
+    <<: *api
+    entrypoint: [/app/efbundle]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *api
+    environment:
+      <<: *api-environment
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: "8080"
+      # Next reaches the API from 127.0.0.1. Trusting it makes the API count rate limits by each test's own CF-Connecting-IP.
+      ForwardedHeaders__KnownProxies__0: 127.0.0.1
+      AUTH__SIGNINGKEYS__0__ID: e2e
+      AUTH__SIGNINGKEYS__0__KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      BREVO__APIKEY: e2e-not-a-key
+      BREVO__SENDEREMAIL: e2e@example.com
+      BREVO__WEBHOOKSIGNINGKEY: e2e-webhook-signing-key-not-a-secret
+      SUPABASE__URL: http://127.0.0.1:54321
+      SUPABASE__SERVICEROLEKEY: e2e-not-a-key
+    # An unreachable Brevo makes every send retry, which keeps the token in "Deliveries"."Secret" for the tests to read.
+    extra_hosts:
+      - api.brevo.com:127.0.0.1
+    depends_on:
+      migrate:
+        condition: service_completed_successfully

@@ -12,6 +12,7 @@ export default defineConfig({
       ".agents/**",
       ".claude/**",
       ".scratch/**",
+      "e2e/**",
     ],
   },
 })
