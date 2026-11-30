@@ -3,6 +3,7 @@ import { EmailSettings } from "@/app/(protected)/settings/email-settings"
 import { PasswordForm } from "@/app/(protected)/settings/password-form"
 import { ThemeRadioGroup } from "@/components/theme-choices"
 import { fullName, requireSession } from "@/lib/auth/session"
+import { formatDateTimeIn } from "@/lib/dates"
 
 type PaneProps = Readonly<{ path: string }>
 
@@ -70,23 +71,7 @@ function pendingChange({ pendingEmail, pendingEmailExpiresAt, timeZone }: Profil
   }
   return {
     address: pendingEmail,
-    expiresAt: formatInTimeZone(pendingEmailExpiresAt, timeZone),
-  }
-}
-
-function formatInTimeZone(iso: string, timeZone: string): string {
-  const options: Intl.DateTimeFormatOptions = {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZoneName: "short",
-  }
-  try {
-    return new Intl.DateTimeFormat("en-US", { ...options, timeZone }).format(new Date(iso))
-  }
-  catch {
-    return new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" }).format(new Date(iso))
+    expiresAt: formatDateTimeIn(pendingEmailExpiresAt, timeZone),
   }
 }
 

@@ -13,7 +13,7 @@ import { PasswordField } from "@/components/auth/password-field"
 import { TextField } from "@/components/auth/text-field"
 import { Icon } from "@/components/icon"
 import { Button } from "@/components/ui/button"
-import { FieldGroup } from "@/components/ui/field"
+import { FieldGroup, FieldSet } from "@/components/ui/field"
 import { useUnsaved } from "@/hooks/use-unsaved"
 import { cn } from "@/lib/utils"
 
@@ -113,7 +113,7 @@ function PendingSteps({ returnTo, email, pending, onDone }: PendingStepsProps) {
       <FormOutcome notice={check.notice} />
       <FormProvider {...form}>
         <form noValidate className="mt-section-gap" onSubmit={event => event.preventDefault()}>
-          <fieldset disabled={check.blocked} className="contents">
+          <FieldSet disabled={check.blocked}>
             <FieldGroup>
               <PasswordField
                 name="pendingPassword"
@@ -147,7 +147,7 @@ function PendingSteps({ returnTo, email, pending, onDone }: PendingStepsProps) {
                 </Button>
               </div>
             </FieldGroup>
-          </fieldset>
+          </FieldSet>
         </form>
       </FormProvider>
     </section>
@@ -185,7 +185,7 @@ function ChangeEmailForm({ returnTo, onSubmitStart }: Readonly<{ returnTo: strin
             })(event)
           }}
         >
-          <fieldset disabled={check.blocked} className="contents">
+          <FieldSet disabled={check.blocked}>
             <FieldGroup>
               <TextField name="newEmail" label="New email" type="email" autoComplete="email" />
               <PasswordField name="password" label="Password" autoComplete="current-password" />
@@ -197,7 +197,7 @@ function ChangeEmailForm({ returnTo, onSubmitStart }: Readonly<{ returnTo: strin
                 </Button>
               </div>
             </FieldGroup>
-          </fieldset>
+          </FieldSet>
         </form>
       </FormProvider>
     </>

@@ -10,7 +10,7 @@ import { FormOutcome } from "@/app/(protected)/settings/form-outcome"
 import { usePasswordChecked } from "@/app/(protected)/settings/use-password-checked"
 import { PasswordField } from "@/components/auth/password-field"
 import { Button } from "@/components/ui/button"
-import { FieldGroup } from "@/components/ui/field"
+import { FieldGroup, FieldSet } from "@/components/ui/field"
 import { useUnsaved } from "@/hooks/use-unsaved"
 import { newPasswordField } from "@/lib/auth/form-fields"
 import { readData } from "@/lib/data/read-data"
@@ -83,7 +83,7 @@ export function PasswordForm({ returnTo }: Readonly<{ returnTo: string }>) {
             })(event)
           }}
         >
-          <fieldset disabled={check.blocked} className="contents">
+          <FieldSet disabled={check.blocked}>
             <FieldGroup>
               <PasswordField name="currentPassword" label="Current password" autoComplete="current-password" />
               <PasswordField
@@ -100,7 +100,7 @@ export function PasswordForm({ returnTo }: Readonly<{ returnTo: string }>) {
                 </Button>
               </div>
             </FieldGroup>
-          </fieldset>
+          </FieldSet>
         </form>
       </FormProvider>
     </>
