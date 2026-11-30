@@ -9,11 +9,13 @@ import {
   MoreHorizontalIcon,
   TextAlignLeftIcon,
 } from "@hugeicons/core-free-icons"
+import { format } from "date-fns"
 import Image from "next/image"
 import { Icon } from "@/components/icon"
 import { LabelChip } from "@/components/label-chip"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardFooter, CardTitle } from "@/components/ui/card"
+import { fromCalendarDay } from "@/lib/card-fields"
 import { cn } from "@/lib/utils"
 
 type Cover
@@ -30,8 +32,6 @@ export type CardFaceData = {
   comments?: number
   attachments?: number
 }
-
-const dueFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" })
 
 export function CardFace({
   card,
@@ -144,7 +144,7 @@ function CardMeta({ card }: Readonly<{ card: CardFaceData }>) {
 }
 
 function DueDate({ due }: Readonly<{ due: NonNullable<CardFaceData["due"]> }>) {
-  const date = dueFormat.format(new Date(due.date))
+  const date = format(fromCalendarDay(due.date), "MMM d")
   if (due.complete === true)
     return <MetaItem icon={Calendar03Icon} className="text-success" label={`Due ${date}, complete`} visible={date} />
   if (due.overdue === true)

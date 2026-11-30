@@ -1,4 +1,5 @@
 import type { BoardCardData, CheckItem } from "@/components/board/board-types"
+import { format, parseISO } from "date-fns"
 
 export function withCheckItems(card: BoardCardData, checkItems: CheckItem[]): BoardCardData {
   const { checklist: _, checkItems: __, ...rest } = card
@@ -25,25 +26,15 @@ export function withDueDate(card: BoardCardData, date: CalendarDay | undefined, 
 export type CalendarDay = `${number}-${number}-${number}`
 
 export function toCalendarDay(date: Date): CalendarDay {
-  const month = String(date.getMonth() + 1).padStart(2, "0")
-  const day = String(date.getDate()).padStart(2, "0")
-  return `${date.getFullYear()}-${month}-${day}` as CalendarDay
+  return format(date, "yyyy-MM-dd") as CalendarDay
 }
 
-export function fromCalendarDay(day: CalendarDay) {
-  const [year = 0, month = 1, date = 1] = day.split("-").map(Number)
-  return new Date(year, month - 1, date)
+export function fromCalendarDay(day: CalendarDay): Date {
+  return parseISO(day)
 }
-
-const longFormat = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  timeZone: "UTC",
-})
 
 export function dueText(due: NonNullable<BoardCardData["due"]>) {
-  const date = longFormat.format(new Date(due.date))
+  const date = format(fromCalendarDay(due.date), "MMM d, yyyy")
   if (due.complete === true)
     return `${date}, complete`
   if (due.overdue === true)
