@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { changeEmail, changePassword, endSession, leaveLaneway, signOutEverywhere } from "@/app/(protected)/settings/actions"
+import { changeEmail, changePassword, leaveLaneway } from "@/app/(protected)/settings/actions"
 
 vi.hoisted(() => {
   vi.stubEnv("LANEWAY_API_URL", "http://api.test:8080")
@@ -186,81 +186,6 @@ describe("changePassword", () => {
       reason: "invalid",
       errors: { currentPassword: "Incorrect password." },
     })
-  })
-})
-
-describe("endSession", () => {
-  const sessionId = "6f1c2a4e-0d6b-4e8a-9a51-6a3c0f7f2b10"
-
-  it("ends another device's session and changes no cookies", async () => {
-    answerWith(new Response(null, { status: 204 }))
-
-    await expect(endSession(sessionId, "/settings/sessions")).resolves.toEqual({ ok: true })
-
-    const sent = lastWrite()
-    expect(sent.url).toBe(`http://api.test:8080/api/v1/auth/sessions/${sessionId}/sign-out`)
-    expect(sent.method).toBe("POST")
-    expect(cookieJar.delete).not.toHaveBeenCalled()
-  })
-
-  it("relays the clear when the session is this device's", async () => {
-    answerWith(clearedReply())
-
-    await expect(endSession(sessionId, "/settings/sessions")).resolves.toEqual({ ok: true })
-    expectCookiesCleared()
-  })
-
-  it("returns the typed 401 when this session is gone", async () => {
-    fetchMock.mockResolvedValue(apiReply(401))
-
-    await expect(endSession(sessionId, "/settings/sessions")).resolves.toEqual({
-      ok: false,
-      reason: "notAuthenticated",
-      returnTo: "/settings/sessions",
-    })
-  })
-
-  it("fails when the API errors", async () => {
-    answerWith(new Response(null, { status: 503 }))
-
-    await expect(endSession(sessionId, "/settings/sessions")).resolves.toEqual({ ok: false, reason: "failed" })
-  })
-
-  it("refuses an id that isn't a session id without calling the API", async () => {
-    answerWith(new Response(null, { status: 204 }))
-
-    await expect(endSession("..", "/settings/sessions")).resolves.toEqual({ ok: false, reason: "failed" })
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-})
-
-describe("signOutEverywhere", () => {
-  it("ends every session and relays the clear", async () => {
-    answerWith(clearedReply())
-
-    await expect(signOutEverywhere("/settings/sessions")).resolves.toEqual({ ok: true })
-
-    const sent = lastWrite()
-    expect(sent.url).toBe("http://api.test:8080/api/v1/auth/sign-out-everywhere")
-    expect(sent.method).toBe("POST")
-    expectCookiesCleared()
-  })
-
-  it("returns the typed 401 when this session is gone", async () => {
-    fetchMock.mockResolvedValue(apiReply(401))
-
-    await expect(signOutEverywhere("/settings/sessions")).resolves.toEqual({
-      ok: false,
-      reason: "notAuthenticated",
-      returnTo: "/settings/sessions",
-    })
-  })
-
-  it("fails and keeps the cookies when the API errors", async () => {
-    answerWith(new Response(null, { status: 503 }))
-
-    await expect(signOutEverywhere("/settings/sessions")).resolves.toEqual({ ok: false, reason: "failed" })
-    expect(cookieJar.delete).not.toHaveBeenCalled()
   })
 })
 

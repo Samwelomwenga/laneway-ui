@@ -1,9 +1,9 @@
-import type { ApiError } from "@/lib/auth/error-copy"
+import type { ApiFieldError } from "@/lib/api/errors"
 import { copyForError, FALLBACK_ERROR_COPY } from "@/lib/auth/error-copy"
 
 export type LinkReply = {
   status: number
-  errors: ApiError[]
+  errors: ApiFieldError[]
 }
 
 const PASSWORD_FIELDS = ["recentPassword", "newPassword"] as const
@@ -34,7 +34,7 @@ export function linkOutcome({ status, errors }: LinkReply): LinkOutcome {
     : { phase: "ready", errors: {}, formError: FALLBACK_ERROR_COPY }
 }
 
-function fieldErrors(errors: ApiError[]): FieldErrors {
+function fieldErrors(errors: ApiFieldError[]): FieldErrors {
   const byField: FieldErrors = {}
   for (const error of errors) {
     if (isPasswordField(error.field)) {

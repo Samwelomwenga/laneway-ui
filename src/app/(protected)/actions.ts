@@ -1,8 +1,8 @@
 "use server"
 
 import { cookies, headers } from "next/headers"
-import { callApi } from "@/lib/api/client"
 import { relayApiCookies } from "@/lib/api/relay"
+import { callApi } from "@/lib/api/server-client"
 
 export type SignOutResult = { status: "signedOut" | "failed" }
 

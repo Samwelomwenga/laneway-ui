@@ -46,6 +46,10 @@ function isAuthMessage(data: unknown): data is AuthMessage {
   return type === "signed-in" || (type === "signed-out" && SIGN_OUT_REASONS.includes(reason as SignOutReason))
 }
 
+export function forgetKick(): void {
+  sessionStorage.removeItem(KICKED_KEY)
+}
+
 export function takeKick(): SignOutReason | null {
   const reason = sessionStorage.getItem(KICKED_KEY)
   sessionStorage.removeItem(KICKED_KEY)

@@ -1,11 +1,11 @@
 "use server"
 
-import type { ApiReply } from "@/lib/api/client"
-import type { ApiError } from "@/lib/auth/error-copy"
+import type { ApiFieldError } from "@/lib/api/errors"
+import type { ApiReply } from "@/lib/api/server-client"
 import type { Attempt, TooManyRequests } from "@/lib/auth/form-state"
 import { headers } from "next/headers"
 import { USERNAME_COPY } from "@/app/(public)/sign-up/username-copy"
-import { callApi } from "@/lib/api/client"
+import { callApi } from "@/lib/api/server-client"
 import { copyForError, FALLBACK_ERROR_COPY } from "@/lib/auth/error-copy"
 import { formString, tooManyRequestsOr } from "@/lib/auth/form-reply"
 import { attemptOf } from "@/lib/auth/form-state"
@@ -56,7 +56,7 @@ function signUpFailure(reply: ApiReply<unknown>) {
   }
 }
 
-function rejection(errors: readonly ApiError[]) {
+function rejection(errors: readonly ApiFieldError[]) {
   const byField: SignUpFieldErrors = {}
   let unplaced = false
   for (const error of errors) {

@@ -92,7 +92,7 @@ export async function SessionsPane({ path }: PaneProps) {
   return (
     <>
       <PaneHeading title="Sessions" description="Every device signed in as you. A session ends on its own 30 days after sign-in." />
-      <SessionsList returnTo={path} timeZone={profile.timeZone} />
+      <SessionsList timeZone={profile.timeZone} />
     </>
   )
 }

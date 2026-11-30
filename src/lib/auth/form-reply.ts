@@ -1,7 +1,7 @@
-import type { ApiReply } from "@/lib/api/client"
+import type { ApiReply } from "@/lib/api/server-client"
 import type { EmailLinkReply } from "@/lib/auth/form-state"
 import { headers } from "next/headers"
-import { callApi } from "@/lib/api/client"
+import { callApi } from "@/lib/api/server-client"
 import "server-only"
 
 const DEFAULT_RETRY_AFTER_SECONDS = 60

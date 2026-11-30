@@ -6,7 +6,6 @@
     "src/components/ui/*.tsx": ["exports"],
     "src/lib/auth/broadcast.ts": ["exports"],
     "src/lib/auth/lost-changes.ts": ["exports"],
-    "src/lib/auth/unsaved.ts": ["exports"],
-    "src/lib/data/read-data.ts": ["exports"]
+    "src/lib/auth/unsaved.ts": ["exports"]
   }
 }

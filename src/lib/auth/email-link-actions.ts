@@ -1,11 +1,11 @@
 "use server"
 
-import type { ApiReply } from "@/lib/api/client"
+import type { ApiReply } from "@/lib/api/server-client"
 import type { EmailLinkReply } from "@/lib/auth/form-state"
 import type { LinkOutcome } from "@/lib/auth/link-outcome"
 import { cookies, headers } from "next/headers"
-import { callApi } from "@/lib/api/client"
 import { relayApiCookies } from "@/lib/api/relay"
+import { callApi } from "@/lib/api/server-client"
 import { FALLBACK_ERROR_COPY } from "@/lib/auth/error-copy"
 import { formString, sendEmailLink } from "@/lib/auth/form-reply"
 import { linkOutcome } from "@/lib/auth/link-outcome"

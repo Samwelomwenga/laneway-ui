@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button"
 
 const UNDO_WINDOW_MS = 6000
 
+const toastManager = ToastPrimitive.createToastManager()
+
 function ToastList() {
   const { toasts } = ToastPrimitive.useToastManager()
 
@@ -39,7 +41,7 @@ function ToastList() {
 
 function Toaster({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <ToastPrimitive.Provider timeout={UNDO_WINDOW_MS}>
+    <ToastPrimitive.Provider timeout={UNDO_WINDOW_MS} toastManager={toastManager}>
       {children}
       <ToastPrimitive.Portal>
         <ToastPrimitive.Viewport
@@ -55,4 +57,4 @@ function Toaster({ children }: Readonly<{ children: React.ReactNode }>) {
 
 const useToastManager = ToastPrimitive.useToastManager
 
-export { Toaster, useToastManager }
+export { Toaster, toastManager, useToastManager }

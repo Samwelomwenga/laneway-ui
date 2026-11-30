@@ -2,6 +2,7 @@
 
 import type { SignInState } from "@/app/(public)/sign-in/actions"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
 import { startTransition, useActionState, useEffect } from "react"
 import { FormProvider, useForm } from "react-hook-form"
@@ -36,10 +37,12 @@ type SignInFormProps = Readonly<{
 
 export function SignInForm({ returnTo, sessionEnded }: SignInFormProps) {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const [nativeState, nativeAction] = useActionState(signIn, IDLE)
   const [state, run, pending] = useActionState(async (previous: SignInState, data: FormData) => {
     const next = await signIn(previous, data)
     if (next.status === "signedIn") {
+      queryClient.clear()
       postAuthMessage({ type: "signed-in" })
       router.replace(next.returnTo)
     }

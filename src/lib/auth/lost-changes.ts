@@ -10,14 +10,17 @@ type LostChange = { description: string, at: number }
 
 type Router = { replace: (href: string) => void }
 
-/** Saves what didn't save, for the sign-in notice to list, then sends the tab to sign-in. */
-export function recordLostChanges(descriptions: readonly string[], returnTo: string, router: Router): void {
+export function addLostChanges(descriptions: readonly string[]): void {
   const at = Date.now()
   const entries = [
     ...storedEntries(),
     ...descriptions.map(description => ({ description, at })),
   ]
   sessionStorage.setItem(STORAGE_KEY, JSON.stringify(entries))
+}
+
+export function recordLostChanges(descriptions: readonly string[], returnTo: string, router: Router): void {
+  addLostChanges(descriptions)
   router.replace(signInHref(returnTo))
 }
 

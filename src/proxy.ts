@@ -1,10 +1,10 @@
 import type { NextRequest } from "next/server"
-import type { ApiReply } from "@/lib/api/client"
+import type { ApiReply } from "@/lib/api/server-client"
 import { RequestCookies, ResponseCookies } from "next/dist/compiled/@edge-runtime/cookies"
 import { NextResponse } from "next/server"
-import { callApi } from "@/lib/api/client"
 import { ACCESS_COOKIE, API_COOKIE_PREFIX, REFRESH_COOKIE } from "@/lib/api/cookie-names"
 import { relayApiCookies } from "@/lib/api/relay"
+import { callApi } from "@/lib/api/server-client"
 import { isPublicPath } from "@/lib/auth/public-paths"
 import { refreshOnce } from "@/lib/auth/refresh-lock"
 

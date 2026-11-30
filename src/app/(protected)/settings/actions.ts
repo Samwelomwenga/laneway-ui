@@ -1,6 +1,6 @@
 "use server"
 
-import type { ApiReply } from "@/lib/api/client"
+import type { ApiReply } from "@/lib/api/server-client"
 import type { NotAuthenticated } from "@/lib/auth/not-authenticated"
 import { refresh } from "next/cache"
 import { cookies } from "next/headers"
@@ -17,11 +17,7 @@ export type PasswordCheckedResult
     | { ok: false, reason: "failed" }
     | NotAuthenticated
 
-export type SessionsResult = { ok: true } | { ok: false, reason: "failed" } | NotAuthenticated
-
 const FAILED = { ok: false, reason: "failed" } as const
-
-const SESSION_ID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i
 
 type EmailChange = { password: string, newEmail: string }
 
@@ -96,31 +92,4 @@ function quotedName(message: string): string | null {
   return last > first
     ? message.slice(first + 1, last)
     : null
-}
-
-/** Ending this device's session clears its cookies. Any other session leaves them alone. */
-export async function endSession(sessionId: string, returnTo: string): Promise<SessionsResult> {
-  if (!SESSION_ID.test(sessionId)) {
-    return FAILED
-  }
-  return postEndingSessions(`/api/v1/auth/sessions/${sessionId}/sign-out`, returnTo)
-}
-
-export async function signOutEverywhere(returnTo: string): Promise<SessionsResult> {
-  return postEndingSessions("/api/v1/auth/sign-out-everywhere", returnTo)
-}
-
-async function postEndingSessions(path: string, returnTo: string): Promise<SessionsResult> {
-  const reply = await callProtectedApi(returnTo, path, { method: "POST" }).catch(() => null)
-  if (reply === null) {
-    return FAILED
-  }
-  if ("reason" in reply) {
-    return reply
-  }
-  if (!reply.response.ok) {
-    return FAILED
-  }
-  relayApiCookies(reply.response, await cookies())
-  return { ok: true }
 }

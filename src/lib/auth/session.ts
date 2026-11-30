@@ -1,9 +1,9 @@
-import type { ApiReply, ApiRequest } from "@/lib/api/client"
+import type { ApiReply, ApiRequest } from "@/lib/api/server-client"
 import type { NotAuthenticated } from "@/lib/auth/not-authenticated"
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { cache } from "react"
-import { callApi } from "@/lib/api/client"
+import { callApi } from "@/lib/api/server-client"
 import { safeReturnTo, signInHref } from "@/lib/auth/return-to"
 import "server-only"
 

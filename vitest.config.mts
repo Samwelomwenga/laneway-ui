@@ -7,6 +7,7 @@ export default defineConfig({
     alias: { "server-only": "next/dist/compiled/server-only/empty.js" },
   },
   test: {
+    environment: "./src/test/environment.ts",
     exclude: [
       ...configDefaults.exclude,
       ".agents/**",

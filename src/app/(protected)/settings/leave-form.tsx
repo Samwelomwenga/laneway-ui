@@ -1,6 +1,7 @@
 "use client"
 
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { FormProvider, useForm, useFormState } from "react-hook-form"
@@ -23,6 +24,7 @@ const LEAVE_FIELDS = z.object({
 
 export function LeaveForm({ returnTo }: Readonly<{ returnTo: string }>) {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const [understood, setUnderstood] = useState(false)
   const form = useForm({
     resolver: zodResolver(LEAVE_FIELDS),
@@ -45,6 +47,7 @@ export function LeaveForm({ returnTo }: Readonly<{ returnTo: string }>) {
                 send: async () => leaveLaneway(values, returnTo),
                 lostChangeLabel: LOST_CHANGE_LABEL,
                 onDone: () => {
+                  queryClient.clear()
                   postAuthMessage({ type: "signed-out", reason: "signed-out" })
                   router.replace("/left")
                 },

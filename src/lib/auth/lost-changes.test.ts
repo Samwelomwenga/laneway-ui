@@ -1,23 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { recordLostChanges, takeLostChanges } from "@/lib/auth/lost-changes"
-
-function memoryStorage(): Storage {
-  const items = new Map<string, string>()
-  return {
-    get length() {
-      return items.size
-    },
-    clear: () => items.clear(),
-    getItem: key => items.get(key) ?? null,
-    key: index => Array.from(items.keys())[index] ?? null,
-    removeItem: (key) => {
-      items.delete(key)
-    },
-    setItem: (key, value) => {
-      items.set(key, value)
-    },
-  }
-}
+import { memoryStorage } from "@/test/storage"
 
 const router = {
   replace: vi.fn<(href: string) => void>(),

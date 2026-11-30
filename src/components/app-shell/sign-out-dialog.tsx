@@ -1,5 +1,6 @@
 "use client"
 
+import { useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
 import { signOut } from "@/app/(protected)/actions"
@@ -15,6 +16,7 @@ type SignOutDialogProps = Readonly<{
 
 export function SignOutDialog({ open, onOpenChange }: SignOutDialogProps) {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const [signingOut, startSigningOut] = useTransition()
   const [failed, setFailed] = useState(false)
 
@@ -26,6 +28,7 @@ export function SignOutDialog({ open, onOpenChange }: SignOutDialogProps) {
         setFailed(true)
         return
       }
+      queryClient.clear()
       postAuthMessage({ type: "signed-out", reason: "signed-out" })
       startSigningOut(() => router.replace("/signed-out"))
     })

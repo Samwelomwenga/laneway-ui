@@ -1,11 +1,11 @@
 "use server"
 
-import type { ApiReply } from "@/lib/api/client"
+import type { ApiReply } from "@/lib/api/server-client"
 import type { Attempt, TooManyRequests } from "@/lib/auth/form-state"
 import { cookies, headers } from "next/headers"
 import { redirect } from "next/navigation"
-import { callApi } from "@/lib/api/client"
 import { relayApiCookies } from "@/lib/api/relay"
+import { callApi } from "@/lib/api/server-client"
 import { formString, tooManyRequestsOr } from "@/lib/auth/form-reply"
 import { attemptOf } from "@/lib/auth/form-state"
 import { safeReturnTo } from "@/lib/auth/return-to"

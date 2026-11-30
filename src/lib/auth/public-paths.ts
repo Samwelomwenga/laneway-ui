@@ -11,7 +11,6 @@ const PUBLIC_PATHS: ReadonlySet<string> = new Set([
   "/undo-email-change",
   "/signed-out",
   "/left",
-  "/data/username-available",
 ])
 
 const DEV_ONLY_SECTIONS = ["/specimen", "/prototype"]

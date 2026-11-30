@@ -1,4 +1,4 @@
-/** laneway-api's `SessionDto`, as `GET /data/sessions` passes it through. */
+/** laneway-api's `SessionDto`, from `GET /api/v1/auth/sessions`. */
 export type Session = {
   id: string
   createdAt: string

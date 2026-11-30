@@ -2,6 +2,7 @@
 
 import type { Session } from "@/lib/sessions"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import { FormProvider, useForm, useFormState } from "react-hook-form"
 import { z } from "zod"
@@ -11,9 +12,9 @@ import { usePasswordChecked } from "@/app/(protected)/settings/use-password-chec
 import { PasswordField } from "@/components/auth/password-field"
 import { Button } from "@/components/ui/button"
 import { FieldGroup, FieldSet } from "@/components/ui/field"
+import { sessionQueries } from "@/hooks/use-sessions"
 import { useUnsaved } from "@/hooks/use-unsaved"
 import { newPasswordField } from "@/lib/auth/form-fields"
-import { readData } from "@/lib/data/read-data"
 import { signedOutSessions } from "@/lib/sessions"
 import { describeUserAgent } from "@/lib/user-agent"
 
@@ -28,10 +29,6 @@ type EndedSession = { id: string, device: string }
 
 type EndedSessions = { known: true, sessions: EndedSession[] } | { known: false }
 
-async function readSessions(): Promise<Session[] | null> {
-  return readData<Session[]>("/data/sessions").catch(() => null)
-}
-
 function endedSessions(before: Session[] | null, after: Session[] | null): EndedSessions {
   if (before === null || after === null) {
     return { known: false }
@@ -44,6 +41,7 @@ function endedSessions(before: Session[] | null, after: Session[] | null): Ended
 }
 
 export function PasswordForm({ returnTo }: Readonly<{ returnTo: string }>) {
+  const queryClient = useQueryClient()
   const [ended, setEnded] = useState<EndedSessions | null>(null)
   const form = useForm({
     resolver: zodResolver(PASSWORD_FIELDS),
@@ -52,6 +50,13 @@ export function PasswordForm({ returnTo }: Readonly<{ returnTo: string }>) {
   const check = usePasswordChecked(form, { currentPassword: "currentPassword", newPassword: "newPassword" })
   const { isDirty } = useFormState({ control: form.control })
   useUnsaved(isDirty ? LOST_CHANGE_LABEL : null)
+
+  async function readSessions(): Promise<Session[] | null> {
+    return queryClient.query({
+      ...sessionQueries.list(),
+      staleTime: 0,
+    }).catch(() => null)
+  }
 
   return (
     <>

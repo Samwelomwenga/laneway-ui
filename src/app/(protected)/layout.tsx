@@ -1,5 +1,5 @@
 import { Suspense } from "react"
-import { ProtectedProviders } from "@/app/(protected)/protected-providers"
+import { SessionWatch } from "@/app/(protected)/session-watch"
 import { AppSidebar } from "@/components/app-shell/app-sidebar"
 import { UserMenu } from "@/components/app-shell/user-menu"
 import { SidebarProvider } from "@/components/ui/sidebar"
@@ -7,7 +7,8 @@ import { fullName, verifySession } from "@/lib/auth/session"
 
 export default function ProtectedLayout({ children }: LayoutProps<"/">) {
   return (
-    <ProtectedProviders>
+    <>
+      <SessionWatch />
       <SidebarProvider>
         <AppSidebar
           boards={[]}
@@ -19,7 +20,7 @@ export default function ProtectedLayout({ children }: LayoutProps<"/">) {
         />
         {children}
       </SidebarProvider>
-    </ProtectedProviders>
+    </>
   )
 }
 

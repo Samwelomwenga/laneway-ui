@@ -72,7 +72,7 @@ describe("proxy matcher", () => {
     "/",
     "/settings/email",
     "/sign-in",
-    "/data/sessions",
+    "/boards/7",
     "/specimen",
     "/api/other",
   ])("runs on %s", (url) => {

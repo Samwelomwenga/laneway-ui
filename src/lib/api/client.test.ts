@@ -1,188 +1,322 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { callApi } from "@/lib/api/client"
+import { apiClient } from "@/lib/api/client"
+import { FakeLocks } from "@/test/locks"
+import { memoryStorage } from "@/test/storage"
 
-vi.hoisted(() => {
-  vi.stubEnv("LANEWAY_API_URL", "http://api.test:8080")
-})
-
-const envelope = {
-  success: true,
-  message: "Profile",
-  data: { username: "sam" },
-  statusCode: 200,
-  errors: [],
-  traceId: "00-abc-01",
-}
+type Reply = Response | Error | (() => Response | Promise<Response>)
 
 const fetchMock = vi.fn<typeof fetch>()
 
+function envelope(status: number, data: unknown = null, errors: { field: string | null, code: string, message: string }[] = [], headers?: HeadersInit): Response {
+  return Response.json({
+    success: status < 400,
+    message: status < 400
+      ? "OK"
+      : "Nope",
+    data,
+    statusCode: status,
+    errors,
+    traceId: "trace-1",
+  }, { status, headers })
+}
+
+function replies(...queue: Reply[]) {
+  fetchMock.mockImplementation(async () => {
+    const next = queue.shift()
+    if (next === undefined) {
+      throw new Error("fetch called more often than the test expected")
+    }
+    if (next instanceof Error) {
+      throw next
+    }
+    return typeof next === "function"
+      ? next()
+      : next
+  })
+}
+
+function sent(call: number): { url: string, init: RequestInit } {
+  const [input, init] = fetchMock.mock.calls[call] ?? []
+  return {
+    url: String(input),
+    init: init ?? {},
+  }
+}
+
+const REFRESH_URL = "/api/v1/auth/refresh"
+
+let locks: FakeLocks
+
 beforeEach(() => {
-  fetchMock.mockResolvedValue(Response.json(envelope))
+  locks = new FakeLocks()
   vi.stubGlobal("fetch", fetchMock)
+  vi.stubGlobal("navigator", { locks })
+  vi.stubGlobal("localStorage", memoryStorage())
+  vi.stubGlobal("sessionStorage", memoryStorage())
 })
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.useRealTimers()
   fetchMock.mockReset()
 })
 
-function sentRequest() {
-  const [input, init] = fetchMock.mock.lastCall ?? []
-  return new Request(input!, init)
+function refreshPosts(): number {
+  return fetchMock.mock.calls.filter(([input]) => String(input) === REFRESH_URL).length
 }
 
-async function headersSentFor(incoming: Record<string, string>) {
-  await callApi("/api/v1/profile", {
-    incoming: new Headers(incoming),
-  })
-  return sentRequest().headers
+function expired() {
+  return envelope(401, null, [
+    { field: null, code: "notAuthenticated", message: "Expired" },
+  ])
 }
 
-describe("callApi request", () => {
-  it("calls LANEWAY_API_URL with the method and a JSON body", async () => {
-    await callApi("/api/v1/auth/sign-in", {
-      method: "POST",
-      body: { email: "sam@laneway.test" },
-      incoming: new Headers(),
+describe("apiClient requests", () => {
+  it("sends Accept and the CSRF header on a GET, to a relative URL with the params", async () => {
+    replies(envelope(200, { available: true }))
+
+    await apiClient.get("/auth/username-available", {
+      params: { username: "sam" },
     })
 
-    const request = sentRequest()
-    expect(request.url).toBe("http://api.test:8080/api/v1/auth/sign-in")
-    expect(request.method).toBe("POST")
-    expect(request.headers.get("content-type")).toBe("application/json")
-    expect(await request.json()).toEqual({ email: "sam@laneway.test" })
-  })
-
-  it("sends the proto and the CSRF header on every call", async () => {
-    const headers = await headersSentFor({})
-
-    expect(headers.get("x-forwarded-proto")).toBe("https")
+    const { url, init } = sent(0)
+    expect(url).toBe("/api/v1/auth/username-available?username=sam")
+    expect(init.method).toBe("GET")
+    const headers = new Headers(init.headers)
+    expect(headers.get("accept")).toBe("application/json")
     expect(headers.get("x-laneway-csrf")).toBe("1")
+    expect(headers.has("content-type")).toBe(false)
+    expect(init.body).toBeUndefined()
   })
 
-  it("turns CF-Connecting-IP into X-Forwarded-For", async () => {
-    expect((await headersSentFor({ "cf-connecting-ip": "203.0.113.7" })).get("x-forwarded-for")).toBe("203.0.113.7")
+  it("sends a JSON body with its content type", async () => {
+    replies(envelope(200))
+
+    await apiClient.post("/auth/change-password", { currentPassword: "a", newPassword: "b" })
+
+    const { init } = sent(0)
+    expect(init.method).toBe("POST")
+    expect(new Headers(init.headers).get("content-type")).toBe("application/json")
+    expect(init.body).toBe("{\"currentPassword\":\"a\",\"newPassword\":\"b\"}")
   })
 
-  it("sends no X-Forwarded-For without CF-Connecting-IP", async () => {
-    expect((await headersSentFor({})).has("x-forwarded-for")).toBe(false)
-  })
+  it("passes the signal through", async () => {
+    replies(envelope(200))
+    const controller = new AbortController()
 
-  it("never passes an incoming X-Forwarded-For through", async () => {
-    const headers = await headersSentFor({
-      "cf-connecting-ip": "203.0.113.7",
-      "x-forwarded-for": "198.51.100.1",
-    })
+    await apiClient.get("/auth/sessions", { signal: controller.signal })
 
-    expect(headers.get("x-forwarded-for")).toBe("203.0.113.7")
-  })
-
-  it("never passes Origin or Sec-Fetch-Site through", async () => {
-    const headers = await headersSentFor({
-      "origin": "https://evil.test",
-      "sec-fetch-site": "cross-site",
-    })
-
-    expect(headers.has("origin")).toBe(false)
-    expect(headers.has("sec-fetch-site")).toBe(false)
-  })
-
-  it("passes the browser's User-Agent through so the API can name the session", async () => {
-    const agent = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"
-
-    expect((await headersSentFor({ "user-agent": agent })).get("user-agent")).toBe(agent)
-  })
-
-  it("sends only the two auth cookies", async () => {
-    const headers = await headersSentFor({
-      cookie: "theme=dark; __Host-Http-lnw_access=eyJ.a.b; __Host-lnw_notice=ended; __Host-Http-lnw_refresh=lnw_rt_x",
-    })
-
-    expect(headers.get("cookie")).toBe("__Host-Http-lnw_access=eyJ.a.b; __Host-Http-lnw_refresh=lnw_rt_x")
-  })
-
-  it("treats an empty auth cookie as absent", async () => {
-    const headers = await headersSentFor({ cookie: "__Host-Http-lnw_access=; __Host-Http-lnw_refresh=lnw_rt_x" })
-
-    expect(headers.get("cookie")).toBe("__Host-Http-lnw_refresh=lnw_rt_x")
-  })
-
-  it("sends no Cookie header without auth cookies", async () => {
-    expect((await headersSentFor({ cookie: "theme=dark" })).has("cookie")).toBe(false)
+    expect(sent(0).init.signal).toBe(controller.signal)
   })
 })
 
-describe("callApi reply", () => {
-  it("parses the envelope", async () => {
-    const reply = await callApi("/api/v1/profile", {
-      incoming: new Headers(),
-    })
+describe("apiClient results", () => {
+  it("unwraps data from a 2xx", async () => {
+    replies(envelope(200, [
+      { id: "s1" },
+    ]))
 
-    expect(reply.status).toBe(200)
-    expect(reply.body).toEqual(envelope)
+    await expect(apiClient.get("/auth/sessions")).resolves.toEqual([
+      { id: "s1" },
+    ])
+  })
+
+  it("returns undefined on a 204", async () => {
+    replies(new Response(null, { status: 204 }))
+
+    await expect(apiClient.post("/auth/sign-out-everywhere")).resolves.toBeUndefined()
+  })
+
+  it("throws ApiError with the reply's fields on a non-2xx", async () => {
+    const errors = [
+      { field: "newPassword", code: "tooShort", message: "Too short" },
+    ]
+    replies(envelope(400, null, errors))
+
+    await expect(apiClient.post("/auth/change-password", {})).rejects.toMatchObject({
+      name: "ApiError",
+      status: 400,
+      message: "Nope",
+      errors,
+      traceId: "trace-1",
+      retryAfterSeconds: null,
+    })
   })
 
   it("reads Retry-After on a 429", async () => {
-    fetchMock.mockResolvedValue(Response.json(
-      {
-        ...envelope,
-        success: false,
-        data: null,
-        statusCode: 429,
-      },
-      {
-        status: 429,
-        headers: { "retry-after": "600" },
-      },
-    ))
+    replies(envelope(429, null, [], { "retry-after": "42" }))
 
-    expect((await callApi("/api/v1/auth/sign-in", {
-      incoming: new Headers(),
-    })).retryAfterSeconds).toBe(600)
+    await expect(apiClient.post("/auth/change-password", {})).rejects.toMatchObject({ status: 429, retryAfterSeconds: 42 })
   })
 
-  it("ignores Retry-After on other statuses", async () => {
-    fetchMock.mockResolvedValue(Response.json(envelope, {
-      headers: { "retry-after": "600" },
-    }))
+  it("throws ApiError on a non-2xx with no JSON body", async () => {
+    replies(new Response("Bad gateway", { status: 502 }))
 
-    expect((await callApi("/api/v1/profile", {
-      incoming: new Headers(),
-    })).retryAfterSeconds).toBeNull()
+    await expect(apiClient.get("/auth/sessions")).rejects.toMatchObject({ name: "ApiError", status: 502, errors: [] })
   })
 
-  it("returns a 401 as is, without retrying", async () => {
-    fetchMock.mockResolvedValue(Response.json({
-      ...envelope,
-      success: false,
-      data: null,
-      statusCode: 401,
-    }, { status: 401 }))
+  it("wraps a failed fetch in NetworkError", async () => {
+    const failure = new TypeError("Failed to fetch")
+    replies(failure)
 
-    const reply = await callApi("/api/v1/profile", {
-      incoming: new Headers(),
+    await expect(apiClient.get("/auth/sessions")).rejects.toMatchObject({ name: "NetworkError", cause: failure })
+  })
+
+  it("lets an AbortError through untouched", async () => {
+    const abort = new DOMException("The operation was aborted.", "AbortError")
+    replies(abort)
+
+    await expect(apiClient.get("/auth/sessions")).rejects.toBe(abort)
+  })
+})
+
+describe("apiClient 401 path", () => {
+  it("turns a 401 into a plain ApiError with { refresh: false }", async () => {
+    replies(envelope(401, null, [
+      { field: null, code: "invalidCredentials", message: "No" },
+    ]))
+
+    await expect(apiClient.post("/auth/sign-in", {}, { refresh: false })).rejects.toMatchObject({ name: "ApiError", status: 401 })
+    expect(refreshPosts()).toBe(0)
+  })
+
+  it("refreshes under the lock, writes refreshed-at, and retries with the same body", async () => {
+    vi.useFakeTimers({
+      now: 1_000,
+      toFake: ["Date"],
     })
+    replies(expired(), envelope(200, { accessTokenExpiresAt: "x", sessionExpiresAt: "y" }), envelope(200, { ok: 1 }))
 
-    expect(reply.status).toBe(401)
-    expect(fetchMock).toHaveBeenCalledOnce()
+    await expect(apiClient.post("/auth/change-email", { newEmail: "a@b.c" })).resolves.toEqual({ ok: 1 })
+
+    expect(locks.requested).toEqual(["lnw:refresh"])
+    const refresh = sent(1)
+    expect(refresh.url).toBe(REFRESH_URL)
+    expect(refresh.init.method).toBe("POST")
+    expect(new Headers(refresh.init.headers).get("x-laneway-csrf")).toBe("1")
+    expect(sent(2).init.body).toBe(sent(0).init.body)
+    expect(sent(2).init.body).toBe("{\"newEmail\":\"a@b.c\"}")
+    expect(localStorage.getItem("lnw:refreshed-at")).toBe("1000")
   })
 
-  it("has no body on a 204", async () => {
-    fetchMock.mockResolvedValue(new Response(null, { status: 204 }))
+  it("shares one refresh POST between two 401s in one tab", async () => {
+    let finishRefresh: (response: Response) => void = () => {}
+    const refreshReply = new Promise<Response>((resolve) => {
+      finishRefresh = resolve
+    })
+    replies(expired(), expired(), async () => refreshReply, envelope(200, "a"), envelope(200, "b"))
 
-    expect((await callApi("/api/v1/auth/sign-out", {
-      method: "POST",
-      incoming: new Headers(),
-    })).body).toBeNull()
+    const first = apiClient.get("/one")
+    const second = apiClient.get("/two")
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
+    finishRefresh(envelope(200))
+
+    await expect(Promise.all([first, second])).resolves.toEqual(["a", "b"])
+    expect(refreshPosts()).toBe(1)
   })
 
-  it("keeps the response so the relay can read its Set-Cookie", async () => {
-    const response = Response.json(envelope)
-    fetchMock.mockResolvedValue(response)
+  it("waits while another tab holds the lock, then skips the POST when that tab refreshed after the request left", async () => {
+    vi.useFakeTimers({
+      now: 1_000,
+      toFake: ["Date"],
+    })
+    const { release } = await locks.holdAsAnotherTab("lnw:refresh")
+    replies(expired(), envelope(200, "fresh"))
 
-    expect((await callApi("/api/v1/auth/refresh", {
-      method: "POST",
-      incoming: new Headers(),
-    })).response).toBe(response)
+    const call = apiClient.get("/profile")
+    await vi.waitFor(() => expect(locks.requested).toEqual(["lnw:refresh", "lnw:refresh"]))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    localStorage.setItem("lnw:refreshed-at", "2000")
+    release()
+
+    await expect(call).resolves.toBe("fresh")
+    expect(refreshPosts()).toBe(0)
+  })
+
+  it("pOSTs when refreshed-at is earlier than the request", async () => {
+    vi.useFakeTimers({
+      now: 5_000,
+      toFake: ["Date"],
+    })
+    localStorage.setItem("lnw:refreshed-at", "4000")
+    replies(expired(), envelope(200), envelope(200, "ok"))
+
+    await expect(apiClient.get("/profile")).resolves.toBe("ok")
+    expect(refreshPosts()).toBe(1)
+    expect(localStorage.getItem("lnw:refreshed-at")).toBe("5000")
+  })
+
+  it("ends the session on a 401 after the retry, with no second refresh", async () => {
+    replies(expired(), envelope(200), expired())
+
+    await expect(apiClient.get("/profile")).rejects.toMatchObject({ name: "SessionEndedError" })
+    expect(refreshPosts()).toBe(1)
+    expect(sessionStorage.getItem("lnw:kicked")).toBe("ended")
+  })
+
+  it("waits 500 ms on a 409, resends once, and never POSTs refresh again", async () => {
+    vi.useFakeTimers()
+    replies(expired(), envelope(409, null, [
+      { field: null, code: "refreshSuperseded", message: "Superseded" },
+    ]), envelope(200, "ok"))
+
+    const call = apiClient.get("/profile")
+    await vi.advanceTimersByTimeAsync(499)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(1)
+
+    await expect(call).resolves.toBe("ok")
+    expect(refreshPosts()).toBe(1)
+  })
+
+  it("ends the session on a 401 after the 409 resend", async () => {
+    vi.useFakeTimers()
+    replies(expired(), envelope(409, null, [
+      { field: null, code: "refreshSuperseded", message: "Superseded" },
+    ]), expired())
+
+    const call = apiClient.get("/profile")
+    const settled = expect(call).rejects.toMatchObject({ name: "SessionEndedError" })
+    await vi.advanceTimersByTimeAsync(500)
+
+    await settled
+    expect(refreshPosts()).toBe(1)
+    expect(sessionStorage.getItem("lnw:kicked")).toBe("ended")
+  })
+
+  it.each([
+    [
+      "a network error",
+      new TypeError("Failed to fetch"),
+      "NetworkError",
+    ],
+    [
+      "a 5xx",
+      envelope(503),
+      "ApiError",
+    ],
+    [
+      "a 429",
+      envelope(429, null, [], { "retry-after": "30" }),
+      "ApiError",
+    ],
+  ])("rethrows %s from the refresh and writes no reason", async (_, refreshReply, name) => {
+    replies(expired(), refreshReply)
+
+    await expect(apiClient.get("/profile")).rejects.toMatchObject({ name })
+    expect(sessionStorage.getItem("lnw:kicked")).toBeNull()
+    expect(localStorage.getItem("lnw:refreshed-at")).toBeNull()
+  })
+
+  it.each([
+    ["missingRefreshCookie", "signed-out"],
+    ["notAuthenticated", "ended"],
+  ])("writes the reason for a refresh 401 %s", async (code, reason) => {
+    replies(expired(), envelope(401, null, [
+      { field: null, code, message: "No" },
+    ]))
+
+    await expect(apiClient.post("/auth/sign-out")).rejects.toMatchObject({ name: "SessionEndedError" })
+    expect(sessionStorage.getItem("lnw:kicked")).toBe(reason)
   })
 })
