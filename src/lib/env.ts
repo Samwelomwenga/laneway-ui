@@ -7,9 +7,16 @@ const ENV = {
 
 type EnvVar = keyof typeof ENV
 
-export function requireEnv(name: EnvVar): string {
+export function optionalEnv(name: EnvVar): string | undefined {
   const value = ENV[name]?.trim()
-  if (value === undefined || value === "") {
+  return value === ""
+    ? undefined
+    : value
+}
+
+export function requireEnv(name: EnvVar): string {
+  const value = optionalEnv(name)
+  if (value === undefined) {
     throw new Error(`Missing required env var ${name}. Run the app through \`doppler run --\` or set ${name} in the environment.`)
   }
   return value

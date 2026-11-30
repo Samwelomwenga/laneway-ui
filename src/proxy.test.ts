@@ -74,12 +74,15 @@ describe("proxy matcher", () => {
     "/sign-in",
     "/data/sessions",
     "/specimen",
+    "/api/other",
   ])("runs on %s", (url) => {
     expect(unstable_doesMiddlewareMatch({ config, url })).toBe(true)
   })
 
   it.each([
     "/api/health",
+    "/api/v1/auth/username-available",
+    "/api/v2/sessions",
     "/_next/static/chunks/main.js",
     "/_next/image",
     "/favicon.ico",

@@ -108,5 +108,5 @@ function rewriteRenderCookies(renderHeaders: Headers, relayed: ResponseCookies):
 
 export const config = {
   // A path with a dot counts as a static file, so no page path may contain one.
-  matcher: ["/((?!_next/|api/health$|.*\\.[^/]+$).*)"],
+  matcher: ["/((?!_next/|api/health$|api/v[0-9]+/|.*\\.[^/]+$).*)"],
 }

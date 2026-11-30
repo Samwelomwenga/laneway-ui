@@ -1,6 +1,6 @@
 import type { NextConfig } from "next"
 import { withCn } from "cn/next"
-import { requireEnv } from "./src/lib/env"
+import { optionalEnv, requireEnv } from "./src/lib/env"
 
 function contentSecurityPolicy() {
   // React's development build calls eval to rebuild server stack traces in the browser.
@@ -28,10 +28,21 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   poweredByHeader: false,
   reactCompiler: true,
+  async rewrites() {
+    // In production the Cloudflare tunnel sends `/api/v1/*` to laneway-api, and this rewrite does the
+    // same locally and in E2E. `next build` bakes rewrites into the routes manifest, and a production
+    // build never sets the variable, so production gets no rewrite.
+    const apiUrl = optionalEnv("LANEWAY_API_URL")
+    return apiUrl === undefined
+      ? []
+      : [
+          { source: "/api/v1/:path*", destination: `${apiUrl}/api/v1/:path*` },
+        ]
+  },
   async headers() {
     return [
       {
-        source: "/:path*",
+        source: "/((?!api/v[0-9]+/).*)",
         headers: [
           {
             key: "Content-Security-Policy",
@@ -44,7 +55,7 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "same-origin" },
           { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
           { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), browsing-topics=()" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
       },
     ]
