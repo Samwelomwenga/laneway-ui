@@ -16,3 +16,10 @@ export const usernameKeys = {
   ...usernameBase,
   available: (name: string) => [...usernameBase.all, "available", name] as const,
 }
+
+const profileBase = createKeys("profile")
+
+export const profileKeys = {
+  ...profileBase,
+  me: () => [...profileBase.all, "me"] as const,
+}

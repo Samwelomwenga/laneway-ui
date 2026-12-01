@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 export default function EmailPage() {
   return (
     <Suspense>
-      <EmailPane path="/settings/email" />
+      <EmailPane />
     </Suspense>
   )
 }

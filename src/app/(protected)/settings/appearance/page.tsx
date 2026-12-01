@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 export default function AppearancePage() {
   return (
     <Suspense>
-      <AppearancePane path="/settings/appearance" />
+      <AppearancePane />
     </Suspense>
   )
 }

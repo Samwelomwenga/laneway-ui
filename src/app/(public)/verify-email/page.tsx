@@ -2,7 +2,6 @@
 
 import type { SubmitEventHandler } from "react"
 import type { LinkToken } from "@/components/email-link/use-link-token"
-import { useRouter } from "next/navigation"
 import { LinkActions, LinkButton, LinkButtons } from "@/components/email-link/link-actions"
 import { SIGN_IN } from "@/components/email-link/link-copy"
 import { LinkEdge, MissingLink } from "@/components/email-link/link-edge"
@@ -10,8 +9,7 @@ import { LinkForm } from "@/components/email-link/link-form"
 import { ResendVerificationForm } from "@/components/email-link/resend-verification-form"
 import { useLinkForm } from "@/components/email-link/use-link-form"
 import { linkTokenKey, useLinkToken } from "@/components/email-link/use-link-token"
-import { postAuthMessage } from "@/lib/auth/broadcast"
-import { verifyEmail } from "@/lib/auth/email-link-actions"
+import { useVerifyEmail } from "@/hooks/use-auth"
 import { noFields } from "@/lib/auth/form-fields"
 
 export default function VerifyEmailPage() {
@@ -20,16 +18,12 @@ export default function VerifyEmailPage() {
 }
 
 function VerifyEmail({ token }: Readonly<{ token: LinkToken }>) {
-  const router = useRouter()
+  const verify = useVerifyEmail()
   const { phase, focus, formError, onSubmit } = useLinkForm({
     token,
     schema: noFields,
     defaultValues: {},
-    action: verifyEmail,
-    onDone: () => {
-      postAuthMessage({ type: "signed-in" })
-      router.replace("/")
-    },
+    mutation: verify,
   })
 
   switch (phase) {

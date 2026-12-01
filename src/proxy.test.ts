@@ -107,20 +107,70 @@ describe("proxy redirect", () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it("lets a server function call through, so it can return notAuthenticated itself", async () => {
+  it("redirects a POST to a protected path like any other request", async () => {
     const response = await proxy(request("/settings/email", {}, { "next-action": "7f3a" }, "POST"))
-
-    expect(getRedirectUrl(response)).toBeNull()
-  })
-
-  it("still redirects a GET that carries a next-action header", async () => {
-    const response = await proxy(request("/settings/email", {}, { "next-action": "7f3a" }))
 
     expect(getRedirectUrl(response)).toBe("https://laneway.test/sign-in?returnTo=%2Fsettings%2Femail")
   })
 
   it("never redirects away from a public path", async () => {
     const response = await proxy(request("/sign-up"))
+
+    expect(getRedirectUrl(response)).toBeNull()
+  })
+})
+
+describe("proxy signed-in redirect", () => {
+  const signedIn = { [REFRESH]: "rt-live", [ACCESS]: "at-live" }
+
+  it("sends sign-in with a refresh cookie to its returnTo", async () => {
+    const response = await proxy(request("/sign-in?returnTo=%2Fsettings%2Femail%3Ftab%3D1", signedIn))
+
+    expect(getRedirectUrl(response)).toBe("https://laneway.test/settings/email?tab=1")
+  })
+
+  it("sends sign-in with no returnTo to /", async () => {
+    const response = await proxy(request("/sign-in", signedIn))
+
+    expect(getRedirectUrl(response)).toBe("https://laneway.test/")
+  })
+
+  it.each([
+    "//evil.test",
+    "https://evil.test/",
+    "/sign-up",
+  ])("sends sign-in to / for the unsafe returnTo %s", async (returnTo) => {
+    const response = await proxy(request(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`, signedIn))
+
+    expect(getRedirectUrl(response)).toBe("https://laneway.test/")
+  })
+
+  it("sends sign-up with a refresh cookie to its returnTo", async () => {
+    const response = await proxy(request("/sign-up?returnTo=%2Fsettings", signedIn))
+
+    expect(getRedirectUrl(response)).toBe("https://laneway.test/settings")
+  })
+
+  it("carries the cookies from its own refresh on the redirect", async () => {
+    fetchMock.mockResolvedValue(apiReply(200, newAccessLine, newRefreshLine))
+
+    const response = await proxy(request("/sign-in", { [REFRESH]: "rt-old" }))
+
+    expect(getRedirectUrl(response)).toBe("https://laneway.test/")
+    expect(response.cookies.get(ACCESS)?.value).toBe("at-new")
+    expect(response.cookies.get(REFRESH)?.value).toBe("rt-new")
+  })
+
+  it("stays on sign-in when its own refresh gets a 401, so it can't loop", async () => {
+    fetchMock.mockResolvedValue(apiReply(401, clearRefreshLine))
+
+    const response = await proxy(request("/sign-in", { [REFRESH]: "rt-revoked" }))
+
+    expect(getRedirectUrl(response)).toBeNull()
+  })
+
+  it("leaves other public pages alone", async () => {
+    const response = await proxy(request("/forgot-password", signedIn))
 
     expect(getRedirectUrl(response)).toBeNull()
   })

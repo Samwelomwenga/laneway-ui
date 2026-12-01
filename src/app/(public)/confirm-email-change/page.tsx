@@ -7,7 +7,7 @@ import { LinkEdge, MissingLink } from "@/components/email-link/link-edge"
 import { LinkForm } from "@/components/email-link/link-form"
 import { useLinkForm } from "@/components/email-link/use-link-form"
 import { linkTokenKey, useLinkToken } from "@/components/email-link/use-link-token"
-import { confirmEmailChange } from "@/lib/auth/email-link-actions"
+import { useConfirmEmailChange } from "@/hooks/use-auth"
 import { noFields } from "@/lib/auth/form-fields"
 
 export default function ConfirmEmailChangePage() {
@@ -16,11 +16,12 @@ export default function ConfirmEmailChangePage() {
 }
 
 function ConfirmEmailChange({ token }: Readonly<{ token: LinkToken }>) {
+  const confirm = useConfirmEmailChange()
   const { phase, focus, formError, onSubmit } = useLinkForm({
     token,
     schema: noFields,
     defaultValues: {},
-    action: confirmEmailChange,
+    mutation: confirm,
     canBeTaken: true,
   })
 

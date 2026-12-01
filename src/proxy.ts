@@ -7,10 +7,13 @@ import { relayApiCookies } from "@/lib/api/relay"
 import { callApi } from "@/lib/api/server-client"
 import { isPublicPath } from "@/lib/auth/public-paths"
 import { refreshOnce } from "@/lib/auth/refresh-lock"
+import { safeReturnTo } from "@/lib/auth/return-to"
 
 const REFRESH_TIMEOUT_MS = 5_000
 
 const SIGN_IN_PATH = "/sign-in"
+
+const SIGNED_OUT_ONLY_PATHS: ReadonlySet<string> = new Set([SIGN_IN_PATH, "/sign-up"])
 
 const SESSION_ENDED = "ended"
 
@@ -33,6 +36,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const renderHeaders = new Headers(request.headers)
   const setCookies = new ResponseCookies(new Headers())
 
+  let sessionEnded = false
   if (refreshToken !== "" && accessToken === "") {
     const reply = await refreshOnce(refreshToken, async () => tryRefresh(request.headers))
     if (reply?.status === 200 || reply?.status === 401) {
@@ -42,22 +46,25 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
       rewriteRenderCookies(renderHeaders, setCookies)
     }
     else if (reply?.status === 401) {
+      sessionEnded = true
       setCookies.set({ ...ENDED_NOTICE_COOKIE, value: SESSION_ENDED, maxAge: NOTICE_MAX_AGE_SECONDS })
     }
   }
 
   handOffEndedNotice(request, renderHeaders, setCookies)
 
-  const handlesOwnAuthFailure = request.method === "POST" && request.headers.has("next-action")
-  if (refreshToken === "" && !handlesOwnAuthFailure && !isPublicPath(pathname)) {
+  if (refreshToken === "" && !isPublicPath(pathname)) {
     const signIn = new URL(SIGN_IN_PATH, request.url)
     signIn.searchParams.set("returnTo", pathname + search)
     return NextResponse.redirect(signIn)
   }
 
-  const response = NextResponse.next({
-    request: { headers: renderHeaders },
-  })
+  const refreshCookieLeft = refreshToken !== "" && !sessionEnded
+  const response = refreshCookieLeft && SIGNED_OUT_ONLY_PATHS.has(pathname)
+    ? NextResponse.redirect(new URL(safeReturnTo(request.nextUrl.searchParams.get("returnTo")), request.url))
+    : NextResponse.next({
+        request: { headers: renderHeaders },
+      })
   for (const cookie of setCookies.getAll()) {
     response.cookies.set(cookie)
   }

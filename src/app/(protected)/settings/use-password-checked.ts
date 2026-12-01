@@ -1,84 +1,73 @@
 "use client"
 
+import type { UseMutationResult } from "@tanstack/react-query"
 import type { FieldValues, Path, UseFormReturn } from "react-hook-form"
-import type { PasswordCheckedResult } from "@/app/(protected)/settings/actions"
-import { useState, useTransition } from "react"
+import type { PasswordCheckedFailure } from "@/app/(protected)/settings/password-checked-failure"
+import { passwordCheckedFailure } from "@/app/(protected)/settings/password-checked-failure"
 import { useSignInBlock } from "@/app/(protected)/settings/sign-in-block"
+import { SessionEndedError } from "@/lib/api/errors"
 import { FALLBACK_ERROR_COPY, tooManyIncorrectPasswordsCopy } from "@/lib/auth/error-copy"
-import { useRecordLostChange } from "@/lib/auth/lost-changes"
-
-type Submission = {
-  send: () => Promise<PasswordCheckedResult>
-  lostChangeLabel: string
-  onDone: () => void | Promise<void>
-}
-
-type Outcome = { kind: "none" } | { kind: "blocked" } | { kind: "message", text: string }
 
 /** An API field missing from `fields` shows its copy as `notice`. */
-export function usePasswordChecked<T extends FieldValues>(form: UseFormReturn<T>, fields: Readonly<Partial<Record<string, Path<T>>>>) {
-  const recordLostChange = useRecordLostChange()
+export function usePasswordChecked<T extends FieldValues, Data, Variables>(
+  form: UseFormReturn<T>,
+  fields: Readonly<Partial<Record<string, Path<T>>>>,
+  mutation: UseMutationResult<Data, Error, Variables>,
+) {
   const block = useSignInBlock()
-  const [outcome, setOutcome] = useState<Outcome>({ kind: "none" })
-  const [pending, startTransition] = useTransition()
 
-  function submit({ send, lostChangeLabel, onDone }: Submission) {
-    setOutcome({ kind: "none" })
-    startTransition(async () => {
-      const result = await send()
-      if (result.ok) {
-        await onDone()
-        return
-      }
-      switch (result.reason) {
-        case "notAuthenticated":
-          recordLostChange(result, lostChangeLabel)
+  function submit(variables: Variables, onDone?: (data: Data) => void) {
+    mutation.mutate(variables, {
+      onSuccess: data => onDone?.(data),
+      onError: (error) => {
+        if (error instanceof SessionEndedError) {
           return
-        case "blocked":
-          block.report(result.retryAfterSeconds)
-          setOutcome({ kind: "blocked" })
-          return
-        case "invalid":
-          showFieldErrors(result.errors)
-          return
-        case "refused":
-          setOutcome({ kind: "message", text: result.message })
-          return
-        case "failed":
-          setOutcome({ kind: "message", text: FALLBACK_ERROR_COPY })
-      }
+        }
+        const failure = passwordCheckedFailure(error)
+        if (failure.reason === "blocked") {
+          block.report(failure.retryAfterSeconds)
+        }
+        if (failure.reason === "invalid") {
+          for (const [apiField, message = FALLBACK_ERROR_COPY] of Object.entries(failure.errors)) {
+            const field = fields[apiField]
+            if (field !== undefined) {
+              form.setError(field, { type: "server", message })
+            }
+          }
+        }
+      },
     })
   }
 
-  function showFieldErrors(errors: Readonly<Partial<Record<string, string>>>) {
-    for (const [apiField, message = FALLBACK_ERROR_COPY] of Object.entries(errors)) {
-      const field = fields[apiField]
-      if (field === undefined) {
-        setOutcome({ kind: "message", text: message })
-      }
-      else {
-        form.setError(field, { type: "server", message })
-      }
-    }
-  }
+  const failure = mutation.error === null || mutation.error instanceof SessionEndedError
+    ? null
+    : passwordCheckedFailure(mutation.error)
 
   return {
     submit,
-    pending,
+    pending: mutation.isPending,
     blocked: block.blocked,
-    notice: noticeOf(outcome, block.blocked, block.secondsLeft),
+    notice: failure === null
+      ? null
+      : noticeOf(failure, fields, block.blocked, block.secondsLeft),
   }
 }
 
-function noticeOf(outcome: Outcome, blocked: boolean, secondsLeft: number): string | null {
-  switch (outcome.kind) {
+function noticeOf(failure: PasswordCheckedFailure, fields: Readonly<Partial<Record<string, unknown>>>, blocked: boolean, secondsLeft: number): string | null {
+  switch (failure.reason) {
     case "blocked":
       return blocked
         ? tooManyIncorrectPasswordsCopy(secondsLeft)
         : null
-    case "message":
-      return outcome.text
-    case "none":
-      return null
+    case "refused":
+      return failure.message
+    case "failed":
+      return FALLBACK_ERROR_COPY
+    case "invalid": {
+      const unplaced = Object.entries(failure.errors).find(([apiField]) => fields[apiField] === undefined)
+      return unplaced === undefined
+        ? null
+        : unplaced[1] ?? FALLBACK_ERROR_COPY
+    }
   }
 }

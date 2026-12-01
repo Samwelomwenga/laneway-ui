@@ -5,7 +5,6 @@ import { CheckmarkCircle02Icon, Clock01Icon } from "@hugeicons/core-free-icons"
 import { useState } from "react"
 import { FormProvider, useForm, useFormState, useWatch } from "react-hook-form"
 import { z } from "zod"
-import { changeEmail } from "@/app/(protected)/settings/actions"
 import { FormOutcome } from "@/app/(protected)/settings/form-outcome"
 import { usePasswordChecked } from "@/app/(protected)/settings/use-password-checked"
 import { Notice } from "@/components/auth/notice"
@@ -14,6 +13,7 @@ import { TextField } from "@/components/auth/text-field"
 import { Icon } from "@/components/icon"
 import { Button } from "@/components/ui/button"
 import { FieldGroup, FieldSet } from "@/components/ui/field"
+import { useChangeEmail } from "@/hooks/use-auth"
 import { useUnsaved } from "@/hooks/use-unsaved"
 import { cn } from "@/lib/utils"
 
@@ -33,21 +33,20 @@ const PENDING_FIELDS = z.object({ pendingPassword: passwordField })
 type PendingChange = { address: string, expiresAt: string }
 
 type EmailSettingsProps = Readonly<{
-  returnTo: string
   email: string
   pending: PendingChange | null
 }>
 
-export function EmailSettings({ returnTo, email, pending }: EmailSettingsProps) {
+export function EmailSettings({ email, pending }: EmailSettingsProps) {
   const [notice, setNotice] = useState<string | null>(null)
 
   return (
     <>
       {notice !== null && <Notice className="mb-6 max-w-120">{notice}</Notice>}
       {pending !== null && (
-        <PendingSteps returnTo={returnTo} email={email} pending={pending} onDone={setNotice} />
+        <PendingSteps email={email} pending={pending} onDone={setNotice} />
       )}
-      <ChangeEmailForm returnTo={returnTo} onSubmitStart={() => setNotice(null)} />
+      <ChangeEmailForm onSubmitStart={() => setNotice(null)} />
     </>
   )
 }
@@ -70,27 +69,23 @@ function Step({ state, children }: Readonly<{ state: "done" | "waiting" | "later
 }
 
 type PendingStepsProps = Readonly<{
-  returnTo: string
   email: string
   pending: PendingChange
   onDone: (notice: string) => void
 }>
 
-function PendingSteps({ returnTo, email, pending, onDone }: PendingStepsProps) {
+function PendingSteps({ email, pending, onDone }: PendingStepsProps) {
+  const changeEmail = useChangeEmail()
   const form = useForm({
     resolver: zodResolver(PENDING_FIELDS),
     defaultValues: { pendingPassword: "" },
   })
-  const check = usePasswordChecked(form, { password: "pendingPassword" })
+  const check = usePasswordChecked(form, { password: "pendingPassword" }, changeEmail)
 
-  function send(newEmail: string, lostChangeLabel: string, notice: string) {
-    void form.handleSubmit(({ pendingPassword }) => check.submit({
-      send: async () => changeEmail({ password: pendingPassword, newEmail }, returnTo),
-      lostChangeLabel,
-      onDone: () => {
-        form.reset()
-        onDone(notice)
-      },
+  function send(newEmail: string, lostChange: string, notice: string) {
+    void form.handleSubmit(({ pendingPassword }) => check.submit({ password: pendingPassword, newEmail, lostChange }, () => {
+      form.reset()
+      onDone(notice)
     }))()
   }
 
@@ -112,7 +107,7 @@ function PendingSteps({ returnTo, email, pending, onDone }: PendingStepsProps) {
       </ol>
       <FormOutcome notice={check.notice} />
       <FormProvider {...form}>
-        <form noValidate className="mt-section-gap" onSubmit={event => event.preventDefault()}>
+        <form noValidate method="post" className="mt-section-gap" onSubmit={event => event.preventDefault()}>
           <FieldSet disabled={check.blocked}>
             <FieldGroup>
               <PasswordField
@@ -154,12 +149,13 @@ function PendingSteps({ returnTo, email, pending, onDone }: PendingStepsProps) {
   )
 }
 
-function ChangeEmailForm({ returnTo, onSubmitStart }: Readonly<{ returnTo: string, onSubmitStart: () => void }>) {
+function ChangeEmailForm({ onSubmitStart }: Readonly<{ onSubmitStart: () => void }>) {
+  const changeEmail = useChangeEmail()
   const form = useForm({
     resolver: zodResolver(CHANGE_FIELDS),
     defaultValues: { newEmail: "", password: "" },
   })
-  const check = usePasswordChecked(form, { newEmail: "newEmail", password: "password" })
+  const check = usePasswordChecked(form, { newEmail: "newEmail", password: "password" }, changeEmail)
   const newEmail = useWatch({ control: form.control, name: "newEmail" }).trim()
   const { isDirty } = useFormState({ control: form.control })
   const lostChangeLabel = newEmail === ""
@@ -173,15 +169,12 @@ function ChangeEmailForm({ returnTo, onSubmitStart }: Readonly<{ returnTo: strin
       <FormProvider {...form}>
         <form
           noValidate
+          method="post"
           className="mt-section-gap max-w-100"
           onSubmit={(event) => {
             void form.handleSubmit((values) => {
               onSubmitStart()
-              check.submit({
-                send: async () => changeEmail(values, returnTo),
-                lostChangeLabel,
-                onDone: () => form.reset(),
-              })
+              check.submit({ ...values, lostChange: lostChangeLabel }, () => form.reset())
             })(event)
           }}
         >

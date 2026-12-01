@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 export default function SessionsPage() {
   return (
     <Suspense>
-      <SessionsPane path="/settings/sessions" />
+      <SessionsPane />
     </Suspense>
   )
 }

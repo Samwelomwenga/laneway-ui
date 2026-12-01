@@ -1,13 +1,16 @@
-import type { Profile } from "@/lib/auth/session"
+"use client"
+
+import type { Profile } from "@/lib/api/profile"
+import { useQuery } from "@tanstack/react-query"
 import { EmailSettings } from "@/app/(protected)/settings/email-settings"
 import { LeaveForm } from "@/app/(protected)/settings/leave-form"
 import { PasswordForm } from "@/app/(protected)/settings/password-form"
 import { SessionsList } from "@/app/(protected)/settings/sessions-list"
+import { ApiErrorNotice } from "@/components/api-error-notice"
 import { ThemeRadioGroup } from "@/components/theme-choices"
-import { fullName, requireSession } from "@/lib/auth/session"
+import { profileQueries } from "@/hooks/use-profile"
+import { fullName } from "@/lib/api/profile"
 import { formatDateTimeIn } from "@/lib/dates"
-
-type PaneProps = Readonly<{ path: string }>
 
 function PaneHeading({ title, description }: Readonly<{ title: string, description: string }>) {
   return (
@@ -18,34 +21,45 @@ function PaneHeading({ title, description }: Readonly<{ title: string, descripti
   )
 }
 
-export async function ProfilePane({ path }: PaneProps) {
-  const profile = await requireSession(path)
-  const rows = [
-    {
-      term: "Name",
-      detail: fullName(profile),
-    },
-    { term: "Username", detail: profile.username },
-    { term: "Email", detail: profile.email },
-  ]
+function WithProfile({ children }: Readonly<{ children: (profile: Profile) => React.JSX.Element }>) {
+  const profile = useQuery(profileQueries.me())
+  if (profile.isPending) {
+    return <p role="status" className="text-body text-muted-foreground">Loading…</p>
+  }
+  if (profile.isError) {
+    return <ApiErrorNotice state={profile.error} onRetry={() => void profile.refetch()} />
+  }
+  return children(profile.data)
+}
 
+export function ProfilePane() {
   return (
     <>
       <PaneHeading title="Profile" description="Your name, your username, and the email you sign in with." />
-      <dl className="flex flex-col gap-form-gap">
-        {rows.map(row => (
-          <div key={row.term}>
-            <dt className="text-meta text-muted-foreground">{row.term}</dt>
-            <dd className="text-body break-words">{row.detail}</dd>
-          </div>
-        ))}
-      </dl>
+      <WithProfile>
+        {profile => (
+          <dl className="flex flex-col gap-form-gap">
+            {[
+              {
+                term: "Name",
+                detail: fullName(profile),
+              },
+              { term: "Username", detail: profile.username },
+              { term: "Email", detail: profile.email },
+            ].map(row => (
+              <div key={row.term}>
+                <dt className="text-meta text-muted-foreground">{row.term}</dt>
+                <dd className="text-body break-words">{row.detail}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </WithProfile>
     </>
   )
 }
 
-export async function AppearancePane({ path }: PaneProps) {
-  await requireSession(path)
+export function AppearancePane() {
   return (
     <>
       <PaneHeading title="Appearance" description="How Laneway looks on this device." />
@@ -54,16 +68,19 @@ export async function AppearancePane({ path }: PaneProps) {
   )
 }
 
-export async function EmailPane({ path }: PaneProps) {
-  const profile = await requireSession(path)
+export function EmailPane() {
   return (
-    <>
-      <PaneHeading
-        title="Email"
-        description={`You sign in with ${profile.email}. A new address only takes over once you open the link we send it.`}
-      />
-      <EmailSettings returnTo={path} email={profile.email} pending={pendingChange(profile)} />
-    </>
+    <WithProfile>
+      {profile => (
+        <>
+          <PaneHeading
+            title="Email"
+            description={`You sign in with ${profile.email}. A new address only takes over once you open the link we send it.`}
+          />
+          <EmailSettings email={profile.email} pending={pendingChange(profile)} />
+        </>
+      )}
+    </WithProfile>
   )
 }
 
@@ -77,22 +94,22 @@ function pendingChange({ pendingEmail, pendingEmailExpiresAt, timeZone }: Profil
   }
 }
 
-export async function PasswordPane({ path }: PaneProps) {
-  await requireSession(path)
+export function PasswordPane() {
   return (
     <>
       <PaneHeading title="Password" description="Changing your password signs out every other device. This one stays signed in." />
-      <PasswordForm returnTo={path} />
+      <PasswordForm />
     </>
   )
 }
 
-export async function SessionsPane({ path }: PaneProps) {
-  const profile = await requireSession(path)
+export function SessionsPane() {
   return (
     <>
       <PaneHeading title="Sessions" description="Every device signed in as you. A session ends on its own 30 days after sign-in." />
-      <SessionsList timeZone={profile.timeZone} />
+      <WithProfile>
+        {profile => <SessionsList timeZone={profile.timeZone} />}
+      </WithProfile>
     </>
   )
 }
@@ -104,15 +121,16 @@ const LEAVING_MEANS = [
   "Cards, comments, and activity you made stay, under your name.",
 ]
 
-export async function LeavePane({ path }: PaneProps) {
-  await requireSession(path)
+export function LeavePane() {
   return (
     <>
       <PaneHeading title="Leave Laneway" description="Leaving deletes you from Laneway for good. Nobody can undo it." />
       <ul className="flex max-w-[68ch] list-disc flex-col gap-1 ps-5 text-body">
         {LEAVING_MEANS.map(line => <li key={line}>{line}</li>)}
       </ul>
-      <LeaveForm returnTo={path} />
+      <WithProfile>
+        {() => <LeaveForm />}
+      </WithProfile>
     </>
   )
 }

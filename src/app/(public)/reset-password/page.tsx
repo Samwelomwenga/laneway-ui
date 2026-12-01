@@ -11,7 +11,7 @@ import { LinkForm } from "@/components/email-link/link-form"
 import { useLinkForm } from "@/components/email-link/use-link-form"
 import { linkTokenKey, useLinkToken } from "@/components/email-link/use-link-token"
 import { FieldGroup } from "@/components/ui/field"
-import { resetPassword } from "@/lib/auth/email-link-actions"
+import { useResetPassword } from "@/hooks/use-auth"
 import { newPasswordField } from "@/lib/auth/form-fields"
 
 const RESET_FIELDS = z.object({ newPassword: newPasswordField })
@@ -22,11 +22,12 @@ export default function ResetPasswordPage() {
 }
 
 function ResetPassword({ token }: Readonly<{ token: LinkToken }>) {
+  const reset = useResetPassword()
   const { form, phase, focus, formError, onSubmit } = useLinkForm({
     token,
     schema: RESET_FIELDS,
     defaultValues: { newPassword: "" },
-    action: resetPassword,
+    mutation: reset,
   })
 
   switch (phase) {

@@ -1,20 +1,17 @@
 "use client"
 
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useQueryClient } from "@tanstack/react-query"
-import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { FormProvider, useForm, useFormState } from "react-hook-form"
 import { z } from "zod"
-import { leaveLaneway } from "@/app/(protected)/settings/actions"
 import { FormOutcome } from "@/app/(protected)/settings/form-outcome"
 import { usePasswordChecked } from "@/app/(protected)/settings/use-password-checked"
 import { PasswordField } from "@/components/auth/password-field"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldGroup, FieldLabel, FieldSet } from "@/components/ui/field"
+import { useLeaveLaneway } from "@/hooks/use-auth"
 import { useUnsaved } from "@/hooks/use-unsaved"
-import { postAuthMessage } from "@/lib/auth/broadcast"
 
 const LOST_CHANGE_LABEL = "Leave Laneway"
 
@@ -22,15 +19,14 @@ const LEAVE_FIELDS = z.object({
   password: z.string().min(1, { error: "Enter your password." }),
 })
 
-export function LeaveForm({ returnTo }: Readonly<{ returnTo: string }>) {
-  const router = useRouter()
-  const queryClient = useQueryClient()
+export function LeaveForm() {
+  const leaveLaneway = useLeaveLaneway()
   const [understood, setUnderstood] = useState(false)
   const form = useForm({
     resolver: zodResolver(LEAVE_FIELDS),
     defaultValues: { password: "" },
   })
-  const check = usePasswordChecked(form, { password: "password" })
+  const check = usePasswordChecked(form, { password: "password" }, leaveLaneway)
   const { isDirty } = useFormState({ control: form.control })
   useUnsaved(isDirty ? LOST_CHANGE_LABEL : null)
 
@@ -40,19 +36,10 @@ export function LeaveForm({ returnTo }: Readonly<{ returnTo: string }>) {
       <FormProvider {...form}>
         <form
           noValidate
+          method="post"
           className="mt-section-gap max-w-100"
           onSubmit={(event) => {
-            void form.handleSubmit((values) => {
-              check.submit({
-                send: async () => leaveLaneway(values, returnTo),
-                lostChangeLabel: LOST_CHANGE_LABEL,
-                onDone: () => {
-                  queryClient.clear()
-                  postAuthMessage({ type: "signed-out", reason: "signed-out" })
-                  router.replace("/left")
-                },
-              })
-            })(event)
+            void form.handleSubmit(values => check.submit(values))(event)
           }}
         >
           <FieldSet disabled={check.blocked}>

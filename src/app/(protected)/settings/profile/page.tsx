@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 export default function ProfilePage() {
   return (
     <Suspense>
-      <ProfilePane path="/settings/profile" />
+      <ProfilePane />
     </Suspense>
   )
 }

@@ -1,5 +1,3 @@
-import type { NotAuthenticated } from "@/lib/auth/not-authenticated"
-import { useRouter } from "next/navigation"
 import { signInHref } from "@/lib/auth/return-to"
 
 const STORAGE_KEY = "lnw:lost-changes"
@@ -22,15 +20,6 @@ export function addLostChanges(descriptions: readonly string[]): void {
 export function recordLostChanges(descriptions: readonly string[], returnTo: string, router: Router): void {
   addLostChanges(descriptions)
   router.replace(signInHref(returnTo))
-}
-
-/**
- * For a write whose server function returned `notAuthenticated`. Undo the optimistic change first,
- * then pass a plain description like `Add "Check the sign-in copy" to Review`.
- */
-export function useRecordLostChange(): (result: NotAuthenticated, description: string) => void {
-  const router = useRouter()
-  return (result, description) => recordLostChanges([description], result.returnTo, router)
 }
 
 export function takeLostChanges(): string[] {

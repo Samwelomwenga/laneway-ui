@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 export default function PasswordPage() {
   return (
     <Suspense>
-      <PasswordPane path="/settings/password" />
+      <PasswordPane />
     </Suspense>
   )
 }

@@ -1,13 +1,10 @@
 "use client"
 
-import type { FieldErrors } from "react-hook-form"
-import type { SignUpState } from "@/app/(public)/sign-up/actions"
+import type { SignUpFailure } from "@/app/(public)/sign-up/sign-up-failure"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useRouter } from "next/navigation"
-import { startTransition, useActionState } from "react"
 import { FormProvider, useForm } from "react-hook-form"
 import { z } from "zod"
-import { signUp } from "@/app/(public)/sign-up/actions"
+import { signUpFailure } from "@/app/(public)/sign-up/sign-up-failure"
 import { isUsername, normalizeUsername, USERNAME_COPY } from "@/app/(public)/sign-up/username-copy"
 import { UsernameField } from "@/app/(public)/sign-up/username-field"
 import { FailedNotice, TooManyRequestsNotice } from "@/components/auth/form-notices"
@@ -15,10 +12,9 @@ import { PasswordField } from "@/components/auth/password-field"
 import { TextField } from "@/components/auth/text-field"
 import { Button } from "@/components/ui/button"
 import { FieldGroup } from "@/components/ui/field"
+import { useSignUp } from "@/hooks/use-auth"
 import { accountFreeCopy } from "@/lib/auth/error-copy"
 import { emailField, newPasswordField } from "@/lib/auth/form-fields"
-import { formDataOf, serverFieldErrors } from "@/lib/auth/form-values"
-import { rememberPendingSignUp } from "@/lib/auth/pending-sign-up"
 
 const SIGN_UP_FIELDS = z.object({
   firstName: z.string().trim().min(1, { error: "Enter your first name." }),
@@ -33,31 +29,8 @@ const SIGN_UP_FIELDS = z.object({
 
 export type SignUpValues = z.infer<typeof SIGN_UP_FIELDS>
 
-type SignUpFormState = SignUpState & Readonly<{ fieldErrors?: FieldErrors<SignUpValues> }>
-
-const IDLE: SignUpFormState = { status: "idle", attempt: 0 }
-
 export function SignUpForm() {
-  const router = useRouter()
-  const [state, run, pending] = useActionState(async (previous: SignUpFormState, data: FormData): Promise<SignUpFormState> => {
-    const next = await signUp(previous, data)
-    switch (next.status) {
-      case "sent":
-        rememberPendingSignUp(next.email)
-        router.push("/check-your-email")
-        return next
-      case "rejected":
-        return {
-          ...next,
-          fieldErrors: serverFieldErrors<SignUpValues>(next.errors),
-        }
-      case "idle":
-      case "failed":
-      case "tooManyRequests":
-        return next
-    }
-  }, IDLE)
-
+  const signUp = useSignUp()
   const form = useForm({
     resolver: zodResolver(SIGN_UP_FIELDS),
     defaultValues: {
@@ -67,25 +40,35 @@ export function SignUpForm() {
       email: "",
       password: "",
     },
-    errors: state.fieldErrors,
   })
 
-  const busy = pending || state.status === "sent"
+  const busy = signUp.isPending || signUp.isSuccess
 
   return (
     <>
-      <SignUpResult state={state} />
+      {signUp.error !== null && <SignUpResult failure={signUpFailure(signUp.error)} submittedAt={signUp.submittedAt} />}
       <FormProvider {...form}>
         <form
           noValidate
+          method="post"
           className="mt-section-gap"
           onSubmit={(event) => {
             void form.handleSubmit((values) => {
-              startTransition(() => run(formDataOf({
+              signUp.mutate({
                 ...values,
                 language: navigator.language,
                 timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
-              })))
+              }, {
+                onError: (error) => {
+                  const failure = signUpFailure(error)
+                  if (failure.status !== "rejected") {
+                    return
+                  }
+                  for (const [field, message] of Object.entries(failure.errors)) {
+                    form.setError(field as keyof typeof failure.errors, { type: "server", message })
+                  }
+                },
+              })
             })(event)
           }}
         >
@@ -114,18 +97,15 @@ export function SignUpForm() {
   )
 }
 
-function SignUpResult({ state }: Readonly<{ state: SignUpState }>) {
-  switch (state.status) {
+function SignUpResult({ failure, submittedAt }: Readonly<{ failure: SignUpFailure, submittedAt: number }>) {
+  switch (failure.status) {
     case "tooManyRequests":
-      return <TooManyRequestsNotice seconds={state.retryAfterSeconds} attempt={state.attempt} />
+      return <TooManyRequestsNotice seconds={failure.retryAfterSeconds} submittedAt={submittedAt} />
     case "failed":
       return <FailedNotice />
     case "rejected":
-      return state.formError === undefined
-        ? null
-        : <FailedNotice />
-    case "idle":
-    case "sent":
-      return null
+      return "formError" in failure
+        ? <FailedNotice />
+        : null
   }
 }

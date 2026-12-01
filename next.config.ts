@@ -50,8 +50,8 @@ const nextConfig: NextConfig = {
           },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
-          // Under no-referrer, a browser sends `Origin: null` on a native form post, and Next rejects
-          // the server function. Sign-in has to work before JavaScript loads.
+          // Keeps a real `Origin` on every write, which laneway-api's `CsrfCheck` reads. A link's token
+          // rides in the fragment, which never enters a Referer, so token pages need nothing stricter.
           { key: "Referrer-Policy", value: "same-origin" },
           { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
           { key: "Cross-Origin-Opener-Policy", value: "same-origin" },

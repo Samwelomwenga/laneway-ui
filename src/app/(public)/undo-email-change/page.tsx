@@ -13,7 +13,7 @@ import { useLinkForm } from "@/components/email-link/use-link-form"
 import { linkTokenKey, useLinkToken } from "@/components/email-link/use-link-token"
 import { linkClassName } from "@/components/ui/button"
 import { FieldGroup } from "@/components/ui/field"
-import { undoEmailChange } from "@/lib/auth/email-link-actions"
+import { useUndoEmailChange } from "@/hooks/use-auth"
 import { newPasswordField } from "@/lib/auth/form-fields"
 
 const UNDO_FIELDS = z.object({
@@ -27,11 +27,12 @@ export default function UndoEmailChangePage() {
 }
 
 function UndoEmailChange({ token }: Readonly<{ token: LinkToken }>) {
+  const undo = useUndoEmailChange()
   const { form, phase, focus, formError, onSubmit } = useLinkForm({
     token,
     schema: UNDO_FIELDS,
     defaultValues: { recentPassword: "", newPassword: "" },
-    action: undoEmailChange,
+    mutation: undo,
     canBeTaken: true,
   })
 

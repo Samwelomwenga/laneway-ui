@@ -15,7 +15,7 @@ type LinkFormProps = Readonly<{
 export function LinkForm({ phase, formError, onSubmit, button, working, lifetime, children }: LinkFormProps) {
   return (
     <>
-      <form noValidate className="flex w-full flex-col gap-form-gap text-left" onSubmit={onSubmit}>
+      <form noValidate method="post" className="flex w-full flex-col gap-form-gap text-left" onSubmit={onSubmit}>
         <fieldset disabled={phase === "working"} className="contents">
           {children}
         </fieldset>

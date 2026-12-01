@@ -1,9 +1,7 @@
 import type { Session } from "@/lib/sessions"
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query"
-import { useRouter } from "next/navigation"
-import { ApiError, SessionEndedError } from "@/lib/api/errors"
+import { ignoringEndedSession, useLeaveSession } from "@/hooks/use-leave-session"
 import { endSession, listSessions, signOutEverywhere } from "@/lib/api/sessions"
-import { forgetKick, postAuthMessage } from "@/lib/auth/broadcast"
 import { sessionKeys } from "@/lib/queries/keys"
 import { describeUserAgent } from "@/lib/user-agent"
 
@@ -30,30 +28,12 @@ export function useEndSession() {
   })
 }
 
-async function ignoringEndedSession(send: () => Promise<void>): Promise<void> {
-  try {
-    await send()
-  }
-  catch (error) {
-    if (error instanceof SessionEndedError || (error instanceof ApiError && error.status === 401)) {
-      return
-    }
-    throw error
-  }
-}
-
 function useLeaveThisSession(send: () => Promise<void>) {
-  const router = useRouter()
-  const queryClient = useQueryClient()
+  const leave = useLeaveSession()
   return useMutation({
     mutationFn: async () => ignoringEndedSession(send),
     meta: { endsSession: true },
-    onSuccess: () => {
-      forgetKick()
-      queryClient.clear()
-      postAuthMessage({ type: "signed-out", reason: "signed-out" })
-      router.replace("/signed-out")
-    },
+    onSuccess: () => leave("/signed-out"),
   })
 }
 

@@ -1,18 +1,16 @@
 "use client"
 
-import type { Attempt, EmailLinkReply } from "@/lib/auth/form-state"
-import { startTransition, useActionState } from "react"
+import type { EmailLinkReply } from "@/lib/auth/form-state"
 import { Button } from "@/components/ui/button"
+import { useResendVerification } from "@/hooks/use-auth"
 import { useCountdown } from "@/hooks/use-countdown"
-import { resendVerification } from "@/lib/auth/email-link-actions"
 import { FALLBACK_ERROR_COPY, tooManyRequestsCopy } from "@/lib/auth/error-copy"
+import { emailLinkFailure } from "@/lib/auth/form-state"
 import { formatClock } from "@/lib/clock"
 
 const RESEND_COOLDOWN_SECONDS = 60
 
-type ResendState = Attempt & ({ status: "idle" } | EmailLinkReply)
-
-const IDLE: ResendState = { status: "idle", attempt: 0 }
+type ResendState = { status: "idle" } | EmailLinkReply
 
 function cooldownSeconds(state: ResendState): number {
   switch (state.status) {
@@ -26,17 +24,24 @@ function cooldownSeconds(state: ResendState): number {
   }
 }
 
+function resendState({ isSuccess, error }: Readonly<{ isSuccess: boolean, error: Error | null }>): ResendState {
+  if (isSuccess) {
+    return { status: "sent" }
+  }
+  return error === null
+    ? { status: "idle" }
+    : emailLinkFailure(error)
+}
+
 type ResendVerificationButtonProps = Readonly<{
   email: string
   className?: string
 }>
 
 export function ResendVerificationButton({ email, className }: ResendVerificationButtonProps) {
-  const [state, resend, pending] = useActionState(async (previous: ResendState): Promise<ResendState> => ({
-    attempt: previous.attempt + 1,
-    ...await resendVerification(email),
-  }), IDLE)
-  const left = useCountdown(cooldownSeconds(state), state.attempt)
+  const resend = useResendVerification()
+  const state = resendState(resend)
+  const left = useCountdown(cooldownSeconds(state), resend.isPending ? null : resend.submittedAt)
   const coolingDown = left > 0
 
   return (
@@ -46,8 +51,8 @@ export function ResendVerificationButton({ email, className }: ResendVerificatio
           variant="secondary"
           type="button"
           className="w-full"
-          disabled={pending || coolingDown}
-          onClick={() => startTransition(resend)}
+          disabled={resend.isPending || coolingDown}
+          onClick={() => resend.mutate(email)}
         >
           {coolingDown
             ? `Send again in ${formatClock(left)}`

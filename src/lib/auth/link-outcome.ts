@@ -1,10 +1,6 @@
 import type { ApiFieldError } from "@/lib/api/errors"
+import { ApiError } from "@/lib/api/errors"
 import { copyForError, FALLBACK_ERROR_COPY } from "@/lib/auth/error-copy"
-
-export type LinkReply = {
-  status: number
-  errors: ApiFieldError[]
-}
 
 const PASSWORD_FIELDS = ["recentPassword", "newPassword"] as const
 
@@ -13,15 +9,14 @@ type PasswordField = typeof PASSWORD_FIELDS[number]
 type FieldErrors = Partial<Record<PasswordField, string>>
 
 export type LinkOutcome
-  = | { phase: "done" }
-    | { phase: "dead" }
+  = | { phase: "dead" }
     | { phase: "taken" }
     | { phase: "ready", errors: FieldErrors, formError?: string }
 
-export function linkOutcome({ status, errors }: LinkReply): LinkOutcome {
-  if (status >= 200 && status < 300) {
-    return { phase: "done" }
-  }
+export function linkOutcome(error: Error): LinkOutcome {
+  const errors = error instanceof ApiError
+    ? error.errors
+    : []
   if (errors.some(error => error.code === "invalidToken")) {
     return { phase: "dead" }
   }
