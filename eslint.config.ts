@@ -9,6 +9,10 @@ const GLOB_DTS = "**/*.d.?([cm])ts"
 const GLOB_MARKDOWN_CODE = "**/*.md/**"
 const PUBLIC_SECRET_MESSAGE = "Next inlines NEXT_PUBLIC_* values into the client bundle. Keep secrets out of them."
 const PUBLIC_SECRET_NAME = "/^NEXT_PUBLIC_\\w*(SECRET|TOKEN|PASSWORD|PRIVATE)/"
+const ALIAS_ONLY = {
+  group: ["./*", "../*"],
+  message: "Import through the @/ alias instead.",
+}
 
 const SONARJS_RULES_ANTFU_ALREADY_COVERS = {
   "sonarjs/block-scoped-var": "off",
@@ -117,28 +121,18 @@ export default antfu({
     "no-restricted-imports": [
       "error",
       {
-        patterns: [
-          {
-            group: ["./*", "../*"],
-            message: "Import through the @/ alias instead.",
-          },
-        ],
+        patterns: [ALIAS_ONLY],
       },
     ],
   },
 }, {
   files: ["src/types/**"],
   rules: {
-    // Only the ts rule has allowTypeImports, and it replaces the src/** rule here, so the alias pattern repeats.
-    "no-restricted-imports": "off",
-    "ts/no-restricted-imports": [
+    "no-restricted-imports": [
       "error",
       {
         patterns: [
-          {
-            group: ["./*", "../*"],
-            message: "Import through the @/ alias instead.",
-          },
+          ALIAS_ONLY,
           {
             group: [
               "@/lib/*",
