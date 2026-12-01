@@ -1,6 +1,6 @@
 "use client"
 
-import type { EndedSessions } from "@/lib/sessions"
+import type { EndedSessions } from "@/types/auth"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { FormProvider, useForm, useFormState } from "react-hook-form"
 import { z } from "zod"

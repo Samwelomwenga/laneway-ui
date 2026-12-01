@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import type { LinkTarget } from "@/components/email-link/link-copy"
+import type { LinkTarget } from "@/types/email-link"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 

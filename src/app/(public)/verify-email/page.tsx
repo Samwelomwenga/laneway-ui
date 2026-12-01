@@ -1,7 +1,7 @@
 "use client"
 
 import type { SubmitEventHandler } from "react"
-import type { LinkToken } from "@/components/email-link/use-link-token"
+import type { LinkToken } from "@/types/email-link"
 import { LinkActions, LinkButton, LinkButtons } from "@/components/email-link/link-actions"
 import { SIGN_IN } from "@/components/email-link/link-copy"
 import { LinkEdge, MissingLink } from "@/components/email-link/link-edge"

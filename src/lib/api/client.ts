@@ -1,4 +1,4 @@
-import type { ApiFieldError } from "@/lib/api/errors"
+import type { ApiFieldError } from "@/types/api/errors"
 import { ApiError, NetworkError, SessionEndedError } from "@/lib/api/errors"
 import { rememberKick } from "@/lib/auth/broadcast"
 

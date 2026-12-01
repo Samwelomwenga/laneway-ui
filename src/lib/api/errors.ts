@@ -1,9 +1,4 @@
-/** One entry in the `errors` list of a laneway-api reply. */
-export type ApiFieldError = {
-  field: string | null
-  code: string
-  message: string
-}
+import type { ApiFieldError } from "@/types/api/errors"
 
 type ApiErrorFields = {
   status: number

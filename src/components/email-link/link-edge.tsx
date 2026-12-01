@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import type { LinkPhase } from "@/components/email-link/use-link-form"
+import type { LinkPhase } from "@/types/email-link"
 import { MISSING } from "@/components/email-link/link-copy"
 import { Mascot } from "@/components/mascot"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"

@@ -1,6 +1,6 @@
 "use client"
 
-import type { LinkToken } from "@/components/email-link/use-link-token"
+import type { LinkToken } from "@/types/email-link"
 import Link from "next/link"
 import { FormProvider } from "react-hook-form"
 import { z } from "zod"

@@ -1,5 +1,5 @@
 import type { ReactNode, SubmitEventHandler } from "react"
-import type { LinkPhase } from "@/components/email-link/use-link-form"
+import type { LinkPhase } from "@/types/email-link"
 import { Button } from "@/components/ui/button"
 
 type LinkFormProps = Readonly<{

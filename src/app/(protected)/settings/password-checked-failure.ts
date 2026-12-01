@@ -1,12 +1,7 @@
+import type { PasswordCheckedFailure } from "@/types/auth"
 import { ApiError } from "@/lib/api/errors"
 import { copyForError, lastAdminCopy } from "@/lib/auth/error-copy"
 import { retryAfterOf } from "@/lib/auth/form-state"
-
-export type PasswordCheckedFailure
-  = | { reason: "invalid", errors: Partial<Record<string, string>> }
-    | { reason: "blocked", retryAfterSeconds: number }
-    | { reason: "refused", message: string }
-    | { reason: "failed" }
 
 const FAILED = { reason: "failed" } as const
 

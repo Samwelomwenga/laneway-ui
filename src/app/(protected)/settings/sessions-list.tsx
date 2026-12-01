@@ -1,6 +1,6 @@
 "use client"
 
-import type { Session } from "@/lib/sessions"
+import type { Session } from "@/types/api/auth"
 import { useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 import { ApiErrorNotice } from "@/components/api-error-notice"

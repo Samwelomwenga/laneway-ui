@@ -1,12 +1,7 @@
 "use client"
 
+import type { LinkToken } from "@/types/email-link"
 import { useEffect, useState, useSyncExternalStore } from "react"
-
-export type LinkToken = Readonly<
-  | { state: "unread" }
-  | { state: "missing" }
-  | { state: "present", value: string }
->
 
 const UNREAD: LinkToken = { state: "unread" }
 

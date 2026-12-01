@@ -1,4 +1,4 @@
-import type { Session } from "@/lib/sessions"
+import type { Session } from "@/types/api/auth"
 import { describe, expect, it } from "vitest"
 import { signedOutSessions } from "@/lib/sessions"
 

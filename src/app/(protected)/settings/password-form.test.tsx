@@ -1,4 +1,4 @@
-import type { Session } from "@/lib/sessions"
+import type { Session } from "@/types/api/auth"
 import { cleanup, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"

@@ -9,6 +9,10 @@ const GLOB_DTS = "**/*.d.?([cm])ts"
 const GLOB_MARKDOWN_CODE = "**/*.md/**"
 const PUBLIC_SECRET_MESSAGE = "Next inlines NEXT_PUBLIC_* values into the client bundle. Keep secrets out of them."
 const PUBLIC_SECRET_NAME = "/^NEXT_PUBLIC_\\w*(SECRET|TOKEN|PASSWORD|PRIVATE)/"
+const ALIAS_ONLY = {
+  group: ["./*", "../*"],
+  message: "Import through the @/ alias instead.",
+}
 
 const SONARJS_RULES_ANTFU_ALREADY_COVERS = {
   "sonarjs/block-scoped-var": "off",
@@ -117,10 +121,27 @@ export default antfu({
     "no-restricted-imports": [
       "error",
       {
+        patterns: [ALIAS_ONLY],
+      },
+    ],
+  },
+}, {
+  files: ["src/types/**"],
+  rules: {
+    "no-restricted-imports": [
+      "error",
+      {
         patterns: [
+          ALIAS_ONLY,
           {
-            group: ["./*", "../*"],
-            message: "Import through the @/ alias instead.",
+            group: [
+              "@/lib/*",
+              "@/components/*",
+              "@/hooks/*",
+              "@/app/*",
+            ],
+            message: "src/types holds types only. Use import type.",
+            allowTypeImports: true,
           },
         ],
       },
