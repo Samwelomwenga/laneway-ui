@@ -1,9 +1,7 @@
 import { randomInt } from "node:crypto"
 import { test as base, expect } from "@playwright/test"
 
-const SERVER_CALL_IP_HEADER = "cf-connecting-ip"
-
-const REWRITE_IP_HEADER = "x-forwarded-for"
+const CLIENT_IP_HEADER = "x-forwarded-for"
 
 type Fixtures = {
   /** The address the API counts this test's rate limits by. */
@@ -15,15 +13,14 @@ export const test = base.extend<Fixtures>({
     const clientIp = `10.${randomInt(256)}.${randomInt(256)}.${randomInt(1, 255)}`
     await provide({
       ...extraHTTPHeaders,
-      [SERVER_CALL_IP_HEADER]: clientIp,
-      [REWRITE_IP_HEADER]: clientIp,
+      [CLIENT_IP_HEADER]: clientIp,
     })
   },
 
   clientIp: async ({ extraHTTPHeaders }, provide) => {
-    const clientIp = extraHTTPHeaders?.[SERVER_CALL_IP_HEADER]
+    const clientIp = extraHTTPHeaders?.[CLIENT_IP_HEADER]
     if (clientIp === undefined) {
-      throw new Error(`extraHTTPHeaders has no ${SERVER_CALL_IP_HEADER}`)
+      throw new Error(`extraHTTPHeaders has no ${CLIENT_IP_HEADER}`)
     }
     await provide(clientIp)
   },

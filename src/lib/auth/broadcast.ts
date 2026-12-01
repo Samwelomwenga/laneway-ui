@@ -33,8 +33,15 @@ export function subscribeToAuthMessages(onMessage: (message: AuthMessage) => voi
   return () => authChannel().removeEventListener("message", listener)
 }
 
-/** The sign-in page reads this to show a notice in a tab another tab signed out. */
+/**
+ * The sign-in page reads this to show a notice in a tab another tab signed out. `ended` wins over a
+ * later `signed-out`, because the refresh 401 that ends a session also clears the refresh cookie,
+ * and the tab's next refresh then answers `missingRefreshCookie`.
+ */
 export function rememberKick(reason: SignOutReason): void {
+  if (reason === "signed-out" && sessionStorage.getItem(KICKED_KEY) === "ended") {
+    return
+  }
   sessionStorage.setItem(KICKED_KEY, reason)
 }
 
@@ -50,8 +57,7 @@ export function forgetKick(): void {
   sessionStorage.removeItem(KICKED_KEY)
 }
 
-export function takeKick(): SignOutReason | null {
+export function readKick(): SignOutReason | null {
   const reason = sessionStorage.getItem(KICKED_KEY)
-  sessionStorage.removeItem(KICKED_KEY)
   return SIGN_OUT_REASONS.find(known => known === reason) ?? null
 }

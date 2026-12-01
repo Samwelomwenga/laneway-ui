@@ -319,4 +319,15 @@ describe("apiClient 401 path", () => {
     await expect(apiClient.post("/auth/sign-out")).rejects.toMatchObject({ name: "SessionEndedError" })
     expect(sessionStorage.getItem("lnw:kicked")).toBe(reason)
   })
+
+  it("keeps the ended reason when a later refresh finds the cookie that refresh cleared", async () => {
+    const missing = envelope(401, null, [
+      { field: null, code: "missingRefreshCookie", message: "No" },
+    ])
+    replies(expired(), expired(), expired(), missing)
+
+    await expect(apiClient.get("/profile")).rejects.toMatchObject({ name: "SessionEndedError" })
+    await expect(apiClient.get("/profile")).rejects.toMatchObject({ name: "SessionEndedError" })
+    expect(sessionStorage.getItem("lnw:kicked")).toBe("ended")
+  })
 })

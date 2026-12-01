@@ -22,11 +22,13 @@ export function recordLostChanges(descriptions: readonly string[], returnTo: str
   router.replace(signInHref(returnTo))
 }
 
-export function takeLostChanges(): string[] {
-  const entries = storedEntries()
-  sessionStorage.removeItem(STORAGE_KEY)
+export function readLostChanges(): string[] {
   const oldest = Date.now() - MAX_AGE_MS
-  return entries.filter(entry => entry.at >= oldest).map(entry => entry.description)
+  return storedEntries().filter(entry => entry.at >= oldest).map(entry => entry.description)
+}
+
+export function forgetLostChanges(): void {
+  sessionStorage.removeItem(STORAGE_KEY)
 }
 
 function storedEntries(): LostChange[] {

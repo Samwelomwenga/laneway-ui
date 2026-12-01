@@ -17,8 +17,8 @@ function readOnce<T>(read: () => T): () => T {
 }
 
 /**
- * `onServer` in the server render and during hydration, then what `read` returns. `read` runs once
- * per mount, so it can take a value out of session storage.
+ * `onServer` in the server render and during hydration, then what `read` returns. `read` runs during
+ * render. React may throw a render away and run it again, so `read` must not remove what it reads.
  */
 export function useBrowserValue<T>(read: () => T, onServer: T): T {
   const [snapshot] = useState(() => readOnce(read))

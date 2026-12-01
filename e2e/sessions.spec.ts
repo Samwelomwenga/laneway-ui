@@ -27,6 +27,29 @@ test("an expired access cookie refreshes without a trip to sign-in", async ({ pa
   expect(await context.cookies()).toContainEqual(expect.objectContaining({ name: ACCESS_COOKIE }))
 })
 
+test("two tabs that lose the access cookie share one refresh", async ({ page, context }) => {
+  const user = await signedInUser(page)
+  const secondTab = await context.newPage()
+  let refreshes = 0
+  context.on("request", (request) => {
+    if (request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/auth/refresh") {
+      refreshes += 1
+    }
+  })
+  await context.clearCookies({ name: ACCESS_COOKIE })
+
+  await Promise.all([
+    page.goto("/settings/profile"),
+    secondTab.goto("/settings/profile"),
+  ])
+
+  for (const tab of [page, secondTab]) {
+    await expect(tab).toHaveURL("/settings/profile")
+    await expect(tab.getByRole("main").getByText(user.username, { exact: true })).toBeVisible()
+  }
+  expect(refreshes).toBe(1)
+})
+
 test("a session ended elsewhere lands on the ended notice", async ({ page, context, clientIp }) => {
   const user = await signedInUser(page)
   await signOutEverywhere(user, clientIp)

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { recordLostChanges, takeLostChanges } from "@/lib/auth/lost-changes"
+import { forgetLostChanges, readLostChanges, recordLostChanges } from "@/lib/auth/lost-changes"
 import { memoryStorage } from "@/test/storage"
 
 const router = {
@@ -31,7 +31,7 @@ describe("recordLostChanges", () => {
     vi.advanceTimersByTime(1_000)
     recordLostChanges(["Rename Review to Done", "Archive Backlog"], "/", router)
 
-    expect(takeLostChanges()).toEqual([
+    expect(readLostChanges()).toEqual([
       "Add \"Check the sign-in copy\" to Review",
       "Rename Review to Done",
       "Archive Backlog",
@@ -39,12 +39,14 @@ describe("recordLostChanges", () => {
   })
 })
 
-describe("takeLostChanges", () => {
-  it("deletes the list once read", () => {
+describe("readLostChanges", () => {
+  it("keeps the list until it's forgotten, so a render that React throws away loses nothing", () => {
     recordLostChanges(["Rename Review to Done"], "/", router)
 
-    expect(takeLostChanges()).toEqual(["Rename Review to Done"])
-    expect(takeLostChanges()).toEqual([])
+    expect(readLostChanges()).toEqual(["Rename Review to Done"])
+    expect(readLostChanges()).toEqual(["Rename Review to Done"])
+    forgetLostChanges()
+    expect(readLostChanges()).toEqual([])
   })
 
   it("drops entries older than 10 minutes", () => {
@@ -53,12 +55,12 @@ describe("takeLostChanges", () => {
     recordLostChanges(["Archive Backlog"], "/", router)
     vi.advanceTimersByTime(10 * 60_000)
 
-    expect(takeLostChanges()).toEqual(["Archive Backlog"])
+    expect(readLostChanges()).toEqual(["Archive Backlog"])
   })
 
   it("returns nothing when the stored list is not valid JSON", () => {
     sessionStorage.setItem("lnw:lost-changes", "{not json")
 
-    expect(takeLostChanges()).toEqual([])
+    expect(readLostChanges()).toEqual([])
   })
 })

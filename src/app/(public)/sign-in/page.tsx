@@ -1,5 +1,4 @@
 import type { Metadata } from "next"
-import { headers } from "next/headers"
 import { Suspense } from "react"
 import { SignInForm } from "@/app/(public)/sign-in/sign-in-form"
 import { SignInNotice } from "@/app/(public)/sign-in/sign-in-notice"
@@ -33,10 +32,9 @@ async function SignedOutOnly({ searchParams }: Readonly<Pick<PageProps<"/sign-in
   const target = safeReturnTo(typeof returnTo === "string"
     ? returnTo
     : null)
-  const sessionEnded = (await headers()).get("x-lnw-notice") === "ended"
   return (
     <>
-      <SignInNotice sessionEnded={sessionEnded} />
+      <SignInNotice />
       <SignInForm returnTo={target} />
     </>
   )

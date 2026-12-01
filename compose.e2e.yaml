@@ -36,8 +36,8 @@ services:
       <<: *api-environment
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_HTTP_PORTS: "8080"
-      # Next reaches the API from 127.0.0.1, for the rewrite and for callApi. Trusting it makes the API count rate limits
-      # by each test's own X-Forwarded-For, which the rewrite passes through from the browser.
+      # The rewrite reaches the API from 127.0.0.1 and passes the browser's X-Forwarded-For through. Trusting it makes
+      # the API count rate limits by each test's own address.
       ForwardedHeaders__KnownProxies__0: 127.0.0.1
       AUTH__SIGNINGKEYS__0__ID: e2e
       AUTH__SIGNINGKEYS__0__KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
