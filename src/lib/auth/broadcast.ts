@@ -17,7 +17,7 @@ function authChannel(): BroadcastChannel {
 }
 
 /**
- * Sent after the server function succeeds and before the redirect, so other tabs follow this one.
+ * Sent once laneway-api has accepted the auth change and before this tab navigates, so other tabs follow it.
  */
 export function postAuthMessage(message: AuthMessage): void {
   authChannel().postMessage(message)
