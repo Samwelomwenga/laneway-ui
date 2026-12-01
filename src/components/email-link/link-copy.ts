@@ -1,4 +1,4 @@
-export type LinkTarget = Readonly<{ label: string, href: string }>
+import type { LinkTarget } from "@/types/email-link"
 
 export const SIGN_IN: LinkTarget = { label: "Sign in", href: "/sign-in" }
 

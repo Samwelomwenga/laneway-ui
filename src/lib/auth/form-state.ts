@@ -1,10 +1,7 @@
+import type { EmailLinkReply } from "@/types/auth"
 import { ApiError } from "@/lib/api/errors"
 
 const DEFAULT_RETRY_AFTER_SECONDS = 60
-
-type TooManyRequests = { status: "tooManyRequests", retryAfterSeconds: number }
-
-export type EmailLinkReply = { status: "sent" | "failed" } | TooManyRequests
 
 export function retryAfterOf(error: ApiError): number {
   return error.retryAfterSeconds ?? DEFAULT_RETRY_AFTER_SECONDS

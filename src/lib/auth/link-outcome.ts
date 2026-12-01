@@ -1,4 +1,5 @@
 import type { ApiFieldError } from "@/types/api/errors"
+import type { LinkOutcome } from "@/types/auth"
 import { ApiError } from "@/lib/api/errors"
 import { copyForError, FALLBACK_ERROR_COPY } from "@/lib/auth/error-copy"
 
@@ -6,12 +7,7 @@ const PASSWORD_FIELDS = ["recentPassword", "newPassword"] as const
 
 type PasswordField = typeof PASSWORD_FIELDS[number]
 
-type FieldErrors = Partial<Record<PasswordField, string>>
-
-export type LinkOutcome
-  = | { phase: "dead" }
-    | { phase: "taken" }
-    | { phase: "ready", errors: FieldErrors, formError?: string }
+export type FieldErrors = Partial<Record<PasswordField, string>>
 
 export function linkOutcome(error: Error): LinkOutcome {
   const errors = error instanceof ApiError

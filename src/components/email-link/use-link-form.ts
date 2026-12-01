@@ -4,14 +4,12 @@ import type { UseMutationResult } from "@tanstack/react-query"
 import type { SubmitEventHandler } from "react"
 import type { DefaultValues, FieldValues, Path, UseFormReturn } from "react-hook-form"
 import type { z } from "zod"
-import type { LinkToken } from "@/components/email-link/use-link-token"
-import type { LinkOutcome } from "@/lib/auth/link-outcome"
+import type { LinkOutcome } from "@/types/auth"
+import type { LinkPhase, LinkToken } from "@/types/email-link"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import { FALLBACK_ERROR_COPY } from "@/lib/auth/error-copy"
 import { linkOutcome } from "@/lib/auth/link-outcome"
-
-export type LinkPhase = "unread" | "missing" | "ready" | "working" | "done" | "dead" | "taken"
 
 type LinkMutation<T extends FieldValues> = Pick<UseMutationResult, "isIdle" | "isPending" | "isSuccess"> & Readonly<{
   error: Error | null

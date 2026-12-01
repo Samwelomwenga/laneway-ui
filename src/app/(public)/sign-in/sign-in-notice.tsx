@@ -1,6 +1,6 @@
 "use client"
 
-import type { SignInNoticeCopy } from "@/lib/auth/sign-in-notice"
+import type { SignInNoticeCopy } from "@/types/auth"
 import { useEffect } from "react"
 import { Notice } from "@/components/auth/notice"
 import { useBrowserValue } from "@/hooks/use-browser-value"

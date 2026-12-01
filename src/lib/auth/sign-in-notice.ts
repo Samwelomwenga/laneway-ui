@@ -1,4 +1,5 @@
 import type { SignOutReason } from "@/lib/auth/broadcast"
+import type { SignInNoticeCopy } from "@/types/auth"
 
 const COPY = {
   "ended": {
@@ -10,13 +11,6 @@ const COPY = {
     body: "You signed out in another tab, or it's been 30 days since you signed in on this device.",
   },
 } as const
-
-export type SignInNoticeCopy = {
-  reason: SignOutReason
-  title: string
-  body: string
-  lost: { heading: string, descriptions: string[] } | null
-}
 
 type NoticeSources = {
   kicked: SignOutReason | null

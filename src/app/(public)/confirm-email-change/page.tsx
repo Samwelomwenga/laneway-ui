@@ -1,6 +1,6 @@
 "use client"
 
-import type { LinkToken } from "@/components/email-link/use-link-token"
+import type { LinkToken } from "@/types/email-link"
 import { LinkButton, LinkButtons } from "@/components/email-link/link-actions"
 import { BOARDS, EMAIL_SETTINGS } from "@/components/email-link/link-copy"
 import { LinkEdge, MissingLink } from "@/components/email-link/link-edge"

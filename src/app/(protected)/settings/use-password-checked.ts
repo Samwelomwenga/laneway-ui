@@ -2,7 +2,7 @@
 
 import type { UseMutationResult } from "@tanstack/react-query"
 import type { FieldValues, Path, UseFormReturn } from "react-hook-form"
-import type { PasswordCheckedFailure } from "@/app/(protected)/settings/password-checked-failure"
+import type { PasswordCheckedFailure } from "@/types/auth"
 import { passwordCheckedFailure } from "@/app/(protected)/settings/password-checked-failure"
 import { useSignInBlock } from "@/app/(protected)/settings/sign-in-block"
 import { SessionEndedError } from "@/lib/api/errors"

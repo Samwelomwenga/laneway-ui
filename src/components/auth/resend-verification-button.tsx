@@ -1,6 +1,6 @@
 "use client"
 
-import type { EmailLinkReply } from "@/lib/auth/form-state"
+import type { EmailLinkReply } from "@/types/auth"
 import { Button } from "@/components/ui/button"
 import { useResendVerification } from "@/hooks/use-auth"
 import { useCountdown } from "@/hooks/use-countdown"
