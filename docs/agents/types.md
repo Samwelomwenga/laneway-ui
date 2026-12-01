@@ -6,7 +6,8 @@ Shared types live in `src/types/`. A type goes there when laneway-api sends or a
 
 Every type laneway-api sends or accepts goes here, however many files use it.
 
-- One file per laneway-api feature folder, named after the feature that owns the DTO. Names are kebab-case and singular, such as `auth.ts`, `user.ts` and `errors.ts`.
+- One file per laneway-api feature folder, named after it in kebab-case and singular, such as `auth.ts` and `user.ts`.
+- Error types from laneway-api's `Shared/` folder, like `ApiFieldError`, go in `errors.ts`.
 - Add a file only when a type needs it.
 - Write the types by hand. Generating them from laneway-api's OpenAPI document waits until the board endpoints land.
 - Don't add a comment that names the DTO or the endpoint. A comment on a field that says why it looks odd stays, like the one on `Profile.pendingEmail`.
