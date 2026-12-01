@@ -153,4 +153,10 @@ export default antfu({
   rules: {
     "node/no-process-env": "off",
   },
+}, {
+  // TanStack types meta through declaration merging, which only an interface can do.
+  files: ["src/lib/queries/register.d.ts"],
+  rules: {
+    "ts/consistent-type-definitions": "off",
+  },
 })

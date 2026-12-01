@@ -1,9 +1,4 @@
-/** One entry in the `errors` list of a laneway-api reply. */
-export type ApiError = {
-  field: string | null
-  code: string
-  message: string
-}
+import type { ApiFieldError } from "@/lib/api/errors"
 
 export const FALLBACK_ERROR_COPY = "Something went wrong. Try again."
 
@@ -18,7 +13,7 @@ const COPY_BY_CODE = new Map([
   ["sameAsCurrent", "Pick a password that's different from your current one."],
 ])
 
-export function copyForError({ field, code }: Pick<ApiError, "field" | "code">): string {
+export function copyForError({ field, code }: Pick<ApiFieldError, "field" | "code">): string {
   if (code === "duplicate") {
     return field === "newEmail"
       ? "Another user already signs in with that email."

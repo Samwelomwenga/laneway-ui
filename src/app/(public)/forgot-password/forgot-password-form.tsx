@@ -1,24 +1,21 @@
 "use client"
 
-import type { ForgotPasswordState } from "@/app/(public)/forgot-password/actions"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { startTransition, useActionState, useState } from "react"
+import { useState } from "react"
 import { FormProvider, useForm } from "react-hook-form"
 import { z } from "zod"
-import { requestPasswordReset } from "@/app/(public)/forgot-password/actions"
 import { FooterButton, FooterLink } from "@/components/auth/footer-link"
 import { FailedNotice, TooManyRequestsNotice } from "@/components/auth/form-notices"
 import { Notice } from "@/components/auth/notice"
 import { TextField } from "@/components/auth/text-field"
 import { Button } from "@/components/ui/button"
 import { FieldGroup } from "@/components/ui/field"
+import { useForgotPassword } from "@/hooks/use-auth"
 import { accountFreeCopy } from "@/lib/auth/error-copy"
 import { emailField } from "@/lib/auth/form-fields"
-import { formDataOf } from "@/lib/auth/form-values"
+import { emailLinkFailure } from "@/lib/auth/form-state"
 
 const FORGOT_FIELDS = z.object({ email: emailField })
-
-const IDLE: ForgotPasswordState = { status: "idle", email: "", attempt: 0 }
 
 export function ForgotPasswordForm() {
   const [round, setRound] = useState(0)
@@ -26,35 +23,33 @@ export function ForgotPasswordForm() {
 }
 
 function ForgotPassword({ onTryAgain }: Readonly<{ onTryAgain: () => void }>) {
-  const [state, run, pending] = useActionState(requestPasswordReset, IDLE)
+  const request = useForgotPassword()
   const form = useForm({
     resolver: zodResolver(FORGOT_FIELDS),
     defaultValues: { email: "" },
   })
 
-  if (state.status === "sent") {
-    return <ResetLinkSent email={state.email} onTryAgain={onTryAgain} />
+  if (request.isSuccess) {
+    return <ResetLinkSent email={request.variables} onTryAgain={onTryAgain} />
   }
 
   return (
     <>
       <h1 className="text-display text-balance">Forgot your password?</h1>
       <p className="mt-2 text-body text-pretty text-muted-foreground">Enter your email and we'll send you a link to pick a new one.</p>
-      <RequestResult state={state} />
+      {request.error !== null && <RequestFailed error={request.error} submittedAt={request.submittedAt} />}
       <FormProvider {...form}>
         <form
           noValidate
           className="mt-section-gap"
           onSubmit={(event) => {
-            void form.handleSubmit((values) => {
-              startTransition(() => run(formDataOf(values)))
-            })(event)
+            void form.handleSubmit(({ email }) => request.mutate(email))(event)
           }}
         >
           <FieldGroup>
             <TextField name="email" label="Email" type="email" autoComplete="email" />
-            <Button type="submit" className="w-full" disabled={pending}>
-              {pending
+            <Button type="submit" className="w-full" disabled={request.isPending}>
+              {request.isPending
                 ? "One moment…"
                 : "Send reset link"}
             </Button>
@@ -68,16 +63,11 @@ function ForgotPassword({ onTryAgain }: Readonly<{ onTryAgain: () => void }>) {
   )
 }
 
-function RequestResult({ state }: Readonly<{ state: ForgotPasswordState }>) {
-  switch (state.status) {
-    case "tooManyRequests":
-      return <TooManyRequestsNotice seconds={state.retryAfterSeconds} attempt={state.attempt} />
-    case "failed":
-      return <FailedNotice />
-    case "idle":
-    case "sent":
-      return null
-  }
+function RequestFailed({ error, submittedAt }: Readonly<{ error: Error, submittedAt: number }>) {
+  const failure = emailLinkFailure(error)
+  return failure.status === "tooManyRequests"
+    ? <TooManyRequestsNotice seconds={failure.retryAfterSeconds} submittedAt={submittedAt} />
+    : <FailedNotice />
 }
 
 function ResetLinkSent({ email, onTryAgain }: Readonly<{ email: string, onTryAgain: () => void }>) {

@@ -183,8 +183,8 @@ jobs:
     permissions:
       contents: read
     env:
-      # laneway-api v0.1.4
-      LANEWAY_API_IMAGE: ghcr.io/samwelomwenga/laneway-api@sha256:cb3c887531586a4f2343385251ae4d29eaad15854c042d36e56d950eef803477
+      # laneway-api v0.1.5
+      LANEWAY_API_IMAGE: ghcr.io/samwelomwenga/laneway-api@sha256:af822fe12fd7c20cb37d5be2612dca14a3552f8013694e6a9579fb7de7896156
     steps:
       - uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
         with:

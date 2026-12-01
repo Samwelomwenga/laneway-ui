@@ -1,4 +1,4 @@
-import { unstable_getResponseFromNextConfig } from "next/experimental/testing/server"
+import { getRewrittenUrl, isRewrite, unstable_getResponseFromNextConfig } from "next/experimental/testing/server"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const csp = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
@@ -11,16 +11,23 @@ const securityHeaders = {
   "referrer-policy": "same-origin",
   "strict-transport-security": "max-age=63072000; includeSubDomains",
   "cross-origin-opener-policy": "same-origin",
-  "permissions-policy": "camera=(), microphone=(), geolocation=(), browsing-topics=()",
+  "permissions-policy": "camera=(), microphone=(), geolocation=()",
 }
 
-async function headersFor(path: string) {
+const apiPath = "/api/v1/auth/username-available?username=x"
+// No port, because unstable_getResponseFromNextConfig rebuilds the destination from its hostname.
+const apiUrl = "https://api.laneway.test"
+
+async function responseFor(path: string) {
   const { default: nextConfig } = await import("./next.config")
-  const response = await unstable_getResponseFromNextConfig({
+  return unstable_getResponseFromNextConfig({
     url: `https://laneway.test${path}`,
     nextConfig,
   })
-  return Object.fromEntries(response.headers)
+}
+
+async function headersFor(path: string) {
+  return Object.fromEntries((await responseFor(path)).headers)
 }
 
 afterEach(() => {
@@ -35,6 +42,16 @@ describe("security headers", () => {
     expect(await headersFor(path)).toMatchObject(securityHeaders)
   })
 
+  it.each([apiPath, "/api/v2/sessions"])("skips the security headers on %s", async (path) => {
+    vi.stubEnv("NODE_ENV", "production")
+
+    const headers = await headersFor(path)
+
+    for (const name of Object.keys(securityHeaders)) {
+      expect(headers).not.toHaveProperty(name)
+    }
+  })
+
   it("keeps unsafe-eval out of production", async () => {
     vi.stubEnv("NODE_ENV", "production")
 
@@ -45,5 +62,30 @@ describe("security headers", () => {
     vi.stubEnv("NODE_ENV", "development")
 
     expect((await headersFor("/"))["content-security-policy"]).toBe(devCsp)
+  })
+})
+
+describe("rewrites", () => {
+  it("sends nothing on to laneway-api without LANEWAY_API_URL", async () => {
+    vi.stubEnv("NODE_ENV", "production")
+    vi.stubEnv("LANEWAY_API_URL", undefined)
+
+    expect(isRewrite(await responseFor(apiPath))).toBe(false)
+  })
+
+  it("sends an API path on to LANEWAY_API_URL with its query", async () => {
+    vi.stubEnv("NODE_ENV", "development")
+    vi.stubEnv("LANEWAY_API_URL", apiUrl)
+
+    const response = await responseFor(apiPath)
+
+    expect(getRewrittenUrl(response)).toBe("https://api.laneway.test/api/v1/auth/username-available?username=x")
+  })
+
+  it.each(["/", "/api/health", "/api/other"])("leaves %s to Next with LANEWAY_API_URL", async (path) => {
+    vi.stubEnv("NODE_ENV", "development")
+    vi.stubEnv("LANEWAY_API_URL", apiUrl)
+
+    expect(isRewrite(await responseFor(path))).toBe(false)
   })
 })

@@ -1,13 +1,11 @@
 "use client"
 
-import type { SignInState } from "@/app/(public)/sign-in/actions"
+import type { SignInFailure } from "@/app/(public)/sign-in/sign-in-failure"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useRouter } from "next/navigation"
-import { startTransition, useActionState, useEffect } from "react"
+import { useEffect } from "react"
 import { FormProvider, useForm } from "react-hook-form"
 import { z } from "zod"
-import { signIn } from "@/app/(public)/sign-in/actions"
-import { SignInNotice } from "@/app/(public)/sign-in/sign-in-notice"
+import { signInFailure } from "@/app/(public)/sign-in/sign-in-failure"
 import { FooterLink } from "@/components/auth/footer-link"
 import { FailedNotice, TooManyRequestsNotice } from "@/components/auth/form-notices"
 import { Notice } from "@/components/auth/notice"
@@ -16,44 +14,21 @@ import { ResendVerificationButton } from "@/components/auth/resend-verification-
 import { TextField } from "@/components/auth/text-field"
 import { Button } from "@/components/ui/button"
 import { FieldGroup } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
-import { postAuthMessage, subscribeToAuthMessages } from "@/lib/auth/broadcast"
+import { useSignIn } from "@/hooks/use-auth"
+import { subscribeToAuthMessages } from "@/lib/auth/broadcast"
 import { copyForError, signInBlockHint } from "@/lib/auth/error-copy"
 import { emailField } from "@/lib/auth/form-fields"
-import { formDataOf } from "@/lib/auth/form-values"
 
 const SIGN_IN_FIELDS = z.object({
   email: emailField,
   password: z.string().min(1, { error: "Enter your password." }),
 })
 
-const IDLE: SignInState = { status: "idle", email: "", attempt: 0 }
-
-type SignInFormProps = Readonly<{
-  returnTo: string
-  sessionEnded: boolean
-}>
-
-export function SignInForm({ returnTo, sessionEnded }: SignInFormProps) {
-  const router = useRouter()
-  const [nativeState, nativeAction] = useActionState(signIn, IDLE)
-  const [state, run, pending] = useActionState(async (previous: SignInState, data: FormData) => {
-    const next = await signIn(previous, data)
-    if (next.status === "signedIn") {
-      postAuthMessage({ type: "signed-in" })
-      router.replace(next.returnTo)
-    }
-    return next
-  }, nativeState)
-
+export function SignInForm({ returnTo }: Readonly<{ returnTo: string }>) {
+  const signIn = useSignIn(returnTo)
   const form = useForm({
     resolver: zodResolver(SIGN_IN_FIELDS),
-    defaultValues: {
-      email: nativeState.status === "signedIn"
-        ? ""
-        : nativeState.email,
-      password: "",
-    },
+    defaultValues: { email: "", password: "" },
   })
 
   useEffect(() => subscribeToAuthMessages((message) => {
@@ -62,25 +37,26 @@ export function SignInForm({ returnTo, sessionEnded }: SignInFormProps) {
     }
   }), [])
 
-  const busy = pending || state.status === "signedIn"
+  const busy = signIn.isPending || signIn.isSuccess
 
   return (
     <>
-      <SignInNotice sessionEnded={sessionEnded} />
-      <SignInResult state={state} />
+      {signIn.error !== null && (
+        <SignInResult
+          failure={signInFailure(signIn.error)}
+          email={signIn.variables?.email ?? ""}
+          submittedAt={signIn.submittedAt}
+        />
+      )}
       <FormProvider {...form}>
         <form
           noValidate
-          action={nativeAction}
+          method="post"
           className="mt-section-gap"
           onSubmit={(event) => {
-            void form.handleSubmit((values) => {
-              startTransition(() => run(formDataOf({ ...values, returnTo, navigation: "client" })))
-            })(event)
+            void form.handleSubmit(values => signIn.mutate(values))(event)
           }}
         >
-          {/* Not `signIn.bind(null, returnTo)`: on Next 16.4 a bound action never finishes the page after a failed native post. */}
-          <Input type="hidden" name="returnTo" value={returnTo} />
           <FieldGroup>
             <TextField name="email" label="Email" type="email" autoComplete="email" />
             <PasswordField
@@ -101,8 +77,14 @@ export function SignInForm({ returnTo, sessionEnded }: SignInFormProps) {
   )
 }
 
-function SignInResult({ state }: Readonly<{ state: SignInState }>) {
-  switch (state.status) {
+type SignInResultProps = Readonly<{
+  failure: SignInFailure
+  email: string
+  submittedAt: number
+}>
+
+function SignInResult({ failure, email, submittedAt }: SignInResultProps) {
+  switch (failure.status) {
     case "incorrect":
       return (
         <Notice tone="error" className="mt-section-gap">
@@ -119,18 +101,15 @@ function SignInResult({ state }: Readonly<{ state: SignInState }>) {
         <Notice className="mt-section-gap">
           Confirm your email first. Open the link we sent to
           {" "}
-          <strong className="font-semibold">{state.email}</strong>
+          <strong className="font-semibold">{email}</strong>
           {" "}
           when you signed up.
-          <ResendVerificationButton key={state.email} email={state.email} className="mt-2" />
+          <ResendVerificationButton key={email} email={email} className="mt-2" />
         </Notice>
       )
     case "tooManyRequests":
-      return <TooManyRequestsNotice seconds={state.retryAfterSeconds} attempt={state.attempt} />
+      return <TooManyRequestsNotice seconds={failure.retryAfterSeconds} submittedAt={submittedAt} />
     case "failed":
       return <FailedNotice />
-    case "idle":
-    case "signedIn":
-      return null
   }
 }

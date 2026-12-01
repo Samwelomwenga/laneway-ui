@@ -1,98 +1,85 @@
-import type { ApiError } from "@/lib/auth/error-copy"
-import { ACCESS_COOKIE, REFRESH_COOKIE } from "@/lib/api/cookie-names"
-import { requireEnv } from "@/lib/env"
-import "server-only"
+import type { ApiFieldError } from "@/lib/api/errors"
+import { ApiError, NetworkError, SessionEndedError } from "@/lib/api/errors"
+import { rememberKick } from "@/lib/auth/broadcast"
 
-const AUTH_COOKIES = new Set([ACCESS_COOKIE, REFRESH_COOKIE])
+const API_V1 = "/api/v1"
 
-/** The browser's request headers: `headers()` in a render or server function, `request.headers` in proxy. */
-type IncomingHeaders = Pick<Headers, "get">
+const REFRESH_LOCK = "lnw:refresh"
 
-/** The body laneway-api wraps every JSON reply in. */
+const REFRESHED_AT_KEY = "lnw:refreshed-at"
+
+const SUPERSEDED_WAIT_MS = 500
+
+type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
+
+type Params = Readonly<Record<string, string | number | boolean | undefined>>
+
+export type RequestOptions = {
+  params?: Params
+  signal?: AbortSignal
+  headers?: HeadersInit
+  /** False for calls where a 401 is an answer, not an expired access token. */
+  refresh?: boolean
+}
+
+/** laneway-api wraps every JSON reply in this. */
 type ApiEnvelope<T> = {
   success: boolean
   message: string
   data: T | null
   statusCode: number
-  errors: ApiError[]
-  traceId?: string
+  errors: ApiFieldError[] | null
+  traceId?: string | null
 }
 
-export type ApiReply<T> = {
-  status: number
-  body: ApiEnvelope<T> | null
-  retryAfterSeconds: number | null
-  /** Pass to `relayApiCookies` when the browser needs the API's cookies. */
-  response: Response
+type Prepared = {
+  url: string
+  init: RequestInit
 }
 
-export type ApiRequest = {
-  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
-  body?: unknown
-  incoming: IncomingHeaders
-  signal?: AbortSignal
-}
-
-/** One call to laneway-api, never retried. A 401 comes back as a reply for the caller to handle. */
-export async function callApi<T>(path: string, { method = "GET", body, incoming, signal }: ApiRequest): Promise<ApiReply<T>> {
-  const headers = outgoingHeaders(incoming)
+function prepare(method: Method, path: string, body: unknown, { params, signal, headers }: RequestOptions): Prepared {
+  const outgoing = new Headers(headers)
+  outgoing.set("accept", "application/json")
+  outgoing.set("x-laneway-csrf", "1")
   if (body !== undefined) {
-    headers.set("content-type", "application/json")
+    outgoing.set("content-type", "application/json")
   }
-
-  const response = await fetch(new URL(path, requireEnv("LANEWAY_API_URL")), {
-    method,
-    headers,
-    body: body === undefined
-      ? undefined
-      : JSON.stringify(body),
-    signal,
-  })
-
   return {
-    status: response.status,
-    body: await readEnvelope<T>(response),
-    retryAfterSeconds: response.status === 429
-      ? readRetryAfter(response)
-      : null,
-    response,
+    url: `${API_V1}${path}${queryString(params)}`,
+    init: {
+      method,
+      headers: outgoing,
+      body: body === undefined
+        ? undefined
+        : JSON.stringify(body),
+      signal,
+    },
   }
 }
 
-function outgoingHeaders(incoming: IncomingHeaders): Headers {
-  const headers = new Headers({
-    "accept": "application/json",
-    "x-forwarded-proto": "https",
-    "x-laneway-csrf": "1",
-  })
-
-  const cookie = authCookies(incoming.get("cookie"))
-  if (cookie !== "") {
-    headers.set("cookie", cookie)
+function queryString(params: Params | undefined): string {
+  const search = new URLSearchParams()
+  for (const [name, value] of Object.entries(params ?? {})) {
+    if (value !== undefined) {
+      search.set(name, String(value))
+    }
   }
-  // Cloudflare's tunnel puts the browser's address in CF-Connecting-IP. An incoming
-  // X-Forwarded-For is whatever the browser chose to send, so it never reaches the API.
-  const clientIp = incoming.get("cf-connecting-ip") ?? ""
-  if (clientIp !== "") {
-    headers.set("x-forwarded-for", clientIp)
-  }
-  // The API names each session after the agent that signed in.
-  const userAgent = incoming.get("user-agent") ?? ""
-  if (userAgent !== "") {
-    headers.set("user-agent", userAgent)
-  }
-  return headers
+  const query = search.toString()
+  return query === ""
+    ? ""
+    : `?${query}`
 }
 
-function authCookies(cookieHeader: string | null): string {
-  return (cookieHeader ?? "")
-    .split(";")
-    .map(pair => pair.trim())
-    .filter((pair) => {
-      const [name, value] = pair.split("=", 2)
-      return AUTH_COOKIES.has(name ?? "") && Boolean(value)
-    })
-    .join("; ")
+async function send(prepared: Prepared): Promise<Response> {
+  try {
+    return await fetch(prepared.url, prepared.init)
+  }
+  catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw error
+    }
+    throw new NetworkError(error)
+  }
 }
 
 async function readEnvelope<T>(response: Response): Promise<ApiEnvelope<T> | null> {
@@ -103,8 +90,106 @@ async function readEnvelope<T>(response: Response): Promise<ApiEnvelope<T> | nul
 }
 
 function readRetryAfter(response: Response): number | null {
+  if (response.status !== 429) {
+    return null
+  }
   const seconds = Number(response.headers.get("retry-after"))
   return Number.isInteger(seconds) && seconds >= 0
     ? seconds
     : null
+}
+
+async function toApiError(response: Response): Promise<ApiError> {
+  const envelope = await readEnvelope<unknown>(response).catch(() => null)
+  return new ApiError({
+    status: response.status,
+    message: envelope?.message ?? response.statusText,
+    errors: envelope?.errors ?? [],
+    traceId: envelope?.traceId ?? null,
+    retryAfterSeconds: readRetryAfter(response),
+  })
+}
+
+async function unwrap<T>(response: Response): Promise<T> {
+  if (!response.ok) {
+    throw await toApiError(response)
+  }
+  if (response.status === 204) {
+    return undefined as T
+  }
+  const envelope = await readEnvelope<T>(response)
+  return envelope?.data as T
+}
+
+type RefreshOutcome = "refreshed" | "superseded"
+
+let pendingRefresh: Promise<RefreshOutcome> | null = null
+
+function refreshedAt(): number {
+  return Number(localStorage.getItem(REFRESHED_AT_KEY) ?? 0)
+}
+
+function throwSessionEnded(reason: "signed-out" | "ended"): never {
+  rememberKick(reason)
+  throw new SessionEndedError()
+}
+
+async function postRefresh(sentAt: number): Promise<RefreshOutcome> {
+  if (refreshedAt() > sentAt) {
+    return "refreshed"
+  }
+  try {
+    await request("POST", "/auth/refresh", undefined, { refresh: false })
+  }
+  catch (error) {
+    if (error instanceof ApiError && error.status === 409 && error.hasCode("refreshSuperseded")) {
+      return "superseded"
+    }
+    if (error instanceof ApiError && error.status === 401) {
+      throwSessionEnded(error.hasCode("missingRefreshCookie")
+        ? "signed-out"
+        : "ended")
+    }
+    throw error
+  }
+  localStorage.setItem(REFRESHED_AT_KEY, String(Date.now()))
+  return "refreshed"
+}
+
+async function refreshSession(sentAt: number): Promise<RefreshOutcome> {
+  pendingRefresh ??= navigator.locks
+    .request(REFRESH_LOCK, async () => postRefresh(sentAt))
+    .finally(() => {
+      pendingRefresh = null
+    })
+  return pendingRefresh
+}
+
+async function wait(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms))
+}
+
+async function request<T>(method: Method, path: string, body: unknown, options: RequestOptions = {}): Promise<T> {
+  const prepared = prepare(method, path, body, options)
+  const sentAt = Date.now()
+  const response = await send(prepared)
+  if (response.status !== 401 || options.refresh === false) {
+    return unwrap<T>(response)
+  }
+  if (await refreshSession(sentAt) === "superseded") {
+    await wait(SUPERSEDED_WAIT_MS)
+  }
+  const retry = await send(prepared)
+  if (retry.status === 401) {
+    throwSessionEnded("ended")
+  }
+  return unwrap<T>(retry)
+}
+
+export const apiClient = {
+  get: async <T>(path: string, options?: RequestOptions) => request<T>("GET", path, undefined, options),
+  post: async <T>(path: string, body?: unknown, options?: RequestOptions) => request<T>("POST", path, body, options),
+  put: async <T>(path: string, body?: unknown, options?: RequestOptions) => request<T>("PUT", path, body, options),
+  patch: async <T>(path: string, body?: unknown, options?: RequestOptions) => request<T>("PATCH", path, body, options),
+  delete: async <T>(path: string, body?: unknown, options?: RequestOptions) => request<T>("DELETE", path, body, options),
 }

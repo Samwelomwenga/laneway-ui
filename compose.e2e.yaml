@@ -1,7 +1,7 @@
 name: laneway-e2e
 
 x-api: &api
-  image: ${LANEWAY_API_IMAGE:?Set LANEWAY_API_IMAGE to a laneway-api image at v0.1.4 or later}
+  image: ${LANEWAY_API_IMAGE:?Set LANEWAY_API_IMAGE to a laneway-api image at v0.1.5 or later}
   network_mode: host
   environment: &api-environment
     CONNECTIONSTRINGS__DEFAULTCONNECTION: Host=127.0.0.1;Port=55432;Database=laneway;Username=laneway;Password=laneway
@@ -36,7 +36,8 @@ services:
       <<: *api-environment
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_HTTP_PORTS: "8080"
-      # Next reaches the API from 127.0.0.1. Trusting it makes the API count rate limits by each test's own CF-Connecting-IP.
+      # The rewrite reaches the API from 127.0.0.1 and passes the browser's X-Forwarded-For through. Trusting it makes
+      # the API count rate limits by each test's own address.
       ForwardedHeaders__KnownProxies__0: 127.0.0.1
       AUTH__SIGNINGKEYS__0__ID: e2e
       AUTH__SIGNINGKEYS__0__KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=

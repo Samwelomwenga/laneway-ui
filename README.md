@@ -12,6 +12,8 @@ doppler setup --project laneway-ui --config dev
 doppler run -- pnpm dev
 ```
 
+Doppler's `LANEWAY_API_URL` also turns on the rewrite from `/api/v1/*` to laneway-api. Next reads it when `pnpm dev` starts, so restart after changing it.
+
 ## End-to-end tests
 
 `pnpm test:e2e` runs Playwright against a production build and a real laneway-api. `compose.e2e.yaml` starts the API, its migrations, and Postgres. It needs no Doppler.

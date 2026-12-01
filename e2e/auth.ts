@@ -40,10 +40,17 @@ export async function signUp(page: Page, user: NewUser): Promise<void> {
   await expect(page).toHaveURL("/check-your-email")
 }
 
+/**
+ * Sign-in needs JavaScript, so it waits for hydration before it submits. React sets `__reactProps$`
+ * on a node once it hydrates it. `networkidle` won't do after a client-side navigation, because
+ * Chromium doesn't fire it again for the same document.
+ */
 export async function signIn(page: Page, user: Credentials): Promise<void> {
+  const submit = page.getByRole("button", { name: "Sign in" })
+  await expect.poll(async () => submit.evaluate(button => Object.keys(button).some(key => key.startsWith("__reactProps$")))).toBe(true)
   await page.getByLabel("Email").fill(user.email)
   await page.getByLabel("Password", { exact: true }).fill(user.password)
-  await page.getByRole("button", { name: "Sign in" }).click()
+  await submit.click()
 }
 
 export async function signedInUser(page: Page): Promise<NewUser> {

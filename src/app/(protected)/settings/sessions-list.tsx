@@ -1,80 +1,45 @@
 "use client"
 
-import type { SessionsResult } from "@/app/(protected)/settings/actions"
 import type { Session } from "@/lib/sessions"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useRouter } from "next/navigation"
-import { useState, useTransition } from "react"
-import { endSession, signOutEverywhere } from "@/app/(protected)/settings/actions"
-import { Notice } from "@/components/auth/notice"
+import { useQuery } from "@tanstack/react-query"
+import { useState } from "react"
+import { ApiErrorNotice } from "@/components/api-error-notice"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { postAuthMessage } from "@/lib/auth/broadcast"
-import { FALLBACK_ERROR_COPY } from "@/lib/auth/error-copy"
-import { recordLostChanges } from "@/lib/auth/lost-changes"
-import { readData } from "@/lib/data/read-data"
+import { apiErrorCopy } from "@/hooks/use-api-error"
+import { sessionQueries, useEndSession, useEndThisSession, useSignOutEverywhere } from "@/hooks/use-sessions"
 import { formatDateIn, formatDateTimeIn } from "@/lib/dates"
 import { describeUserAgent } from "@/lib/user-agent"
 
-const SESSIONS_KEY = ["sessions"]
+type SessionsListProps = Readonly<{ timeZone: string }>
 
-type SessionsListProps = Readonly<{ returnTo: string, timeZone: string }>
-
-type Ending = "thisDevice" | "everywhere"
-
-function useEndThisSession() {
-  const router = useRouter()
-  const [pending, startTransition] = useTransition()
-  const [last, setLast] = useState<{ ending: Ending, failed: boolean } | null>(null)
-
-  function run(ending: Ending, send: () => Promise<SessionsResult>) {
-    setLast({ ending, failed: false })
-    startTransition(async () => {
-      const result = await send().catch(() => ({ ok: false, reason: "failed" } as const))
-      if (result.ok) {
-        postAuthMessage({ type: "signed-out", reason: "signed-out" })
-        startTransition(() => router.replace("/signed-out"))
-        return
-      }
-      if (result.reason === "notAuthenticated") {
-        recordLostChanges([], result.returnTo, router)
-        return
-      }
-      setLast({ ending, failed: true })
-    })
-  }
-
-  return {
-    run,
-    pending,
-    busy: (ending: Ending) => pending && last?.ending === ending,
-    failed: (ending: Ending) => last?.ending === ending && last.failed,
-  }
-}
-
-export function SessionsList({ returnTo, timeZone }: SessionsListProps) {
-  const sessions = useQuery({
-    queryKey: SESSIONS_KEY,
-    queryFn: async () => readData<Session[]>("/data/sessions"),
-  })
-  const endThisSession = useEndThisSession()
+export function SessionsList({ timeZone }: SessionsListProps) {
+  const sessions = useQuery(sessionQueries.list())
 
   if (sessions.isPending) {
     return <p role="status" className="text-body text-muted-foreground">Loading your sessions…</p>
   }
   if (sessions.isError) {
-    return (
-      <Notice tone="error" className="max-w-120">
-        Couldn't load your sessions.
-        {" "}
-        <Button variant="link" size="inline" onClick={() => void sessions.refetch()}>Try again</Button>
-      </Notice>
-    )
+    return <ApiErrorNotice state={sessions.error} onRetry={() => void sessions.refetch()} />
   }
 
   const current = sessions.data.find(session => session.current)
   const others = sessions.data.filter(session => !session.current)
+
+  return <SessionsLoaded current={current} others={others} timeZone={timeZone} />
+}
+
+type SessionsLoadedProps = Readonly<{
+  current: Session | undefined
+  others: readonly Session[]
+  timeZone: string
+}>
+
+function SessionsLoaded({ current, others, timeZone }: SessionsLoadedProps) {
+  const endThisSession = useEndThisSession(current?.id ?? "")
+  const signOutEverywhere = useSignOutEverywhere()
+  const leaving = [endThisSession, signOutEverywhere].some(mutation => mutation.isPending || mutation.isSuccess)
 
   return (
     <>
@@ -82,24 +47,24 @@ export function SessionsList({ returnTo, timeZone }: SessionsListProps) {
         <ThisDevice
           session={current}
           timeZone={timeZone}
-          disabled={endThisSession.pending}
-          busy={endThisSession.busy("thisDevice")}
-          failed={endThisSession.failed("thisDevice")}
-          onSignOut={() => endThisSession.run("thisDevice", async () => endSession(current.id, returnTo))}
+          disabled={leaving}
+          busy={!endThisSession.isIdle && !endThisSession.isError}
+          error={endThisSession.error}
+          onSignOut={() => endThisSession.mutate()}
         />
       )}
-      <OtherDevices sessions={others} returnTo={returnTo} timeZone={timeZone} />
+      <OtherDevices sessions={others} timeZone={timeZone} />
       <SignOutEverywhere
-        disabled={endThisSession.pending}
-        busy={endThisSession.busy("everywhere")}
-        failed={endThisSession.failed("everywhere")}
-        onConfirm={() => endThisSession.run("everywhere", async () => signOutEverywhere(returnTo))}
+        disabled={leaving}
+        busy={!signOutEverywhere.isIdle && !signOutEverywhere.isError}
+        error={signOutEverywhere.error}
+        onConfirm={() => signOutEverywhere.mutate()}
       />
     </>
   )
 }
 
-type ActionState = { disabled: boolean, busy: boolean, failed: boolean }
+type ActionState = { disabled: boolean, busy: boolean, error: Error | null }
 
 type ThisDeviceProps = Readonly<ActionState & {
   session: Session
@@ -107,7 +72,7 @@ type ThisDeviceProps = Readonly<ActionState & {
   onSignOut: () => void
 }>
 
-function ThisDevice({ session, timeZone, disabled, busy, failed, onSignOut }: ThisDeviceProps) {
+function ThisDevice({ session, timeZone, disabled, busy, error, onSignOut }: ThisDeviceProps) {
   return (
     <section aria-label="This device" className="mt-section-gap mb-6 rounded-list bg-list p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -124,34 +89,18 @@ function ThisDevice({ session, timeZone, disabled, busy, failed, onSignOut }: Th
             : "Sign out"}
         </Button>
       </div>
-      {failed && <p role="alert" className="mt-3 text-body text-destructive">{FALLBACK_ERROR_COPY}</p>}
+      {error && <p role="alert" className="mt-3 text-body text-destructive">{apiErrorCopy(error)}</p>}
     </section>
   )
 }
 
 type OtherDevicesProps = Readonly<{
   sessions: readonly Session[]
-  returnTo: string
   timeZone: string
 }>
 
-function OtherDevices({ sessions, returnTo, timeZone }: OtherDevicesProps) {
-  const router = useRouter()
-  const queryClient = useQueryClient()
-  const ending = useMutation({
-    mutationFn: async (session: Session) => endSession(session.id, returnTo),
-    onSuccess: (result, session) => {
-      if (result.ok) {
-        queryClient.setQueryData<Session[]>(SESSIONS_KEY, list => list?.filter(other => other.id !== session.id))
-        void queryClient.invalidateQueries({ queryKey: SESSIONS_KEY })
-        return
-      }
-      if (result.reason === "notAuthenticated") {
-        recordLostChanges([`End the session on ${describeUserAgent(session.userAgent)}`], result.returnTo, router)
-      }
-    },
-  })
-  const failed = ending.isError || (ending.data?.ok === false && ending.data.reason === "failed")
+function OtherDevices({ sessions, timeZone }: OtherDevicesProps) {
+  const ending = useEndSession()
 
   return (
     <section aria-labelledby="other-devices">
@@ -160,7 +109,7 @@ function OtherDevices({ sessions, returnTo, timeZone }: OtherDevicesProps) {
         {" "}
         <span className="text-muted-foreground">{sessions.length}</span>
       </h3>
-      {failed && <Notice tone="error" className="mb-4 max-w-120">{FALLBACK_ERROR_COPY}</Notice>}
+      <ApiErrorNotice state={ending.error} className="mb-4" />
       {sessions.length === 0
         ? <p className="text-body text-muted-foreground">No other devices are signed in.</p>
         : (
@@ -200,7 +149,7 @@ function OtherDevices({ sessions, returnTo, timeZone }: OtherDevicesProps) {
 
 type SignOutEverywhereProps = Readonly<ActionState & { onConfirm: () => void }>
 
-function SignOutEverywhere({ disabled, busy, failed, onConfirm }: SignOutEverywhereProps) {
+function SignOutEverywhere({ disabled, busy, error, onConfirm }: SignOutEverywhereProps) {
   const [open, setOpen] = useState(false)
 
   return (
@@ -220,9 +169,9 @@ function SignOutEverywhere({ disabled, busy, failed, onConfirm }: SignOutEverywh
           <DialogDescription className="mt-2 text-body">
             Every session ends, this one too. Use this if you think someone else is signed in as you. Changing your password does the same and keeps you signed in here.
           </DialogDescription>
-          {failed && (
+          {error && (
             <p role="alert" className="mt-4 text-body text-destructive">
-              {FALLBACK_ERROR_COPY}
+              {apiErrorCopy(error)}
             </p>
           )}
           <div className="mt-7 flex justify-end gap-2">

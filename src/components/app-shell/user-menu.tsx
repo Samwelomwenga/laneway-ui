@@ -1,8 +1,10 @@
 "use client"
 
 import { Logout03Icon, Settings01Icon } from "@hugeicons/core-free-icons"
+import { useQuery } from "@tanstack/react-query"
 import Link from "next/link"
 import { useState } from "react"
+import { ApiErrorNotice } from "@/components/api-error-notice"
 import { SignOutDialog } from "@/components/app-shell/sign-out-dialog"
 import { Icon } from "@/components/icon"
 import { MemberAvatar } from "@/components/members/member-avatar"
@@ -16,10 +18,43 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useSidebar } from "@/components/ui/sidebar"
+import { Skeleton } from "@/components/ui/skeleton"
+import { profileQueries } from "@/hooks/use-profile"
+import { fullName } from "@/lib/api/profile"
 
-export type MenuUser = { id: string, fullName: string, email: string }
+type MenuUser = { id: string, fullName: string, email: string }
 
-export function UserMenu({ user }: Readonly<{ user: MenuUser }>) {
+export function UserMenuSkeleton() {
+  return (
+    <div role="status" aria-label="Loading your name" className="flex w-full items-center gap-2.5 p-1.5">
+      <Skeleton className="size-8 shrink-0 rounded-chip" />
+      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <Skeleton className="h-4 w-3/5" />
+        <Skeleton className="h-3 w-4/5" />
+      </span>
+    </div>
+  )
+}
+
+export function SignedInUserMenu() {
+  const profile = useQuery(profileQueries.me())
+  if (profile.isPending) {
+    return <UserMenuSkeleton />
+  }
+  if (profile.isError) {
+    return <ApiErrorNotice state={profile.error} onRetry={() => void profile.refetch()} />
+  }
+  return (
+    <UserMenu user={{
+      id: profile.data.id,
+      fullName: fullName(profile.data),
+      email: profile.data.email,
+    }}
+    />
+  )
+}
+
+function UserMenu({ user }: Readonly<{ user: MenuUser }>) {
   const { setOpenMobile } = useSidebar()
   const [confirming, setConfirming] = useState(false)
 

@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 export default function LeavePage() {
   return (
     <Suspense>
-      <LeavePane path="/settings/leave" />
+      <LeavePane />
     </Suspense>
   )
 }

@@ -2,53 +2,17 @@
 
 import type { UseQueryResult } from "@tanstack/react-query"
 import type { SignUpValues } from "@/app/(public)/sign-up/sign-up-form"
-import { queryOptions, useQuery } from "@tanstack/react-query"
+import { useQuery } from "@tanstack/react-query"
 import { Controller, useFormContext, useWatch } from "react-hook-form"
 import { isUsername, normalizeUsername, USERNAME_COPY } from "@/app/(public)/sign-up/username-copy"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { usernameQueries } from "@/hooks/use-username"
 import { accountFreeCopy } from "@/lib/auth/error-copy"
 
-const CHECK_DELAY_MS = 400
+type UsernameStatus = "idle" | "invalid" | "checking" | "available" | "taken" | "unchecked"
 
-type CheckResult = "available" | "taken" | "unchecked"
-
-type UsernameStatus = "idle" | "invalid" | "checking" | CheckResult
-
-async function wait(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(resolve, ms)
-    signal.addEventListener("abort", () => {
-      clearTimeout(timer)
-      reject(signal.reason)
-    }, { once: true })
-  })
-}
-
-function usernameAvailability(name: string) {
-  return queryOptions({
-    queryKey: ["username-available", name],
-    queryFn: async ({ signal }): Promise<CheckResult> => {
-      await wait(CHECK_DELAY_MS, signal)
-      const response = await fetch(`/data/username-available?${new URLSearchParams({ username: name })}`, {
-        signal,
-        headers: { accept: "application/json" },
-      })
-      if (!response.ok) {
-        return "unchecked"
-      }
-      const body = await response.json() as { data: { available: boolean } | null }
-      return body.data?.available
-        ? "available"
-        : "taken"
-    },
-    enabled: isUsername(name),
-    retry: false,
-    staleTime: 30_000,
-  })
-}
-
-function usernameStatus(name: string, check: UseQueryResult<CheckResult>): UsernameStatus {
+function usernameStatus(name: string, check: UseQueryResult<boolean>): UsernameStatus {
   if (name === "") {
     return "idle"
   }
@@ -62,6 +26,8 @@ function usernameStatus(name: string, check: UseQueryResult<CheckResult>): Usern
       return "unchecked"
     case "success":
       return check.data
+        ? "available"
+        : "taken"
   }
 }
 
@@ -85,7 +51,10 @@ function UsernameMessage({ status, id }: Readonly<{ status: UsernameStatus, id: 
 export function UsernameField() {
   const { control } = useFormContext<SignUpValues>()
   const name = normalizeUsername(useWatch({ control, name: "username" }))
-  const check = useQuery(usernameAvailability(name))
+  const check = useQuery({
+    ...usernameQueries.available(name),
+    enabled: isUsername(name),
+  })
   const status = usernameStatus(name, check)
   const messageId = "username-message"
 

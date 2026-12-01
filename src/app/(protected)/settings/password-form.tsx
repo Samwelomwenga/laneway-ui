@@ -1,21 +1,17 @@
 "use client"
 
-import type { Session } from "@/lib/sessions"
+import type { EndedSessions } from "@/lib/sessions"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useState } from "react"
 import { FormProvider, useForm, useFormState } from "react-hook-form"
 import { z } from "zod"
-import { changePassword } from "@/app/(protected)/settings/actions"
 import { FormOutcome } from "@/app/(protected)/settings/form-outcome"
 import { usePasswordChecked } from "@/app/(protected)/settings/use-password-checked"
 import { PasswordField } from "@/components/auth/password-field"
 import { Button } from "@/components/ui/button"
 import { FieldGroup, FieldSet } from "@/components/ui/field"
+import { useChangePassword } from "@/hooks/use-auth"
 import { useUnsaved } from "@/hooks/use-unsaved"
 import { newPasswordField } from "@/lib/auth/form-fields"
-import { readData } from "@/lib/data/read-data"
-import { signedOutSessions } from "@/lib/sessions"
-import { describeUserAgent } from "@/lib/user-agent"
 
 const LOST_CHANGE_LABEL = "Change your password"
 
@@ -24,63 +20,27 @@ const PASSWORD_FIELDS = z.object({
   newPassword: newPasswordField,
 })
 
-type EndedSession = { id: string, device: string }
-
-type EndedSessions = { known: true, sessions: EndedSession[] } | { known: false }
-
-async function readSessions(): Promise<Session[] | null> {
-  return readData<Session[]>("/data/sessions").catch(() => null)
-}
-
-function endedSessions(before: Session[] | null, after: Session[] | null): EndedSessions {
-  if (before === null || after === null) {
-    return { known: false }
-  }
-  const sessions = signedOutSessions(before, after).map(session => ({
-    id: session.id,
-    device: describeUserAgent(session.userAgent),
-  }))
-  return { known: true, sessions }
-}
-
-export function PasswordForm({ returnTo }: Readonly<{ returnTo: string }>) {
-  const [ended, setEnded] = useState<EndedSessions | null>(null)
+export function PasswordForm() {
+  const changePassword = useChangePassword()
   const form = useForm({
     resolver: zodResolver(PASSWORD_FIELDS),
     defaultValues: { currentPassword: "", newPassword: "" },
   })
-  const check = usePasswordChecked(form, { currentPassword: "currentPassword", newPassword: "newPassword" })
+  const check = usePasswordChecked(form, { currentPassword: "currentPassword", newPassword: "newPassword" }, changePassword)
   const { isDirty } = useFormState({ control: form.control })
   useUnsaved(isDirty ? LOST_CHANGE_LABEL : null)
 
   return (
     <>
-      {ended !== null && <PasswordChanged ended={ended} />}
+      {changePassword.isSuccess && <PasswordChanged ended={changePassword.data} />}
       <FormOutcome notice={check.notice} />
       <FormProvider {...form}>
         <form
           noValidate
+          method="post"
           className="mt-section-gap max-w-100"
           onSubmit={(event) => {
-            void form.handleSubmit((values) => {
-              setEnded(null)
-              const before = readSessions()
-              check.submit({
-                send: async () => {
-                  await before
-                  return changePassword(values, returnTo)
-                },
-                lostChangeLabel: LOST_CHANGE_LABEL,
-                onDone: async () => {
-                  const [earlier, later] = await Promise.all([
-                    before,
-                    readSessions(),
-                  ])
-                  form.reset()
-                  setEnded(endedSessions(earlier, later))
-                },
-              })
-            })(event)
+            void form.handleSubmit(values => check.submit(values, () => form.reset()))(event)
           }}
         >
           <FieldSet disabled={check.blocked}>

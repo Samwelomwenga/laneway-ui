@@ -1,8 +1,6 @@
-import { Suspense } from "react"
 import { Mascot } from "@/components/mascot"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
-import { requireSession } from "@/lib/auth/session"
 
 export default function Home() {
   return (
@@ -10,15 +8,12 @@ export default function Home() {
       <header className="flex items-center gap-2 px-list-gap py-3">
         <SidebarTrigger label="Boards" />
       </header>
-      <Suspense>
-        <BoardsPlaceholder />
-      </Suspense>
+      <BoardsPlaceholder />
     </SidebarInset>
   )
 }
 
-async function BoardsPlaceholder() {
-  await requireSession("/")
+function BoardsPlaceholder() {
   return (
     <Empty>
       <EmptyHeader>

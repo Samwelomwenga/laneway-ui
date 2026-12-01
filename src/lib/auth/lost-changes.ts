@@ -1,5 +1,3 @@
-import type { NotAuthenticated } from "@/lib/auth/not-authenticated"
-import { useRouter } from "next/navigation"
 import { signInHref } from "@/lib/auth/return-to"
 
 const STORAGE_KEY = "lnw:lost-changes"
@@ -10,31 +8,27 @@ type LostChange = { description: string, at: number }
 
 type Router = { replace: (href: string) => void }
 
-/** Saves what didn't save, for the sign-in notice to list, then sends the tab to sign-in. */
-export function recordLostChanges(descriptions: readonly string[], returnTo: string, router: Router): void {
+export function addLostChanges(descriptions: readonly string[]): void {
   const at = Date.now()
   const entries = [
     ...storedEntries(),
     ...descriptions.map(description => ({ description, at })),
   ]
   sessionStorage.setItem(STORAGE_KEY, JSON.stringify(entries))
+}
+
+export function recordLostChanges(descriptions: readonly string[], returnTo: string, router: Router): void {
+  addLostChanges(descriptions)
   router.replace(signInHref(returnTo))
 }
 
-/**
- * For a write whose server function returned `notAuthenticated`. Undo the optimistic change first,
- * then pass a plain description like `Add "Check the sign-in copy" to Review`.
- */
-export function useRecordLostChange(): (result: NotAuthenticated, description: string) => void {
-  const router = useRouter()
-  return (result, description) => recordLostChanges([description], result.returnTo, router)
+export function readLostChanges(): string[] {
+  const oldest = Date.now() - MAX_AGE_MS
+  return storedEntries().filter(entry => entry.at >= oldest).map(entry => entry.description)
 }
 
-export function takeLostChanges(): string[] {
-  const entries = storedEntries()
+export function forgetLostChanges(): void {
   sessionStorage.removeItem(STORAGE_KEY)
-  const oldest = Date.now() - MAX_AGE_MS
-  return entries.filter(entry => entry.at >= oldest).map(entry => entry.description)
 }
 
 function storedEntries(): LostChange[] {

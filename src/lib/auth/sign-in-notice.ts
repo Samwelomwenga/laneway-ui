@@ -19,7 +19,6 @@ export type SignInNoticeCopy = {
 }
 
 type NoticeSources = {
-  sessionEnded: boolean
   kicked: SignOutReason | null
   lost: string[]
 }
@@ -46,8 +45,8 @@ export function signInNotice(sources: NoticeSources): SignInNoticeCopy | null {
   }
 }
 
-function noticeReason({ sessionEnded, kicked, lost }: NoticeSources): SignOutReason | null {
-  if (sessionEnded || kicked === "ended") {
+function noticeReason({ kicked, lost }: NoticeSources): SignOutReason | null {
+  if (kicked === "ended") {
     return "ended"
   }
   if (kicked === "signed-out" || lost.length > 0) {

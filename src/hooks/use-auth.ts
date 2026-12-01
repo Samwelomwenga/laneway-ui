@@ -1,0 +1,151 @@
+import type { EmailChange, EmailChangeUndo, NewUser, PasswordChange, PasswordReset } from "@/lib/api/auth"
+import type { Session } from "@/lib/sessions"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useRouter } from "next/navigation"
+import { ignoringEndedSession, useLeaveSession } from "@/hooks/use-leave-session"
+import {
+  changeEmail,
+  changePassword,
+  confirmEmailChange,
+  forgotPassword,
+  leaveLaneway,
+  resendVerification,
+  resetPassword,
+  signIn,
+  signOut,
+  signUp,
+  undoEmailChange,
+  verifyEmail,
+} from "@/lib/api/auth"
+import { listSessions } from "@/lib/api/sessions"
+import { forgetKick, postAuthMessage } from "@/lib/auth/broadcast"
+import { rememberPendingSignUp } from "@/lib/auth/pending-sign-up"
+import { profileKeys } from "@/lib/queries/keys"
+import { endedSessions } from "@/lib/sessions"
+
+function useEnterSession(): (path: string) => void {
+  const router = useRouter()
+  const queryClient = useQueryClient()
+  return (path) => {
+    queryClient.clear()
+    postAuthMessage({ type: "signed-in" })
+    router.replace(path)
+  }
+}
+
+export function useSignIn(returnTo: string) {
+  const enter = useEnterSession()
+  return useMutation({
+    mutationFn: signIn,
+    onSuccess: () => enter(returnTo),
+  })
+}
+
+export function useSignUp() {
+  const router = useRouter()
+  return useMutation({
+    mutationFn: signUp,
+    onSuccess: (_, user: NewUser) => {
+      rememberPendingSignUp(user.email)
+      router.push("/check-your-email")
+    },
+  })
+}
+
+export function useForgotPassword() {
+  return useMutation({ mutationFn: forgotPassword })
+}
+
+export function useResendVerification() {
+  return useMutation({ mutationFn: resendVerification })
+}
+
+export function useVerifyEmail() {
+  const enter = useEnterSession()
+  return useMutation({
+    mutationFn: verifyEmail,
+    onSuccess: () => enter("/"),
+  })
+}
+
+async function clearRevokedCookies(): Promise<void> {
+  await ignoringEndedSession(signOut).catch(() => undefined)
+  forgetKick()
+}
+
+function useEndingEverySession<Variables>(send: (variables: Variables) => Promise<void>) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (variables: Variables) => {
+      await send(variables)
+      await clearRevokedCookies()
+    },
+    onSuccess: () => queryClient.clear(),
+  })
+}
+
+export function useResetPassword() {
+  return useEndingEverySession<PasswordReset>(resetPassword)
+}
+
+export function useConfirmEmailChange() {
+  return useMutation({ mutationFn: confirmEmailChange })
+}
+
+export function useUndoEmailChange() {
+  return useEndingEverySession<EmailChangeUndo>(undoEmailChange)
+}
+
+/** `lostChange` names the request on the sign-in page if the session ends before it lands. */
+export type EmailChangeRequest = EmailChange & { lostChange: string }
+
+export function useChangeEmail() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ password, newEmail }: EmailChangeRequest) => changeEmail({ password, newEmail }),
+    meta: {
+      lostChange: (request: EmailChangeRequest) => request.lostChange,
+    },
+    onSuccess: async () => queryClient.invalidateQueries({
+      queryKey: profileKeys.me(),
+    }),
+  })
+}
+
+async function readSessionsBypassingCache(): Promise<Session[] | null> {
+  return listSessions().catch(() => null)
+}
+
+/** Resolves with the devices the change signed out, read from the sessions list before and after. */
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: async (change: PasswordChange) => {
+      const before = await readSessionsBypassingCache()
+      await changePassword(change)
+      return endedSessions(before, await readSessionsBypassingCache())
+    },
+    meta: {
+      lostChange: () => "Change your password",
+    },
+  })
+}
+
+export function useLeaveLaneway() {
+  const leave = useLeaveSession()
+  return useMutation({
+    mutationFn: leaveLaneway,
+    meta: {
+      lostChange: () => "Leave Laneway",
+    },
+    onSuccess: () => leave("/left"),
+  })
+}
+
+export function useSignOut() {
+  const leave = useLeaveSession()
+  return useMutation({
+    mutationFn: async () => ignoringEndedSession(signOut),
+    meta: { endsSession: true },
+    onSuccess: () => leave("/signed-out"),
+  })
+}

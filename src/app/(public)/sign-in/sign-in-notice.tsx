@@ -1,27 +1,23 @@
 "use client"
 
+import type { SignInNoticeCopy } from "@/lib/auth/sign-in-notice"
 import { useEffect } from "react"
 import { Notice } from "@/components/auth/notice"
 import { useBrowserValue } from "@/hooks/use-browser-value"
-import { postAuthMessage, takeKick } from "@/lib/auth/broadcast"
-import { takeLostChanges } from "@/lib/auth/lost-changes"
+import { forgetKick, postAuthMessage, readKick } from "@/lib/auth/broadcast"
+import { forgetLostChanges, readLostChanges } from "@/lib/auth/lost-changes"
 import { signInNotice } from "@/lib/auth/sign-in-notice"
 
-function takeStored() {
+function readStored() {
   return {
-    kicked: takeKick(),
-    lost: takeLostChanges(),
+    kicked: readKick(),
+    lost: readLostChanges(),
   }
 }
 
-/**
- * Takes what the last page left in session storage, so a reload shows no notice, and tells other
- * tabs this browser has no session, with the notice's reason.
- */
-export function SignInNotice({ sessionEnded }: Readonly<{ sessionEnded: boolean }>) {
-  const stored = useBrowserValue(takeStored, null)
+function useStoredNoticeForgottenAfterCommit(): SignInNoticeCopy | null {
+  const stored = useBrowserValue(readStored, null)
   const notice = signInNotice({
-    sessionEnded,
     kicked: stored?.kicked ?? null,
     lost: stored?.lost ?? [],
   })
@@ -30,10 +26,17 @@ export function SignInNotice({ sessionEnded }: Readonly<{ sessionEnded: boolean 
 
   useEffect(() => {
     if (read) {
+      forgetKick()
+      forgetLostChanges()
       postAuthMessage({ type: "signed-out", reason })
     }
   }, [read, reason])
 
+  return notice
+}
+
+export function SignInNotice() {
+  const notice = useStoredNoticeForgottenAfterCommit()
   if (notice === null) {
     return null
   }

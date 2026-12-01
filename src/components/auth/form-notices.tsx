@@ -4,8 +4,9 @@ import { Notice } from "@/components/auth/notice"
 import { useCountdown } from "@/hooks/use-countdown"
 import { FALLBACK_ERROR_COPY, tooManyRequestsCopy } from "@/lib/auth/error-copy"
 
-export function TooManyRequestsNotice({ seconds, attempt }: Readonly<{ seconds: number, attempt: number }>) {
-  const left = useCountdown(seconds, attempt)
+/** `submittedAt` restarts the countdown when a new submit gets the same `seconds` back. */
+export function TooManyRequestsNotice({ seconds, submittedAt }: Readonly<{ seconds: number, submittedAt: number }>) {
+  const left = useCountdown(seconds, submittedAt)
   if (left <= 0) {
     return null
   }

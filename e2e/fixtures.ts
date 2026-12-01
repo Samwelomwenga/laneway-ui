@@ -1,7 +1,7 @@
 import { randomInt } from "node:crypto"
 import { test as base, expect } from "@playwright/test"
 
-const CLIENT_IP_HEADER = "cf-connecting-ip"
+const CLIENT_IP_HEADER = "x-forwarded-for"
 
 type Fixtures = {
   /** The address the API counts this test's rate limits by. */
@@ -10,9 +10,10 @@ type Fixtures = {
 
 export const test = base.extend<Fixtures>({
   extraHTTPHeaders: async ({ extraHTTPHeaders }, provide) => {
+    const clientIp = `10.${randomInt(256)}.${randomInt(256)}.${randomInt(1, 255)}`
     await provide({
       ...extraHTTPHeaders,
-      [CLIENT_IP_HEADER]: `10.${randomInt(256)}.${randomInt(256)}.${randomInt(1, 255)}`,
+      [CLIENT_IP_HEADER]: clientIp,
     })
   },
 

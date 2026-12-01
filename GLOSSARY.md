@@ -23,7 +23,7 @@ An edge with the form on one side and a full-height panel on the other. The pane
 _Avoid_: Auth panel, hero panel, split screen
 
 **Sign-in notice**:
-The block above the sign-in form that says why the user is signing in again: their session ended, or they signed out. Proxy passes the ended case to the page as `x-lnw-notice: ended`.
+The block above the sign-in form that says why the user is signing in again: their session ended, or they signed out. The browser client writes the ended case to `sessionStorage` when a refresh fails, and the notice shows it after hydration, then clears it.
 _Avoid_: Banner, alert, flash message
 
 **Tint step**:

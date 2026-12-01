@@ -1,12 +1,10 @@
 import type { Metadata } from "next"
-import { headers } from "next/headers"
-import { redirect } from "next/navigation"
 import { Suspense } from "react"
 import { SignInForm } from "@/app/(public)/sign-in/sign-in-form"
+import { SignInNotice } from "@/app/(public)/sign-in/sign-in-notice"
 import { FooterLink } from "@/components/auth/footer-link"
 import { SplitEdge } from "@/components/split-edge"
 import { safeReturnTo } from "@/lib/auth/return-to"
-import { verifySession } from "@/lib/auth/session"
 
 export const metadata: Metadata = {
   title: "Sign in · Laneway",
@@ -34,9 +32,10 @@ async function SignedOutOnly({ searchParams }: Readonly<Pick<PageProps<"/sign-in
   const target = safeReturnTo(typeof returnTo === "string"
     ? returnTo
     : null)
-  if (await verifySession() !== null) {
-    redirect(target)
-  }
-  const sessionEnded = (await headers()).get("x-lnw-notice") === "ended"
-  return <SignInForm returnTo={target} sessionEnded={sessionEnded} />
+  return (
+    <>
+      <SignInNotice />
+      <SignInForm returnTo={target} />
+    </>
+  )
 }

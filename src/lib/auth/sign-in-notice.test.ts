@@ -5,8 +5,8 @@ const ENDED_TITLE = "Your session ended."
 const SIGNED_OUT_TITLE = "You're signed out."
 
 describe("signInNotice", () => {
-  it("shows the ended copy when proxy passed the ended header", () => {
-    const notice = signInNotice({ sessionEnded: true, kicked: null, lost: [] })
+  it("shows the ended copy for a tab kicked with reason ended", () => {
+    const notice = signInNotice({ kicked: "ended", lost: [] })
 
     expect(notice?.reason).toBe("ended")
     expect(notice?.title).toBe(ENDED_TITLE)
@@ -15,7 +15,6 @@ describe("signInNotice", () => {
 
   it("shows the signed-out copy for a lost list", () => {
     const notice = signInNotice({
-      sessionEnded: false,
       kicked: null,
       lost: ["Add \"Check the copy\" to Review"],
     })
@@ -26,28 +25,22 @@ describe("signInNotice", () => {
   })
 
   it("shows the signed-out copy for a tab kicked with reason signed-out, even with nothing lost", () => {
-    expect(signInNotice({ sessionEnded: false, kicked: "signed-out", lost: [] })?.title).toBe(SIGNED_OUT_TITLE)
+    expect(signInNotice({ kicked: "signed-out", lost: [] })?.title).toBe(SIGNED_OUT_TITLE)
   })
 
-  it("shows the ended copy for a tab kicked with reason ended", () => {
-    expect(signInNotice({ sessionEnded: false, kicked: "ended", lost: [] })?.title).toBe(ENDED_TITLE)
-  })
-
-  it("lets the ended header win over a lost list", () => {
+  it("lets an ended kick win over a lost list", () => {
     expect(signInNotice({
-      sessionEnded: true,
-      kicked: null,
+      kicked: "ended",
       lost: ["Rename Review"],
     })?.title).toBe(ENDED_TITLE)
   })
 
-  it("shows nothing when there is no header, no kick, and nothing lost", () => {
-    expect(signInNotice({ sessionEnded: false, kicked: null, lost: [] })).toBeNull()
+  it("shows nothing when there is no kick and nothing lost", () => {
+    expect(signInNotice({ kicked: null, lost: [] })).toBeNull()
   })
 
   it("heads one lost change in the singular", () => {
     const notice = signInNotice({
-      sessionEnded: false,
       kicked: null,
       lost: ["Rename Review"],
     })
@@ -60,8 +53,7 @@ describe("signInNotice", () => {
 
   it("heads several lost changes in the plural", () => {
     const notice = signInNotice({
-      sessionEnded: true,
-      kicked: null,
+      kicked: "ended",
       lost: ["Rename Review", "Archive Done"],
     })
 
@@ -73,7 +65,6 @@ describe("signInNotice", () => {
 
   it("lists a change once when several writes lost the same one", () => {
     const notice = signInNotice({
-      sessionEnded: false,
       kicked: null,
       lost: ["Rename Review", "Rename Review"],
     })
@@ -85,6 +76,6 @@ describe("signInNotice", () => {
   })
 
   it("leaves out the lost section when nothing was lost", () => {
-    expect(signInNotice({ sessionEnded: true, kicked: null, lost: [] })?.lost).toBeNull()
+    expect(signInNotice({ kicked: "ended", lost: [] })?.lost).toBeNull()
   })
 })

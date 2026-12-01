@@ -17,7 +17,7 @@ function authChannel(): BroadcastChannel {
 }
 
 /**
- * Sent after the server function succeeds and before the redirect, so other tabs follow this one.
+ * Sent once laneway-api has accepted the auth change and before this tab navigates, so other tabs follow it.
  */
 export function postAuthMessage(message: AuthMessage): void {
   authChannel().postMessage(message)
@@ -33,8 +33,15 @@ export function subscribeToAuthMessages(onMessage: (message: AuthMessage) => voi
   return () => authChannel().removeEventListener("message", listener)
 }
 
-/** The sign-in page reads this to show a notice in a tab another tab signed out. */
+/**
+ * The sign-in page reads this to show a notice in a tab another tab signed out. `ended` wins over a
+ * later `signed-out`, because the refresh 401 that ends a session also clears the refresh cookie,
+ * and the tab's next refresh then answers `missingRefreshCookie`.
+ */
 export function rememberKick(reason: SignOutReason): void {
+  if (reason === "signed-out" && sessionStorage.getItem(KICKED_KEY) === "ended") {
+    return
+  }
   sessionStorage.setItem(KICKED_KEY, reason)
 }
 
@@ -46,8 +53,11 @@ function isAuthMessage(data: unknown): data is AuthMessage {
   return type === "signed-in" || (type === "signed-out" && SIGN_OUT_REASONS.includes(reason as SignOutReason))
 }
 
-export function takeKick(): SignOutReason | null {
-  const reason = sessionStorage.getItem(KICKED_KEY)
+export function forgetKick(): void {
   sessionStorage.removeItem(KICKED_KEY)
+}
+
+export function readKick(): SignOutReason | null {
+  const reason = sessionStorage.getItem(KICKED_KEY)
   return SIGN_OUT_REASONS.find(known => known === reason) ?? null
 }
