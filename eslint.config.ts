@@ -127,6 +127,33 @@ export default antfu({
     ],
   },
 }, {
+  files: ["src/types/**"],
+  rules: {
+    // Only the ts rule has allowTypeImports, and it replaces the src/** rule here, so the alias pattern repeats.
+    "no-restricted-imports": "off",
+    "ts/no-restricted-imports": [
+      "error",
+      {
+        patterns: [
+          {
+            group: ["./*", "../*"],
+            message: "Import through the @/ alias instead.",
+          },
+          {
+            group: [
+              "@/lib/*",
+              "@/components/*",
+              "@/hooks/*",
+              "@/app/*",
+            ],
+            message: "src/types holds types only. Use import type.",
+            allowTypeImports: true,
+          },
+        ],
+      },
+    ],
+  },
+}, {
   rules: {
     "eslint-comments/no-unlimited-disable": "error",
     "eslint-comments/require-description": "error",
