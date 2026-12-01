@@ -1,4 +1,4 @@
-import type { Session } from "@/lib/sessions"
+import type { Session } from "@/types/api/auth"
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query"
 import { ignoringEndedSession, useLeaveSession } from "@/hooks/use-leave-session"
 import { endSession, listSessions, signOutEverywhere } from "@/lib/api/sessions"

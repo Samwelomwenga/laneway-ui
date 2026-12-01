@@ -1,5 +1,4 @@
-import type { EmailChange, EmailChangeUndo, NewUser, PasswordChange, PasswordReset } from "@/lib/api/auth"
-import type { Session } from "@/lib/sessions"
+import type { EmailChange, EmailChangeUndo, NewUser, PasswordChange, PasswordReset, Session } from "@/types/api/auth"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
 import { ignoringEndedSession, useLeaveSession } from "@/hooks/use-leave-session"

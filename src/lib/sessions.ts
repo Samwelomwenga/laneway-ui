@@ -1,14 +1,5 @@
+import type { Session } from "@/types/api/auth"
 import { describeUserAgent } from "@/lib/user-agent"
-
-/** laneway-api's `SessionDto`, from `GET /api/v1/auth/sessions`. */
-export type Session = {
-  id: string
-  createdAt: string
-  lastUsedAt: string
-  expiresAt: string
-  userAgent: string
-  current: boolean
-}
 
 type EndedSession = { id: string, device: string }
 

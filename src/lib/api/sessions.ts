@@ -1,4 +1,4 @@
-import type { Session } from "@/lib/sessions"
+import type { Session } from "@/types/api/auth"
 import { apiClient } from "@/lib/api/client"
 
 export async function listSessions(signal?: AbortSignal): Promise<Session[]> {

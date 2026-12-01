@@ -1,4 +1,4 @@
-import type { ApiFieldError } from "@/lib/api/errors"
+import type { ApiFieldError } from "@/types/api/errors"
 import { ApiError } from "@/lib/api/errors"
 import { copyForError, FALLBACK_ERROR_COPY } from "@/lib/auth/error-copy"
 

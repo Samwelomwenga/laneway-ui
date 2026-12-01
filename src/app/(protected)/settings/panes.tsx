@@ -1,6 +1,6 @@
 "use client"
 
-import type { Profile } from "@/lib/api/profile"
+import type { Profile } from "@/types/api/user"
 import { useQuery } from "@tanstack/react-query"
 import { EmailSettings } from "@/app/(protected)/settings/email-settings"
 import { LeaveForm } from "@/app/(protected)/settings/leave-form"

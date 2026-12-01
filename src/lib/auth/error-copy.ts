@@ -1,4 +1,4 @@
-import type { ApiFieldError } from "@/lib/api/errors"
+import type { ApiFieldError } from "@/types/api/errors"
 
 export const FALLBACK_ERROR_COPY = "Something went wrong. Try again."
 

@@ -1,0 +1,28 @@
+export type Credentials = { email: string, password: string }
+
+export type NewUser = {
+  firstName: string
+  lastName: string
+  username: string
+  email: string
+  password: string
+  language: string
+  timeZone: string
+}
+
+export type PasswordReset = { token: string, newPassword: string }
+
+export type EmailChangeUndo = { token: string, recentPassword: string, newPassword: string }
+
+export type EmailChange = { password: string, newEmail: string }
+
+export type PasswordChange = { currentPassword: string, newPassword: string }
+
+export type Session = {
+  id: string
+  createdAt: string
+  lastUsedAt: string
+  expiresAt: string
+  userAgent: string
+  current: boolean
+}
