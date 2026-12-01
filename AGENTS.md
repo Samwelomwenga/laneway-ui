@@ -30,6 +30,10 @@ Skills live in `.agents/skills/`, pinned by `skills-lock.json`, and `.claude/ski
 
 Keep comments lean. A comment carries the why, and never a ticket id. Vendored skills under `.agents/skills/` and `.claude/skills/` are exempt from comment review and never edited here. See `docs/agents/code-comments.md`.
 
+## Types
+
+Wire types live in `src/types/api/`, and UI types that more than one file uses live in `src/types/<domain>.ts`. That folder only uses `import type`. See `docs/agents/types.md`.
+
 ## Commits
 
 Every commit follows Conventional Commits, and the `commit-msg` hook rejects one that doesn't. See `docs/agents/commit-conventions.md`.
