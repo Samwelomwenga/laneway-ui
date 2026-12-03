@@ -36,7 +36,7 @@ describe("apiErrorNotice", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Try again" }))
 
-    expect(screen.getByRole("alert").textContent).toContain("Something went wrong. Try again.")
+    expect(screen.getByRole("alert").textContent).toBe("Something went wrong. Try again")
     expect(onRetry).toHaveBeenCalledOnce()
   })
 })
