@@ -165,6 +165,8 @@ export default antfu({
           "^AGENTS\\.md$",
           "^CLAUDE\\.md$",
           "^GLOSSARY\\.md$",
+          // A dynamic route segment's name is the key `useParams` returns, so it stays camelCase.
+          "^\\[[a-z]+(?:[A-Z][a-z]*)*\\]$",
         ],
       },
     ],

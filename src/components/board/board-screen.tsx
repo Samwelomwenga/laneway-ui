@@ -49,7 +49,7 @@ export function BoardScreen({ name, lists, labels, initialMembers, viewerId, add
   return (
     <SidebarInset>
       <header className="flex items-center gap-2 px-list-gap py-3">
-        <SidebarTrigger label="Boards" />
+        <SidebarTrigger label="Workspace and boards" />
         <h1 className="min-w-0 flex-1 truncate text-title">{name}</h1>
         <MemberStack members={members} expanded={panelOpen} onOpen={() => setPanelOpen(true)} />
         {mayAddMembers(viewerRole, addMembers) && (

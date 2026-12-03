@@ -14,6 +14,10 @@ function createKeys<const Resource extends string>(resource: Resource) {
 
 export const sessionKeys = createKeys("sessions")
 
+export const workspaceKeys = createKeys("workspaces")
+
+export const boardKeys = createKeys("boards")
+
 const usernameBase = createKeys("username")
 
 export const usernameKeys = {

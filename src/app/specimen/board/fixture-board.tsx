@@ -7,13 +7,16 @@ import {
   FIXTURE_MEMBERS,
 } from "@/app/specimen/board/fixture"
 import { AppSidebar } from "@/components/app-shell/app-sidebar"
+import { BoardsGroup } from "@/components/app-shell/boards-group"
 import { BoardScreen } from "@/components/board/board-screen"
 import { SidebarProvider } from "@/components/ui/sidebar"
 
 export function FixtureBoard({ viewerId, lists = FIXTURE_LISTS }: Readonly<{ viewerId: string, lists?: BoardListData[] }>) {
   return (
     <SidebarProvider>
-      <AppSidebar boards={FIXTURE_BOARDS} currentBoardId={FIXTURE_BOARD_ID} />
+      <AppSidebar>
+        <BoardsGroup boards={FIXTURE_BOARDS} currentBoardId={FIXTURE_BOARD_ID} />
+      </AppSidebar>
       <BoardScreen
         name="Fixture board"
         lists={lists}

@@ -2,6 +2,7 @@ import { Suspense } from "react"
 import { SessionWatch } from "@/app/(protected)/session-watch"
 import { AppSidebar } from "@/components/app-shell/app-sidebar"
 import { SignedInUserMenu, UserMenuSkeleton } from "@/components/app-shell/user-menu"
+import { WorkspaceSidebar } from "@/components/app-shell/workspace-sidebar"
 import { SidebarProvider } from "@/components/ui/sidebar"
 
 export default function ProtectedLayout({ children }: LayoutProps<"/">) {
@@ -9,14 +10,15 @@ export default function ProtectedLayout({ children }: LayoutProps<"/">) {
     <>
       <SessionWatch />
       <SidebarProvider>
-        <AppSidebar
-          boards={[]}
-          footer={(
-            <Suspense fallback={<UserMenuSkeleton />}>
-              <SignedInUserMenu />
-            </Suspense>
-          )}
-        />
+        <Suspense fallback={<AppSidebar footer={<UserMenuSkeleton />} />}>
+          <WorkspaceSidebar
+            footer={(
+              <Suspense fallback={<UserMenuSkeleton />}>
+                <SignedInUserMenu />
+              </Suspense>
+            )}
+          />
+        </Suspense>
         {children}
       </SidebarProvider>
     </>

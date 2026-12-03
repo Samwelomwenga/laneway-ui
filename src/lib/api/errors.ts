@@ -37,6 +37,11 @@ export class NetworkError extends Error {
   }
 }
 
+/** laneway-api answers 404 for something missing and 403 for something the user can't reach. */
+export function isMissingOrHidden(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 404 || error.status === 403)
+}
+
 export class SessionEndedError extends Error {
   constructor() {
     super("The session ended")

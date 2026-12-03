@@ -7,7 +7,7 @@ export const ACCESS_COOKIE = "__Host-Http-lnw_access"
 
 export const REFRESH_COOKIE = "__Host-Http-lnw_refresh"
 
-type NewUser = Readonly<{
+export type NewUser = Readonly<{
   firstName: string
   lastName: string
   username: string

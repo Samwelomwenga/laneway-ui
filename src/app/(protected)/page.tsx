@@ -6,7 +6,7 @@ export default function Home() {
   return (
     <SidebarInset>
       <header className="flex items-center gap-2 px-list-gap py-3">
-        <SidebarTrigger label="Boards" />
+        <SidebarTrigger label="Workspace and boards" />
       </header>
       <BoardsPlaceholder />
     </SidebarInset>

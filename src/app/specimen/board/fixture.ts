@@ -1,4 +1,4 @@
-import type { SidebarBoard } from "@/components/app-shell/app-sidebar"
+import type { SidebarBoard } from "@/components/app-shell/boards-group"
 import type { BoardCardData, BoardListData } from "@/components/board/board-types"
 import type { BoardLabel } from "@/components/label-chip"
 import type { BoardMember } from "@/lib/members"

@@ -1,4 +1,5 @@
 import type { ApiFieldError } from "@/types/api/errors"
+import type { PagedResponse, Pagination } from "@/types/api/paging"
 import { ApiError, NetworkError, SessionEndedError } from "@/lib/api/errors"
 import { rememberKick } from "@/lib/auth/broadcast"
 
@@ -30,7 +31,10 @@ type ApiEnvelope<T> = {
   statusCode: number
   errors: ApiFieldError[] | null
   traceId?: string | null
+  pagination?: Pagination
 }
+
+type ReadBody<T> = (envelope: ApiEnvelope<unknown> | null) => T
 
 type Prepared = {
   url: string
@@ -110,15 +114,28 @@ async function toApiError(response: Response): Promise<ApiError> {
   })
 }
 
-async function unwrap<T>(response: Response): Promise<T> {
+function readData<T>(envelope: ApiEnvelope<unknown> | null): T {
+  return envelope?.data as T
+}
+
+function readPage<T>(envelope: ApiEnvelope<unknown> | null): PagedResponse<T> {
+  if (envelope?.pagination === undefined) {
+    throw new Error("laneway-api sent a list with no pagination")
+  }
+  return {
+    data: envelope.data as T[],
+    pagination: envelope.pagination,
+  }
+}
+
+async function unwrap<T>(response: Response, readBody: ReadBody<T>): Promise<T> {
   if (!response.ok) {
     throw await toApiError(response)
   }
   if (response.status === 204) {
     return undefined as T
   }
-  const envelope = await readEnvelope<T>(response)
-  return envelope?.data as T
+  return readBody(await readEnvelope(response))
 }
 
 type RefreshOutcome = "refreshed" | "superseded"
@@ -169,12 +186,12 @@ async function wait(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms))
 }
 
-async function request<T>(method: Method, path: string, body: unknown, options: RequestOptions = {}): Promise<T> {
+async function request<T>(method: Method, path: string, body: unknown, options: RequestOptions = {}, readBody: ReadBody<T> = readData): Promise<T> {
   const prepared = prepare(method, path, body, options)
   const sentAt = Date.now()
   const response = await send(prepared)
   if (response.status !== 401 || options.refresh === false) {
-    return unwrap<T>(response)
+    return unwrap(response, readBody)
   }
   if (await refreshSession(sentAt) === "superseded") {
     await wait(SUPERSEDED_WAIT_MS)
@@ -183,11 +200,12 @@ async function request<T>(method: Method, path: string, body: unknown, options: 
   if (retry.status === 401) {
     throwSessionEnded("ended")
   }
-  return unwrap<T>(retry)
+  return unwrap(retry, readBody)
 }
 
 export const apiClient = {
   get: async <T>(path: string, options?: RequestOptions) => request<T>("GET", path, undefined, options),
+  getPage: async <T>(path: string, options?: RequestOptions) => request("GET", path, undefined, options, readPage<T>),
   post: async <T>(path: string, body?: unknown, options?: RequestOptions) => request<T>("POST", path, body, options),
   put: async <T>(path: string, body?: unknown, options?: RequestOptions) => request<T>("PUT", path, body, options),
   patch: async <T>(path: string, body?: unknown, options?: RequestOptions) => request<T>("PATCH", path, body, options),

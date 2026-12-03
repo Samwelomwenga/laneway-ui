@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { NuqsAdapter } from "nuqs/adapters/next/app"
 import { instrumentSans } from "@/app/fonts"
 import { QueryProvider } from "@/components/query-provider"
 import { ThemeProvider } from "@/components/theme-provider"
@@ -23,7 +24,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           <TooltipProvider>
             <Toaster>
-              <QueryProvider>{children}</QueryProvider>
+              <QueryProvider>
+                <NuqsAdapter>{children}</NuqsAdapter>
+              </QueryProvider>
             </Toaster>
           </TooltipProvider>
         </ThemeProvider>

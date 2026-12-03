@@ -1,60 +1,19 @@
-"use client"
-
-import { DashboardSquare01Icon } from "@hugeicons/core-free-icons"
-import Link from "next/link"
-import { Icon } from "@/components/icon"
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarGroupLabel,
-  SidebarHeader,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  useSidebar,
-} from "@/components/ui/sidebar"
-
-export type SidebarBoard = { id: string, name: string, href: string }
+import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader } from "@/components/ui/sidebar"
 
 type AppSidebarProps = Readonly<{
-  boards: SidebarBoard[]
-  currentBoardId?: string
+  switcher?: React.ReactNode
+  children?: React.ReactNode
   footer?: React.ReactNode
 }>
 
-export function AppSidebar({ boards, currentBoardId, footer }: AppSidebarProps) {
-  const { setOpenMobile } = useSidebar()
-
+export function AppSidebar({ switcher, children, footer }: AppSidebarProps) {
   return (
-    <Sidebar label="Boards">
-      <SidebarHeader>
-        <p className="px-2.5 text-heading">Laneway</p>
+    <Sidebar label="Workspace and boards">
+      <SidebarHeader className="flex-col items-stretch">
+        <p className="px-2.5 text-meta text-muted-foreground">Laneway</p>
+        {switcher}
       </SidebarHeader>
-      <SidebarContent>
-        {boards.length > 0 && (
-          <SidebarGroup>
-            <SidebarGroupLabel>Boards</SidebarGroupLabel>
-            <SidebarMenu>
-              {boards.map((board) => {
-                const current = board.id === currentBoardId
-                return (
-                  <SidebarMenuItem key={board.id}>
-                    <SidebarMenuButton
-                      isActive={current}
-                      render={<Link href={board.href} aria-current={current ? "page" : undefined} onClick={() => setOpenMobile(false)} />}
-                    >
-                      <Icon icon={DashboardSquare01Icon} size="nav" />
-                      <span>{board.name}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                )
-              })}
-            </SidebarMenu>
-          </SidebarGroup>
-        )}
-      </SidebarContent>
+      <SidebarContent>{children}</SidebarContent>
       {footer !== undefined && <SidebarFooter>{footer}</SidebarFooter>}
     </Sidebar>
   )
