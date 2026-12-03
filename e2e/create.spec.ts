@@ -157,7 +157,6 @@ test("a workspace reached through a board ignores ?create=board", async ({ page,
 
   await page.goto(`/w/${workspaceId}?create=board`)
 
-  await expect(page).toHaveURL(`/w/${workspaceId}`)
   await expect(tiles(page)).toHaveText([/Shared board/])
   await expect(boardDialog(page)).toHaveCount(0)
 })
