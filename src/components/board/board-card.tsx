@@ -3,6 +3,7 @@
 import type { BoardCardData } from "@/types/board"
 import { DragDropVerticalIcon } from "@hugeicons/core-free-icons"
 import { useRef } from "react"
+import { focusSiblingControl } from "@/components/board/move-motion"
 import { CardFace, CardMenuButton } from "@/components/card-face"
 import { Icon } from "@/components/icon"
 import { KanbanItem, KanbanItemHandle } from "@/components/reui/kanban"
@@ -14,12 +15,24 @@ type BoardCardProps = Readonly<{
   card: BoardCardData
   onOpen?: (card: BoardCardData) => void
   onMove?: (card: BoardCardData, anchor: HTMLElement | null) => void
+  onArchive?: () => void
 }>
 
-export function BoardCard({ card, onOpen, onMove }: BoardCardProps) {
+export function BoardCard({ card, ...actions }: BoardCardProps) {
+  if (card.pending) {
+    return (
+      <KanbanItem value={card.id} disabled aria-busy className="pointer-events-none rounded-card">
+        <CardFace card={card} menu={false} />
+      </KanbanItem>
+    )
+  }
+  return <SettledCard card={card} {...actions} />
+}
+
+function SettledCard({ card, onOpen, onMove, onArchive }: BoardCardProps) {
   const toastManager = useToastManager()
   const menuButtonRef = useRef<HTMLButtonElement>(null)
-  const pendingActionRef = useRef<"open" | "move">(undefined)
+  const pendingActionRef = useRef<"open" | "move" | "archive">(undefined)
 
   function runActionOnceClosed(open: boolean) {
     const action = pendingActionRef.current
@@ -28,8 +41,17 @@ export function BoardCard({ card, onOpen, onMove }: BoardCardProps) {
     pendingActionRef.current = undefined
     if (action === "open")
       onOpen?.(card)
-    else
+    else if (action === "move")
       onMove?.(card, menuButtonRef.current)
+    else
+      archive()
+  }
+
+  function archive() {
+    const item = menuButtonRef.current?.closest("[data-slot=kanban-item]")
+    if (!focusSiblingControl(item, "[data-card-menu]"))
+      item?.closest("section")?.querySelector<HTMLElement>("header button")?.focus()
+    onArchive?.()
   }
 
   async function copyLink() {
@@ -63,6 +85,15 @@ export function BoardCard({ card, onOpen, onMove }: BoardCardProps) {
           }}
         >
           Move…
+        </DropdownMenuItem>
+      )}
+      {onArchive && (
+        <DropdownMenuItem
+          onClick={() => {
+            pendingActionRef.current = "archive"
+          }}
+        >
+          Archive
         </DropdownMenuItem>
       )}
     </>

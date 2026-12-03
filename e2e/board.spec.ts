@@ -51,7 +51,7 @@ test("a seeded board shows its lists and cards in position order", async ({ page
   await expect(cards(page, "To do").nth(1).getByText("Checklist, 1 of 2 checked")).toBeAttached()
   await expect(cards(page, "To do").nth(1).getByText("Due Jun 15", { exact: true })).toBeAttached()
   await expect(cards(page, "Done").first().getByText("Due Mar 1, complete")).toBeAttached()
-  await expect(page.getByRole("button", { name: /Add a/ })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Add a list" })).toBeVisible()
   await expect(page.getByRole("note")).toHaveCount(0)
 })
 

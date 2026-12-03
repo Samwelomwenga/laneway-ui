@@ -37,6 +37,9 @@ export type BoardCallbacks = {
   onMoveList?: (listId: string, index: number) => void
   onAddCard?: (listId: string, title: string) => void
   onAddList?: (name: string) => void
+  onRenameList?: (listId: string, name: string) => void
+  onArchiveList?: (listId: string) => void
+  onArchiveCard?: (cardId: string) => void
   onUpdateCard?: (card: BoardCardData) => void
   onChangeCheckItems?: (cardId: string, items: CheckItem[]) => void
 }
@@ -47,7 +50,7 @@ type BoardProps = Readonly<BoardCallbacks & {
   cardDetails?: Record<string, CheckItem[]>
 }>
 
-export function Board({ lists: boardLists, labels, cardDetails, onMoveCard, onMoveList, onAddCard, onAddList, onUpdateCard, onChangeCheckItems }: BoardProps) {
+export function Board({ lists: boardLists, labels, cardDetails, onMoveCard, onMoveList, onAddCard, onAddList, onRenameList, onArchiveList, onArchiveCard, onUpdateCard, onChangeCheckItems }: BoardProps) {
   const [preview, setPreview] = useState<Preview>()
   const cardsByList: CardsByList = preview?.basis === boardLists
     ? preview.cardsByList
@@ -315,6 +318,9 @@ export function Board({ lists: boardLists, labels, cardDetails, onMoveCard, onMo
               onAddCard={onAddCard}
               onOpenCard={openCard}
               onMoveCard={onMoveCard && startMove}
+              onRenameList={onRenameList}
+              onArchiveList={onArchiveList}
+              onArchiveCard={onArchiveCard}
             />
           ))}
           {onAddList && <AddList onAdd={onAddList} />}

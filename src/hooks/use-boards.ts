@@ -1,7 +1,8 @@
 import type { QueryClient } from "@tanstack/react-query"
 import type { BoardSearch } from "@/lib/api/boards"
-import type { BoardView, NewBoard } from "@/types/api/board"
+import type { NewBoard } from "@/types/api/board"
 import type { Profile } from "@/types/api/user"
+import type { CachedBoardView } from "@/types/board"
 import { infiniteQueryOptions, queryOptions, skipToken, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
 import { profileQueries } from "@/hooks/use-profile"
@@ -23,7 +24,7 @@ const boardQueries = {
   }),
   detail: (boardId: string) => queryOptions({
     queryKey: boardKeys.detail(boardId),
-    queryFn: async ({ signal }) => getBoard(boardId, signal),
+    queryFn: async ({ signal }): Promise<CachedBoardView> => getBoard(boardId, signal),
   }),
 }
 
@@ -71,7 +72,7 @@ export function useBoard(boardId: string) {
   const context = profile.data
   const board = useQuery({
     ...boardQueries.detail(boardId),
-    select: (view: BoardView) => context && toBoardData(view, {
+    select: (view: CachedBoardView) => context && toBoardData(view, {
       ...context,
       now: new Date(),
     }),

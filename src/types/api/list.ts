@@ -1,7 +1,7 @@
 import type { BoardCard } from "@/types/api/card"
 import type { Color } from "@/types/api/color"
 
-type List = {
+export type List = {
   id: string
   name: string
   position: number
@@ -16,4 +16,13 @@ type List = {
 
 export type BoardList = List & {
   cards: BoardCard[]
+}
+
+export type NewList = {
+  name: string
+}
+
+export type ListChange = {
+  name: string
+  color: Color | null
 }

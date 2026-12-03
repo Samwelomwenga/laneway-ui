@@ -12,6 +12,7 @@ import { Sortable, SortableItem, SortableItemHandle, SortableOverlay } from "@/c
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { CHECK_ITEM_NAME_MAX_LENGTH, createCheckItemSchema } from "@/lib/board-schemas"
 import { cn } from "@/lib/utils"
 
 const SCREEN_READER_INSTRUCTIONS: ScreenReaderInstructions = {
@@ -137,6 +138,8 @@ export function Checklist({
               label="Check item name"
               placeholder="Add a check item"
               submitLabel="Add"
+              schema={createCheckItemSchema.shape.name}
+              maxLength={CHECK_ITEM_NAME_MAX_LENGTH}
               onSubmit={name => onChange([
                 ...items,
                 {

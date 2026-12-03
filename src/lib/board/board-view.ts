@@ -1,9 +1,7 @@
-import type { BoardView } from "@/types/api/board"
-import type { BoardCard, CardCover } from "@/types/api/card"
+import type { CardCover } from "@/types/api/card"
 import type { Color } from "@/types/api/color"
 import type { Label } from "@/types/api/label"
-import type { BoardList } from "@/types/api/list"
-import type { BoardCardData, BoardData, BoardLabel, BoardListData, CardFaceData, Viewer } from "@/types/board"
+import type { BoardCardData, BoardData, BoardLabel, BoardListData, CachedBoardView, CachedCard, CachedList, CardFaceData, Viewer } from "@/types/board"
 import { calendarDayIn } from "@/lib/dates"
 
 type Placed = { position: number, createdAt: string, id: string }
@@ -14,7 +12,7 @@ type Context = {
   now: Date
 }
 
-export function toBoardData(view: BoardView, context: Context): BoardData {
+export function toBoardData(view: CachedBoardView, context: Context): BoardData {
   const labels = new Map(view.labels.map(label => [
     label.id,
     toLabel(label),
@@ -37,9 +35,10 @@ function inOrder<T extends Placed>(items: readonly T[]): T[] {
     || a.id.localeCompare(b.id))
 }
 
-function toList(list: BoardList, labels: Map<string, BoardLabel>, context: Context): BoardListData {
+function toList(list: CachedList, labels: Map<string, BoardLabel>, context: Context): BoardListData {
   return {
     id: list.id,
+    ...(list.pending && { pending: true }),
     name: list.name,
     ...(list.color && {
       color: toLabelColor(list.color),
@@ -48,11 +47,12 @@ function toList(list: BoardList, labels: Map<string, BoardLabel>, context: Conte
   }
 }
 
-function toCard(card: BoardCard, labels: Map<string, BoardLabel>, context: Context): BoardCardData {
+function toCard(card: CachedCard, labels: Map<string, BoardLabel>, context: Context): BoardCardData {
   const cover = toCover(card.cover)
   const due = toDue(card, context)
   return {
     id: card.id,
+    ...(card.pending && { pending: true }),
     title: card.title,
     ...(cover && { cover }),
     labels: card.labelIds.flatMap((id) => {
@@ -70,7 +70,7 @@ function toCard(card: BoardCard, labels: Map<string, BoardLabel>, context: Conte
   }
 }
 
-function toDue({ dueDate, isDueComplete }: BoardCard, { timeZone, now }: Context): CardFaceData["due"] {
+function toDue({ dueDate, isDueComplete }: CachedCard, { timeZone, now }: Context): CardFaceData["due"] {
   if (dueDate === null)
     return undefined
   const date = calendarDayIn(dueDate, timeZone)
@@ -110,7 +110,7 @@ function toLabelColor(color: Color) {
   return color.toLowerCase() as Lowercase<Color>
 }
 
-function toViewer(viewer: BoardView["viewer"], userId: string): Viewer {
+function toViewer(viewer: CachedBoardView["viewer"], userId: string): Viewer {
   return {
     userId,
     role: viewer.role.toLowerCase() as Viewer["role"],

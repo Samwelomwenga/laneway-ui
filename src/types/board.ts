@@ -1,7 +1,9 @@
 import type { CalendarDay } from "@/lib/card-fields"
 import type { LabelColor } from "@/lib/label-colors"
 import type { BoardRole } from "@/lib/members"
-import type { BoardVisibility } from "@/types/api/board"
+import type { BoardView, BoardVisibility } from "@/types/api/board"
+import type { BoardCard } from "@/types/api/card"
+import type { BoardList } from "@/types/api/list"
 
 export type BoardSummary = {
   id: string
@@ -33,14 +35,24 @@ export type CardFaceData = {
 
 export type CheckItem = { id: string, name: string, checked: boolean }
 
-export type BoardCardData = CardFaceData & { id: string }
+type Pending = { pending?: true }
 
-export type BoardListData = {
+export type BoardCardData = CardFaceData & Pending & { id: string }
+
+export type BoardListData = Pending & {
   id: string
   name: string
   color?: LabelColor
   cards: BoardCardData[]
 }
+
+export type CachedCard = BoardCard & Pending
+
+export type CachedList = Omit<BoardList, "cards"> & Pending & { cards: CachedCard[] }
+
+export type CachedBoardView = Omit<BoardView, "lists"> & { lists: CachedList[] }
+
+export type BoardSnapshot = { previous: CachedBoardView | undefined }
 
 export type BoardListMeta = Omit<BoardListData, "cards">
 

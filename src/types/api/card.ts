@@ -26,3 +26,12 @@ export type BoardCard = {
   createdBy: string
   updatedBy: string | null
 }
+
+export type Card = Omit<BoardCard, "hasDescription"> & {
+  description: string
+}
+
+export type NewCard = {
+  title: string
+  isDueComplete: boolean
+}

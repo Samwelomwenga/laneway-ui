@@ -86,7 +86,8 @@ export type Seeder = Readonly<{
   card: (listId: string, card: NewCard) => Promise<string>
   label: (boardId: string, label: { name?: string, color?: LabelColor }) => Promise<string>
   checklist: (cardId: string, name: string, items: [name: string, checked: boolean][]) => Promise<string>
-  boardMember: (boardId: string, username: string, role: BoardRole) => Promise<void>
+  boardMember: (boardId: string, username: string, role: BoardRole) => Promise<{ userId: string }>
+  boardRole: (boardId: string, userId: string, role: BoardRole) => Promise<void>
   workspaceMember: (workspaceId: string, username: string) => Promise<{ userId: string }>
   removeWorkspaceMember: (workspaceId: string, userId: string) => Promise<void>
 }>
@@ -129,6 +130,17 @@ function seeder(cookie: string, clientIp: string): Seeder {
         body: { username, role },
       })
       expect(response.ok, `adding ${username} to the board failed`).toBe(true)
+      const { data } = await response.json() as { data: { user: { id: string } } }
+      return { userId: data.user.id }
+    },
+    boardRole: async (boardId, userId, role) => {
+      const response = await callAsProxy(`/api/v1/boards/${boardId}/members/${userId}`, {
+        clientIp,
+        cookie,
+        method: "PUT",
+        body: { role },
+      })
+      expect(response.ok, "changing the board role failed").toBe(true)
     },
     workspaceMember: async (workspaceId, username) => {
       const response = await callAsProxy(`/api/v1/workspaces/${workspaceId}/members`, {

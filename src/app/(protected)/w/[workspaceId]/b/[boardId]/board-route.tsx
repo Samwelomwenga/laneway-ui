@@ -1,5 +1,7 @@
 "use client"
 
+import type { BoardCallbacks } from "@/components/board/board"
+import type { BoardData } from "@/types/board"
 import { redirect, useParams, usePathname } from "next/navigation"
 import { useEffect } from "react"
 import { NotFound } from "@/app/(protected)/w/[workspaceId]/home-screen"
@@ -10,8 +12,11 @@ import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useBoardMembers } from "@/hooks/use-board-members"
 import { useBoard } from "@/hooks/use-boards"
+import { useArchiveCard, useCreateCard } from "@/hooks/use-cards"
 import { rememberWorkspace } from "@/hooks/use-last-workspace"
+import { useArchiveList, useCreateList, useRenameList } from "@/hooks/use-lists"
 import { isMissingOrHidden, SessionEndedError } from "@/lib/api/errors"
+import { mayEditBoard } from "@/lib/members"
 import { boardHref } from "@/lib/routes"
 
 export function BoardRoute() {
@@ -27,6 +32,7 @@ function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string
   const pathname = usePathname()
   const { board, error, refetch } = useBoard(boardId)
   const members = useBoardMembers(boardId)
+  const writesFor = useBoardWrites(boardId)
   if (isMissingOrHidden(error)) {
     return (
       <SidebarInset>
@@ -58,6 +64,7 @@ function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string
         lists={board.lists}
         labels={board.labels}
         viewer={board.viewer}
+        {...writesFor(board)}
         members={members.data}
         membersNotice={failed(members.error) && (
           <p role="alert" className="text-meta text-destructive">
@@ -69,6 +76,38 @@ function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string
       />
     </>
   )
+}
+
+function useBoardWrites(boardId: string) {
+  const createList = useCreateList(boardId)
+  const createCard = useCreateCard(boardId)
+  const renameList = useRenameList(boardId)
+  const archiveList = useArchiveList(boardId)
+  const archiveCard = useArchiveCard(boardId)
+
+  return (board: BoardData): BoardCallbacks => {
+    if (!mayEditBoard(board.viewer))
+      return {}
+    const listName = (listId: string) => board.lists.find(list => list.id === listId)?.name ?? ""
+    const cardTitle = (cardId: string) => board.lists.flatMap(list => list.cards).find(card => card.id === cardId)?.title ?? ""
+    return {
+      onAddList: name => createList({ name }),
+      onAddCard: (listId, title) => createCard(listId, { title }),
+      onRenameList: (listId, name) => renameList({
+        listId,
+        from: listName(listId),
+        name,
+      }),
+      onArchiveList: listId => archiveList({
+        listId,
+        name: listName(listId),
+      }),
+      onArchiveCard: cardId => archiveCard({
+        cardId,
+        title: cardTitle(cardId),
+      }),
+    }
+  }
 }
 
 function RememberWorkspace({ workspaceId }: Readonly<{ workspaceId: string }>) {

@@ -161,6 +161,17 @@ export function prefersReducedMotion() {
   return matchMedia("(prefers-reduced-motion: reduce)").matches
 }
 
+export function focusSiblingControl(item: Element | null | undefined, control: string): boolean {
+  const neighbour = item?.nextElementSibling ?? item?.previousElementSibling
+  const target = neighbour?.matches(control)
+    ? neighbour
+    : neighbour?.querySelector(control)
+  if (!(target instanceof HTMLElement))
+    return false
+  target.focus({ preventScroll: true })
+  return true
+}
+
 export function focusCardMenu(root: HTMLElement, cardId: string) {
   findCard(root, cardId)?.querySelector<HTMLElement>("[data-card-menu]")?.focus({ preventScroll: true })
 }
