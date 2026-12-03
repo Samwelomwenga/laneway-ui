@@ -5,7 +5,6 @@ import type { ArchiveFilter, BoardVisibility } from "@/types/api/board"
 import type { BoardSummary } from "@/types/board"
 import { Add01Icon, Search01Icon } from "@hugeicons/core-free-icons"
 import Link from "next/link"
-import { useEffect, useRef } from "react"
 import { Icon } from "@/components/icon"
 import { Mascot } from "@/components/mascot"
 import { ScrollSentinel } from "@/components/scroll-sentinel"
@@ -19,6 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { VISIBILITY_ICON } from "@/components/visibility-icon"
 import { ARCHIVE_FILTERS, BOARD_VISIBILITIES } from "@/hooks/use-board-filters"
+import { useDebouncedCallback } from "@/hooks/use-debounced-callback"
 import { boardHref } from "@/lib/routes"
 
 const SEARCH_DELAY_MS = 300
@@ -132,8 +132,7 @@ export function BoardGrid({ workspaceId, boards, filters, filtered, emptyWorkspa
 }
 
 function SearchField({ initial, onSearch }: Readonly<{ initial: string, onSearch: (searchTerm: string) => void }>) {
-  const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
-  useEffect(() => () => clearTimeout(timerRef.current), [])
+  const search = useDebouncedCallback(onSearch, SEARCH_DELAY_MS)
   return (
     <div className="relative mb-2 sm:w-64">
       <Label htmlFor="board-search" className="sr-only">Search boards</Label>
@@ -144,11 +143,7 @@ function SearchField({ initial, onSearch }: Readonly<{ initial: string, onSearch
         placeholder="Search"
         className="ps-9"
         defaultValue={initial}
-        onChange={(event) => {
-          const searchTerm = event.target.value
-          clearTimeout(timerRef.current)
-          timerRef.current = setTimeout(onSearch, SEARCH_DELAY_MS, searchTerm)
-        }}
+        onChange={event => search(event.target.value)}
       />
     </div>
   )

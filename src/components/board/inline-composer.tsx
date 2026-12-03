@@ -62,13 +62,17 @@ export function InlineComposer({
         maxLength={maxLength}
         rows={2}
         onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-            event.preventDefault()
-            void submit()
-          }
-          else if (event.key === "Escape") {
-            event.preventDefault()
-            onCancel()
+          switch (event.key) {
+            case "Enter":
+              if (event.shiftKey || event.nativeEvent.isComposing) {
+                return
+              }
+              event.preventDefault()
+              void submit()
+              return
+            case "Escape":
+              event.preventDefault()
+              onCancel()
           }
         }}
         className="field-sizing-content min-h-16 w-full resize-none rounded-card bg-card p-(--card-pad) text-card-title text-card-foreground shadow-card outline-none placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-invalid:outline-2 aria-invalid:-outline-offset-2 aria-invalid:outline-destructive"
