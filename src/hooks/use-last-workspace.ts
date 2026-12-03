@@ -19,26 +19,14 @@ function readLastWorkspace(): string | null {
   return localStorage.getItem(LAST_WORKSPACE_KEY)
 }
 
-function notify(): void {
-  for (const listener of listeners) {
-    listener()
-  }
-}
-
 export function rememberWorkspace(workspaceId: string): void {
   if (readLastWorkspace() === workspaceId) {
     return
   }
   localStorage.setItem(LAST_WORKSPACE_KEY, workspaceId)
-  notify()
-}
-
-export function forgetWorkspace(workspaceId: string): void {
-  if (readLastWorkspace() !== workspaceId) {
-    return
+  for (const listener of listeners) {
+    listener()
   }
-  localStorage.removeItem(LAST_WORKSPACE_KEY)
-  notify()
 }
 
 /** The workspace `/w/<id>` last loaded, or `null` on the server and before any visit. */

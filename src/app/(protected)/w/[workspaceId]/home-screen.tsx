@@ -246,3 +246,25 @@ export function WorkspaceNotFound() {
     </>
   )
 }
+
+export function NoWorkspace({ onCreate }: Readonly<{ onCreate: () => void }>) {
+  return (
+    <>
+      <header className="flex items-center px-list-gap py-3">
+        <SidebarTrigger label="Workspace and boards" />
+      </header>
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia>
+            <Mascot expression="welcoming" size="hero" />
+          </EmptyMedia>
+          <EmptyTitle level={1}>Nowhere to put a board yet</EmptyTitle>
+          <EmptyDescription>Boards live in a workspace. Make one for your team, or ask someone to add you to theirs.</EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <Button onClick={onCreate}>Create a workspace</Button>
+        </EmptyContent>
+      </Empty>
+    </>
+  )
+}

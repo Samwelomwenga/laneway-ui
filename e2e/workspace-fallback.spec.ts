@@ -89,6 +89,20 @@ test("a user removed while on the workspace falls back past the cached list", as
   await expect(page.getByRole("heading", { level: 1, name: "Own" })).toBeVisible()
 })
 
+test("a user who left their only workspace sees the no-workspace edge", async ({ page, clientIp }) => {
+  const user = await signedInUser(page)
+  const owner = await seedAsNewUser(newUser(), clientIp)
+  const sharedId = await owner.workspace("Shared")
+  const { userId } = await owner.workspaceMember(sharedId, user.username)
+  await page.goto(`/w/${sharedId}`)
+  await expect(page.getByRole("heading", { level: 1, name: "Shared" })).toBeVisible()
+  await owner.removeWorkspaceMember(sharedId, userId)
+
+  await page.goto("/")
+
+  await expect(page.getByRole("heading", { level: 1, name: "Nowhere to put a board yet" })).toBeVisible()
+})
+
 test("a user with no workspace sees the edge at /", async ({ page }) => {
   await signedInUser(page)
 
