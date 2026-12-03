@@ -8,7 +8,7 @@ import { LinkForm } from "@/components/email-link/link-form"
 import { useLinkForm } from "@/components/email-link/use-link-form"
 import { linkTokenKey, useLinkToken } from "@/components/email-link/use-link-token"
 import { useConfirmEmailChange } from "@/hooks/use-auth"
-import { noFields } from "@/lib/auth/form-fields"
+import { noFieldsSchema } from "@/lib/auth-schemas"
 
 export default function ConfirmEmailChangePage() {
   const token = useLinkToken()
@@ -19,7 +19,7 @@ function ConfirmEmailChange({ token }: Readonly<{ token: LinkToken }>) {
   const confirm = useConfirmEmailChange()
   const { phase, focus, formError, onSubmit } = useLinkForm({
     token,
-    schema: noFields,
+    schema: noFieldsSchema,
     defaultValues: {},
     mutation: confirm,
     canBeTaken: true,

@@ -3,9 +3,7 @@
 import type { SignUpFailure } from "@/app/(public)/sign-up/sign-up-failure"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { FormProvider, useForm } from "react-hook-form"
-import { z } from "zod"
 import { signUpFailure } from "@/app/(public)/sign-up/sign-up-failure"
-import { isUsername, normalizeUsername, USERNAME_COPY } from "@/app/(public)/sign-up/username-copy"
 import { UsernameField } from "@/app/(public)/sign-up/username-field"
 import { FailedNotice, TooManyRequestsNotice } from "@/components/auth/form-notices"
 import { PasswordField } from "@/components/auth/password-field"
@@ -13,26 +11,13 @@ import { TextField } from "@/components/auth/text-field"
 import { Button } from "@/components/ui/button"
 import { FieldGroup } from "@/components/ui/field"
 import { useSignUp } from "@/hooks/use-auth"
+import { signUpSchema } from "@/lib/auth-schemas"
 import { accountFreeCopy } from "@/lib/auth/error-copy"
-import { emailField, newPasswordField } from "@/lib/auth/form-fields"
-
-const SIGN_UP_FIELDS = z.object({
-  firstName: z.string().trim().min(1, { error: "Enter your first name." }),
-  lastName: z.string().trim().min(1, { error: "Enter your last name." }),
-  username: z
-    .string()
-    .min(1, { error: USERNAME_COPY.empty })
-    .refine(value => isUsername(normalizeUsername(value)), { error: USERNAME_COPY.format }),
-  email: emailField,
-  password: newPasswordField,
-})
-
-export type SignUpValues = z.infer<typeof SIGN_UP_FIELDS>
 
 export function SignUpForm() {
   const signUp = useSignUp()
   const form = useForm({
-    resolver: zodResolver(SIGN_UP_FIELDS),
+    resolver: zodResolver(signUpSchema),
     defaultValues: {
       firstName: "",
       lastName: "",

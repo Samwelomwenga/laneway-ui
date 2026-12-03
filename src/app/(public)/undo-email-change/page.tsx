@@ -3,7 +3,6 @@
 import type { LinkToken } from "@/types/email-link"
 import Link from "next/link"
 import { FormProvider } from "react-hook-form"
-import { z } from "zod"
 import { PasswordField } from "@/components/auth/password-field"
 import { LinkActions, LinkButton, LinkButtons } from "@/components/email-link/link-actions"
 import { EMAIL_SETTINGS, FORGOT_PASSWORD, NEW_PASSWORD, RECENT_PASSWORD, SIGN_IN } from "@/components/email-link/link-copy"
@@ -14,12 +13,7 @@ import { linkTokenKey, useLinkToken } from "@/components/email-link/use-link-tok
 import { linkClassName } from "@/components/ui/button"
 import { FieldGroup } from "@/components/ui/field"
 import { useUndoEmailChange } from "@/hooks/use-auth"
-import { newPasswordField } from "@/lib/auth/form-fields"
-
-const UNDO_FIELDS = z.object({
-  recentPassword: z.string().min(1, { error: "Enter a password you had before the email changed, or since." }),
-  newPassword: newPasswordField,
-})
+import { undoEmailChangeSchema } from "@/lib/auth-schemas"
 
 export default function UndoEmailChangePage() {
   const token = useLinkToken()
@@ -30,7 +24,7 @@ function UndoEmailChange({ token }: Readonly<{ token: LinkToken }>) {
   const undo = useUndoEmailChange()
   const { form, phase, focus, formError, onSubmit } = useLinkForm({
     token,
-    schema: UNDO_FIELDS,
+    schema: undoEmailChangeSchema,
     defaultValues: { recentPassword: "", newPassword: "" },
     mutation: undo,
     canBeTaken: true,

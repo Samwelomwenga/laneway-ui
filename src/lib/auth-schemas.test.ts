@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { emailField, newPasswordField } from "@/lib/auth/form-fields"
+import { emailField, newPasswordField } from "@/lib/auth-schemas"
 
 function firstError(result: { success: boolean, error?: { issues: { message: string }[] } }) {
   return result.error?.issues[0]?.message

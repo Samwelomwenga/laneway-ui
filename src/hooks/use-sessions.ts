@@ -7,7 +7,7 @@ import { describeUserAgent } from "@/lib/user-agent"
 
 export const sessionQueries = {
   list: () => queryOptions({
-    queryKey: sessionKeys.lists(),
+    queryKey: sessionKeys.list(),
     queryFn: async ({ signal }) => listSessions(signal),
   }),
 }
@@ -20,9 +20,9 @@ export function useEndSession() {
       lostChange: (session: Session) => `End the session on ${describeUserAgent(session.userAgent)}`,
     },
     onSuccess: (_, session) => {
-      queryClient.setQueryData(sessionKeys.lists(), (list: Session[] | undefined) => list?.filter(other => other.id !== session.id))
+      queryClient.setQueryData(sessionKeys.list(), (list: Session[] | undefined) => list?.filter(other => other.id !== session.id))
       void queryClient.invalidateQueries({
-        queryKey: sessionKeys.lists(),
+        queryKey: sessionKeys.list(),
       })
     },
   })
