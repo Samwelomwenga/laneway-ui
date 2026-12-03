@@ -1,9 +1,13 @@
+import type { QueryClient } from "@tanstack/react-query"
 import type { BoardSearch } from "@/lib/api/boards"
-import { infiniteQueryOptions, skipToken, useInfiniteQuery } from "@tanstack/react-query"
-import { listBoards } from "@/lib/api/boards"
+import type { NewBoard } from "@/types/api/board"
+import { infiniteQueryOptions, skipToken, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { useRouter } from "next/navigation"
+import { createBoard, listBoards } from "@/lib/api/boards"
 import { toBoardPages } from "@/lib/board/board-pages"
 import { boardKeys } from "@/lib/queries/keys"
 import { FIRST_PAGE, nextPageNumber } from "@/lib/queries/paging"
+import { boardHref } from "@/lib/routes"
 
 type WorkspaceBoardFilters = BoardSearch & { workspaceId: string }
 
@@ -16,6 +20,12 @@ const boardQueries = {
   }),
 }
 
+async function invalidateWorkspaceBoards(queryClient: QueryClient, workspaceId: string): Promise<void> {
+  await queryClient.invalidateQueries({
+    queryKey: boardKeys.infinite({ workspaceId }),
+  })
+}
+
 /** `undefined` waits for a workspace id. */
 export function useBoards(filters: WorkspaceBoardFilters | undefined) {
   const options = boardQueries.infinite(filters ?? { workspaceId: "" })
@@ -25,5 +35,20 @@ export function useBoards(filters: WorkspaceBoardFilters | undefined) {
       ? skipToken
       : options.queryFn,
     select: toBoardPages,
+  })
+}
+
+export function useCreateBoard(workspaceId: string) {
+  const queryClient = useQueryClient()
+  const router = useRouter()
+  return useMutation({
+    mutationFn: async (board: NewBoard) => createBoard(workspaceId, board),
+    meta: {
+      lostChange: (board: NewBoard) => `Create the board ${board.name}`,
+    },
+    onSuccess: (board) => {
+      void invalidateWorkspaceBoards(queryClient, workspaceId)
+      router.replace(boardHref(workspaceId, board.id))
+    },
   })
 }

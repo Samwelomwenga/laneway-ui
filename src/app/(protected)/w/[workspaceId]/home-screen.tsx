@@ -3,7 +3,7 @@
 import type { Paging } from "@/components/scroll-sentinel"
 import type { ArchiveFilter, BoardVisibility } from "@/types/api/board"
 import type { BoardSummary } from "@/types/board"
-import { Add01Icon, Globe02Icon, LockIcon, Search01Icon, UserGroupIcon } from "@hugeicons/core-free-icons"
+import { Add01Icon, Search01Icon } from "@hugeicons/core-free-icons"
 import Link from "next/link"
 import { useEffect, useRef } from "react"
 import { Icon } from "@/components/icon"
@@ -17,12 +17,11 @@ import { Label } from "@/components/ui/label"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { VISIBILITY_ICON } from "@/components/visibility-icon"
 import { ARCHIVE_FILTERS, BOARD_VISIBILITIES } from "@/hooks/use-board-filters"
 import { boardHref } from "@/lib/routes"
 
 const SEARCH_DELAY_MS = 300
-
-const VISIBILITY_ICON = { Private: LockIcon, Workspace: UserGroupIcon, Public: Globe02Icon } as const
 
 const ARCHIVED_LABEL: Record<ArchiveFilter, string> = { Exclude: "Active", Only: "Archived", Include: "All" }
 
@@ -36,10 +35,11 @@ type HomeHeaderProps = Readonly<{
   name: React.ReactNode
   count: number | undefined
   filtered: boolean
-  canCreate: boolean
+  /** Leave it out to hide "New board". */
+  onCreate?: () => void
 }>
 
-export function HomeHeader({ name, count, filtered, canCreate }: HomeHeaderProps) {
+export function HomeHeader({ name, count, filtered, onCreate }: HomeHeaderProps) {
   return (
     <header className="flex flex-wrap items-end gap-x-3 gap-y-2 px-list-gap pt-3 pb-4">
       <SidebarTrigger label="Workspace and boards" className="self-center" />
@@ -47,8 +47,8 @@ export function HomeHeader({ name, count, filtered, canCreate }: HomeHeaderProps
         <h1 className="truncate text-title">{name}</h1>
         <p className="text-meta text-muted-foreground">{count !== undefined && boardCount(count, filtered)}</p>
       </div>
-      {canCreate && (
-        <Button>
+      {onCreate && (
+        <Button onClick={onCreate}>
           <Icon icon={Add01Icon} />
           New board
         </Button>
@@ -195,7 +195,7 @@ function TileSkeletons({ count }: Readonly<{ count: number }>) {
 export function HomeSkeleton() {
   return (
     <>
-      <HomeHeader name={<Skeleton className="h-7 w-40" />} count={undefined} filtered={false} canCreate={false} />
+      <HomeHeader name={<Skeleton className="h-7 w-40" />} count={undefined} filtered={false} />
       <ul aria-label="Boards" className="grid grid-cols-2 gap-3 px-list-gap sm:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]">
         <TileSkeletons count={8} />
       </ul>
@@ -203,7 +203,8 @@ export function HomeSkeleton() {
   )
 }
 
-export function EmptyWorkspace({ canCreate }: Readonly<{ canCreate: boolean }>) {
+/** Leave out `onCreate` to hide the create button. */
+export function EmptyWorkspace({ onCreate }: Readonly<{ onCreate?: () => void }>) {
   return (
     <Empty className="w-auto rounded-list bg-list">
       <EmptyHeader>
@@ -213,12 +214,12 @@ export function EmptyWorkspace({ canCreate }: Readonly<{ canCreate: boolean }>) 
         <EmptyTitle>Nothing on the shelf</EmptyTitle>
         <EmptyDescription>
           This workspace has no boards.
-          {canCreate && " The \"New board\" button up top makes one."}
+          {onCreate && " The \"New board\" button up top makes one."}
         </EmptyDescription>
       </EmptyHeader>
-      {canCreate && (
+      {onCreate && (
         <EmptyContent>
-          <Button variant="secondary">Create your first board</Button>
+          <Button variant="secondary" onClick={onCreate}>Create your first board</Button>
         </EmptyContent>
       )}
     </Empty>

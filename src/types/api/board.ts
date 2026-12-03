@@ -14,3 +14,8 @@ export type Board = {
   createdBy: string
   updatedBy: string | null
 }
+
+export type NewBoard = {
+  name: string
+  visibility: BoardVisibility
+}

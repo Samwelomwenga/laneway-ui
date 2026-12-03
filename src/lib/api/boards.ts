@@ -1,4 +1,4 @@
-import type { ArchiveFilter, Board, BoardVisibility } from "@/types/api/board"
+import type { ArchiveFilter, Board, BoardVisibility, NewBoard } from "@/types/api/board"
 import type { PagedResponse } from "@/types/api/paging"
 import { apiClient } from "@/lib/api/client"
 
@@ -6,6 +6,10 @@ export type BoardSearch = {
   searchTerm?: string
   archived?: ArchiveFilter
   visibility?: BoardVisibility
+}
+
+export async function createBoard(workspaceId: string, board: NewBoard): Promise<Board> {
+  return apiClient.post(`/workspaces/${encodeURIComponent(workspaceId)}/boards`, board)
 }
 
 export async function listBoards(workspaceId: string, pageNumber: number, search: BoardSearch, signal?: AbortSignal): Promise<PagedResponse<Board>> {

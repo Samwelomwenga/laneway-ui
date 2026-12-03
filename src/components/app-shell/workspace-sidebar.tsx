@@ -7,6 +7,7 @@ import { BoardsGroup } from "@/components/app-shell/boards-group"
 import { WorkspaceSwitcher } from "@/components/app-shell/workspace-switcher"
 import { useBoardFilters } from "@/hooks/use-board-filters"
 import { useBoards } from "@/hooks/use-boards"
+import { useCreateParam } from "@/hooks/use-create-param"
 import { useLastWorkspace } from "@/hooks/use-last-workspace"
 import { useWorkspaces } from "@/hooks/use-workspaces"
 import { isMissingOrHidden } from "@/lib/api/errors"
@@ -22,6 +23,7 @@ export function WorkspaceSidebar({ footer }: Readonly<{ footer: React.ReactNode 
   const workspaceId = params.workspaceId ?? lastWorkspace ?? undefined
   const { search, filtered } = useBoardFilters()
   const workspaces = useWorkspaces()
+  const { open: openCreate } = useCreateParam()
   const boards = useBoards(workspaceId === undefined
     ? undefined
     : { workspaceId, ...search })
@@ -42,6 +44,7 @@ export function WorkspaceSidebar({ footer }: Readonly<{ footer: React.ReactNode 
           isFetchingNextPage={workspaces.isFetchingNextPage}
           fetchNextPage={workspaces.fetchNextPage}
           onPick={id => router.push(workspaceHref(id))}
+          onCreate={() => openCreate("workspace")}
           notice={<ApiErrorNotice state={workspaces.error} onRetry={() => void workspaces.refetch()} />}
         />
       )}
@@ -60,7 +63,9 @@ export function WorkspaceSidebar({ footer }: Readonly<{ footer: React.ReactNode 
             : boards.data?.totalCount}
           pending={boards.isPending}
           paging={boards}
-          canCreate={current?.boardOnly !== true}
+          onCreate={current?.boardOnly === true
+            ? undefined
+            : () => openCreate("board")}
           notice={<ApiErrorNotice state={boards.error} onRetry={() => void boards.refetch()} />}
         />
       )}

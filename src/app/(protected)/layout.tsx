@@ -3,6 +3,7 @@ import { SessionWatch } from "@/app/(protected)/session-watch"
 import { AppSidebar } from "@/components/app-shell/app-sidebar"
 import { SignedInUserMenu, UserMenuSkeleton } from "@/components/app-shell/user-menu"
 import { WorkspaceSidebar } from "@/components/app-shell/workspace-sidebar"
+import { CreateDialogs } from "@/components/create/create-dialogs"
 import { SidebarProvider } from "@/components/ui/sidebar"
 
 export default function ProtectedLayout({ children }: LayoutProps<"/">) {
@@ -20,6 +21,9 @@ export default function ProtectedLayout({ children }: LayoutProps<"/">) {
           />
         </Suspense>
         {children}
+        <Suspense>
+          <CreateDialogs />
+        </Suspense>
       </SidebarProvider>
     </>
   )

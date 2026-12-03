@@ -17,11 +17,12 @@ type BoardsGroupProps = Readonly<{
   count?: number
   pending?: boolean
   paging?: Paging
-  canCreate?: boolean
+  /** Leave it out to hide "New board". */
+  onCreate?: () => void
   notice?: React.ReactNode
 }>
 
-export function BoardsGroup({ boards, currentBoardId, count, pending = false, paging, canCreate = false, notice }: BoardsGroupProps) {
+export function BoardsGroup({ boards, currentBoardId, count, pending = false, paging, onCreate, notice }: BoardsGroupProps) {
   const { setOpenMobile } = useSidebar()
   return (
     <SidebarGroup>
@@ -48,9 +49,15 @@ export function BoardsGroup({ boards, currentBoardId, count, pending = false, pa
         })}
         {paging?.isFetchingNextPage === true && <li><Skeleton className="mx-2.5 my-1 h-6" /></li>}
         {paging && <li><ScrollSentinel {...paging} /></li>}
-        {canCreate && (
+        {onCreate && (
           <SidebarMenuItem>
-            <SidebarMenuButton className="text-muted-foreground">
+            <SidebarMenuButton
+              className="text-muted-foreground"
+              onClick={() => {
+                setOpenMobile(false)
+                onCreate()
+              }}
+            >
               <Icon icon={Add01Icon} size="nav" />
               <span>New board</span>
             </SidebarMenuButton>

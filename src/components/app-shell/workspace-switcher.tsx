@@ -18,6 +18,7 @@ type WorkspaceSwitcherProps = Readonly<{
   /** What the trigger reads with no current workspace. */
   placeholder: string
   onPick: (workspaceId: string) => void
+  onCreate: () => void
   notice?: React.ReactNode
 } & Paging>
 
@@ -29,7 +30,7 @@ function Disc({ name }: Readonly<{ name: string }>) {
   )
 }
 
-export function WorkspaceSwitcher({ workspaces, current, placeholder, onPick, notice, ...paging }: WorkspaceSwitcherProps) {
+export function WorkspaceSwitcher({ workspaces, current, placeholder, onPick, onCreate, notice, ...paging }: WorkspaceSwitcherProps) {
   const [open, setOpen] = useState(false)
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -69,7 +70,14 @@ export function WorkspaceSwitcher({ workspaces, current, placeholder, onPick, no
           {paging.isFetchingNextPage && <li><Skeleton className="m-2 h-8" /></li>}
           <li><ScrollSentinel {...paging} /></li>
         </ul>
-        <Button variant="ghost" className="justify-start border-t pt-2">
+        <Button
+          variant="ghost"
+          className="justify-start border-t pt-2"
+          onClick={() => {
+            setOpen(false)
+            onCreate()
+          }}
+        >
           <Icon icon={Add01Icon} />
           Create workspace
         </Button>

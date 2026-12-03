@@ -7,6 +7,7 @@ import { ApiErrorNotice } from "@/components/api-error-notice"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useBoardFilters } from "@/hooks/use-board-filters"
 import { useBoards } from "@/hooks/use-boards"
+import { useCreateParam } from "@/hooks/use-create-param"
 import { rememberWorkspace } from "@/hooks/use-last-workspace"
 import { useWorkspaces } from "@/hooks/use-workspaces"
 import { isMissingOrHidden } from "@/lib/api/errors"
@@ -20,6 +21,7 @@ function WorkspaceHome({ workspaceId }: Readonly<{ workspaceId: string }>) {
   const { filters, search, filtered, setFilters, clearFilters } = useBoardFilters()
   const [clearCount, setClearCount] = useState(0)
   const workspaces = useWorkspaces()
+  const { open: openCreate } = useCreateParam()
   const boards = useBoards({ workspaceId, ...search })
   const loaded = boards.isSuccess
 
@@ -34,7 +36,9 @@ function WorkspaceHome({ workspaceId }: Readonly<{ workspaceId: string }>) {
   }
 
   const current = workspaces.data?.find(workspace => workspace.id === workspaceId)
-  const canCreate = current?.boardOnly !== true
+  const onCreate = current?.boardOnly === true
+    ? undefined
+    : () => openCreate("board")
 
   return (
     <>
@@ -44,7 +48,7 @@ function WorkspaceHome({ workspaceId }: Readonly<{ workspaceId: string }>) {
           : current?.name ?? "Boards"}
         count={boards.data?.totalCount}
         filtered={filtered}
-        canCreate={canCreate}
+        onCreate={onCreate}
       />
       <ApiErrorNotice state={boards.error} onRetry={() => void boards.refetch()} className="mx-list-gap mb-4" />
       {!boards.isError && (
@@ -53,7 +57,7 @@ function WorkspaceHome({ workspaceId }: Readonly<{ workspaceId: string }>) {
           boards={boards.data?.boards}
           filters={filters}
           filtered={filtered}
-          emptyWorkspace={<EmptyWorkspace canCreate={canCreate} />}
+          emptyWorkspace={<EmptyWorkspace onCreate={onCreate} />}
           clearCount={clearCount}
           paging={boards}
           onFilter={changes => void setFilters(changes)}

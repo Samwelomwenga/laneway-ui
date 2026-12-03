@@ -14,3 +14,8 @@ export type Workspace = WorkspaceSummary & {
   createdBy: string
   updatedBy: string | null
 }
+
+export type NewWorkspace = {
+  name: string
+  visibility: WorkspaceVisibility
+}
