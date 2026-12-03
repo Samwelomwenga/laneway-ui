@@ -1,7 +1,7 @@
 name: laneway-e2e
 
 x-api: &api
-  image: ${LANEWAY_API_IMAGE:?Set LANEWAY_API_IMAGE to a laneway-api image at v0.1.5 or later}
+  image: ${LANEWAY_API_IMAGE:?Set LANEWAY_API_IMAGE to a laneway-api image at v0.1.6 or later}
   network_mode: host
   environment: &api-environment
     CONNECTIONSTRINGS__DEFAULTCONNECTION: Host=127.0.0.1;Port=55432;Database=laneway;Username=laneway;Password=laneway

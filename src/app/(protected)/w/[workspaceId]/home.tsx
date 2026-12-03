@@ -1,16 +1,18 @@
 "use client"
 
-import { useParams } from "next/navigation"
+import { useQueryClient } from "@tanstack/react-query"
+import { useParams, useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
-import { BoardGrid, EmptyWorkspace, HomeHeader, WorkspaceNotFound } from "@/app/(protected)/w/[workspaceId]/home-screen"
+import { BoardGrid, EmptyWorkspace, HomeHeader, HomeSkeleton, WorkspaceNotFound } from "@/app/(protected)/w/[workspaceId]/home-screen"
 import { ApiErrorNotice } from "@/components/api-error-notice"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useBoardFilters } from "@/hooks/use-board-filters"
 import { useBoards } from "@/hooks/use-boards"
 import { useCreateParam } from "@/hooks/use-create-param"
-import { rememberWorkspace } from "@/hooks/use-last-workspace"
+import { forgetWorkspace, rememberWorkspace, useLastWorkspace } from "@/hooks/use-last-workspace"
 import { useWorkspaces } from "@/hooks/use-workspaces"
 import { isMissingOrHidden } from "@/lib/api/errors"
+import { workspaceKeys } from "@/lib/queries/keys"
 
 export function Home() {
   const { workspaceId } = useParams<{ workspaceId: string }>()
@@ -24,6 +26,12 @@ function WorkspaceHome({ workspaceId }: Readonly<{ workspaceId: string }>) {
   const { open: openCreate } = useCreateParam()
   const boards = useBoards({ workspaceId, ...search })
   const loaded = boards.isSuccess
+  const lastWorkspace = useLastWorkspace()
+  const refused = isMissingOrHidden(boards.error)
+  const [fallingBack, setFallingBack] = useState(false)
+  if (refused && workspaceId === lastWorkspace && !fallingBack) {
+    setFallingBack(true)
+  }
 
   useEffect(() => {
     if (loaded) {
@@ -31,7 +39,10 @@ function WorkspaceHome({ workspaceId }: Readonly<{ workspaceId: string }>) {
     }
   }, [loaded, workspaceId])
 
-  if (isMissingOrHidden(boards.error)) {
+  if (fallingBack) {
+    return <FallBackToNewest workspaceId={workspaceId} />
+  }
+  if (refused) {
     return <WorkspaceNotFound />
   }
 
@@ -69,4 +80,17 @@ function WorkspaceHome({ workspaceId }: Readonly<{ workspaceId: string }>) {
       )}
     </>
   )
+}
+
+function FallBackToNewest({ workspaceId }: Readonly<{ workspaceId: string }>) {
+  const router = useRouter()
+  const queryClient = useQueryClient()
+  useEffect(() => {
+    forgetWorkspace(workspaceId)
+    void queryClient.invalidateQueries({
+      queryKey: workspaceKeys.infinite(),
+    })
+    router.replace("/")
+  }, [queryClient, router, workspaceId])
+  return <HomeSkeleton />
 }

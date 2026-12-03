@@ -8,7 +8,7 @@ const EMAIL_REQUEST_CAP = 50
 
 type Call = {
   clientIp: string
-  method?: "POST" | "PUT"
+  method?: "POST" | "PUT" | "DELETE"
   body?: object
   cookie?: string
 }
@@ -74,6 +74,8 @@ export type Seeder = Readonly<{
   board: (workspaceId: string, name: string, visibility?: BoardVisibility) => Promise<string>
   archiveBoard: (boardId: string) => Promise<void>
   boardMember: (boardId: string, username: string, role: BoardRole) => Promise<void>
+  workspaceMember: (workspaceId: string, username: string) => Promise<{ userId: string }>
+  removeWorkspaceMember: (workspaceId: string, userId: string) => Promise<void>
 }>
 
 function seeder(cookie: string, clientIp: string): Seeder {
@@ -103,6 +105,24 @@ function seeder(cookie: string, clientIp: string): Seeder {
         body: { username, role },
       })
       expect(response.ok, `adding ${username} to the board failed`).toBe(true)
+    },
+    workspaceMember: async (workspaceId, username) => {
+      const response = await callAsProxy(`/api/v1/workspaces/${workspaceId}/members`, {
+        clientIp,
+        cookie,
+        body: { username, role: "Normal" },
+      })
+      expect(response.ok, `adding ${username} to the workspace failed`).toBe(true)
+      const { data } = await response.json() as { data: { user: { id: string } } }
+      return { userId: data.user.id }
+    },
+    removeWorkspaceMember: async (workspaceId, userId) => {
+      const response = await callAsProxy(`/api/v1/workspaces/${workspaceId}/members/${userId}`, {
+        clientIp,
+        cookie,
+        method: "DELETE",
+      })
+      expect(response.ok, "removing the workspace member failed").toBe(true)
     },
   }
 }

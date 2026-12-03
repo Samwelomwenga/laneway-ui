@@ -8,7 +8,7 @@ export async function createWorkspace(workspace: NewWorkspace): Promise<Workspac
 
 export async function listWorkspaces(pageNumber: number, signal?: AbortSignal): Promise<PagedResponse<Workspace | WorkspaceSummary>> {
   return apiClient.getPage("/workspaces", {
-    params: { pageNumber },
+    params: { pageNumber, sort: "-createdAt" },
     signal,
   })
 }

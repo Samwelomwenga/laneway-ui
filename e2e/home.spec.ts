@@ -104,7 +104,7 @@ test("the switcher lists workspaces, ticks the current one, and clears filters o
 
   const options = page.getByRole("dialog").getByRole("listitem").getByRole("button")
   await expect(options).toHaveCount(2)
-  await expect(options).toContainText(["Alpha", "Beta"])
+  await expect(options).toContainText(["Beta", "Alpha"])
   await expect(options.filter({ hasText: "Alpha" })).toHaveAttribute("aria-current", "true")
   await expect(options.filter({ hasText: "Beta" })).not.toHaveAttribute("aria-current")
   await expect(page.getByRole("dialog").getByRole("button", { name: "Create workspace" })).toBeVisible()

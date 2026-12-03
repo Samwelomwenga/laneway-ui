@@ -2,7 +2,7 @@ import { newUser, signUp } from "./auth"
 import { emailToken } from "./database"
 import { expect, test } from "./fixtures"
 
-test("signing up and verifying the email lands on the boards", async ({ page }) => {
+test("signing up and verifying the email lands on the no-workspace edge", async ({ page }) => {
   const user = newUser()
   await signUp(page, user)
 
@@ -11,7 +11,7 @@ test("signing up and verifying the email lands on the boards", async ({ page }) 
   await page.getByRole("button", { name: "Verify my email" }).click()
 
   await expect(page).toHaveURL("/")
-  await expect(page.getByRole("heading", { name: "You're in." })).toBeVisible()
+  await expect(page.getByRole("heading", { level: 1, name: "Nowhere to put a board yet" })).toBeVisible()
 })
 
 test("a used verify link says it doesn't work anymore", async ({ page, context }) => {
