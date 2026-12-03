@@ -2,7 +2,7 @@
 
 import { redirect, useParams } from "next/navigation"
 import { useEffect, useState } from "react"
-import { BoardGrid, EmptyWorkspace, HomeHeader, HomeSkeleton, NoWorkspace, WorkspaceNotFound } from "@/app/(protected)/w/[workspaceId]/home-screen"
+import { BoardGrid, EmptyWorkspace, HomeHeader, HomeSkeleton, NotFound, NoWorkspace } from "@/app/(protected)/w/[workspaceId]/home-screen"
 import { ApiErrorNotice } from "@/components/api-error-notice"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useBoardFilters } from "@/hooks/use-board-filters"
@@ -47,7 +47,7 @@ function WorkspaceHome({ workspaceId }: Readonly<{ workspaceId: string }>) {
     }
   }
   if (refused) {
-    return <WorkspaceNotFound />
+    return <NotFound title="This workspace doesn't exist, or you can't see it." />
   }
 
   const current = workspaces.data?.find(workspace => workspace.id === workspaceId)

@@ -1,4 +1,4 @@
-import type { BoardMember } from "@/lib/members"
+import type { BoardMember } from "@/types/board"
 import { MemberAvatar, OverflowDisc } from "@/components/members/member-avatar"
 import { Button } from "@/components/ui/button"
 import { stackFaces } from "@/lib/members"

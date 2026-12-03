@@ -1,0 +1,148 @@
+import type { BoardView } from "@/types/api/board"
+import type { BoardCard } from "@/types/api/card"
+import type { BoardList } from "@/types/api/list"
+import { describe, expect, it } from "vitest"
+import { toBoardData } from "@/lib/board/board-view"
+
+const STAMPS = {
+  createdAt: "2026-11-01T09:00:00Z",
+  updatedAt: null,
+  createdBy: "user-1",
+  updatedBy: null,
+}
+
+function card(overrides: Partial<BoardCard> & Pick<BoardCard, "id">): BoardCard {
+  return {
+    title: overrides.id,
+    hasDescription: false,
+    dueDate: null,
+    position: 65536,
+    listId: "list-1",
+    isDueComplete: false,
+    startDate: null,
+    dueReminderMinutes: null,
+    isArchived: false,
+    labelIds: [],
+    checkItemCount: 0,
+    checkedItemCount: 0,
+    attachmentCount: 0,
+    commentCount: 0,
+    cover: null,
+    ...STAMPS,
+    ...overrides,
+  }
+}
+
+function list(overrides: Partial<BoardList> & Pick<BoardList, "id">): BoardList {
+  return {
+    name: overrides.id,
+    position: 65536,
+    boardId: "board-1",
+    color: null,
+    isArchived: false,
+    cards: [],
+    ...STAMPS,
+    ...overrides,
+  }
+}
+
+function view(lists: BoardList[]): BoardView {
+  return {
+    id: "board-1",
+    name: "Roadmap",
+    description: "",
+    workspaceId: "workspace-1",
+    visibility: "Workspace",
+    isArchived: false,
+    ...STAMPS,
+    labels: [],
+    lists,
+    viewer: {
+      role: "Normal",
+      isMember: true,
+      commenting: "Members",
+      addingMembers: "Admins",
+    },
+  }
+}
+
+function dueOf(dueDate: string, { timeZone, now }: { timeZone: string, now: string }) {
+  const board = toBoardData(view([
+    list({
+      id: "list-1",
+      cards: [
+        card({ id: "card-1", dueDate }),
+      ],
+    }),
+  ]), {
+    userId: "user-1",
+    timeZone,
+    now: new Date(now),
+  })
+  return board.lists[0]?.cards[0]?.due
+}
+
+describe("toBoardData", () => {
+  it("orders lists and cards by position, then createdAt, then id", () => {
+    const board = toBoardData(view([
+      list({ id: "list-b", position: 2 }),
+      list({
+        id: "list-a",
+        position: 1,
+        cards: [
+          card({ id: "card-late", position: 1, createdAt: "2026-11-02T09:00:00Z" }),
+          card({ id: "card-z", position: 1, createdAt: "2026-11-01T09:00:00Z" }),
+          card({ id: "card-last", position: 3 }),
+          card({ id: "card-y", position: 1, createdAt: "2026-11-01T09:00:00Z" }),
+        ],
+      }),
+    ]), {
+      userId: "user-1",
+      timeZone: "UTC",
+      now: new Date("2026-11-10T12:00:00Z"),
+    })
+
+    expect(board.lists.map(item => item.id)).toEqual(["list-a", "list-b"])
+    expect(board.lists[0]?.cards.map(item => item.id)).toEqual([
+      "card-y",
+      "card-z",
+      "card-late",
+      "card-last",
+    ])
+  })
+
+  it("reads a due date picked as end of day in Nairobi as that day", () => {
+    expect(dueOf("2026-12-05T20:59:59Z", { timeZone: "Africa/Nairobi", now: "2026-12-01T12:00:00Z" }))
+      .toEqual({ date: "2026-12-05", complete: false, overdue: false })
+  })
+
+  it("reads the same instant as the next day in Tokyo", () => {
+    expect(dueOf("2026-12-05T20:59:59Z", { timeZone: "Asia/Tokyo", now: "2026-12-01T12:00:00Z" }))
+      .toEqual({ date: "2026-12-06", complete: false, overdue: false })
+  })
+
+  it("turns a due date overdue at midnight in the profile's zone, not in UTC", () => {
+    const due = "2026-12-05T20:59:59Z"
+    const zone = "Africa/Nairobi"
+
+    expect(dueOf(due, { timeZone: zone, now: "2026-12-05T20:59:59Z" })?.overdue).toBe(false)
+    expect(dueOf(due, { timeZone: zone, now: "2026-12-05T21:00:00Z" })?.overdue).toBe(true)
+  })
+
+  it("never marks a complete due date overdue", () => {
+    const board = toBoardData(view([
+      list({
+        id: "list-1",
+        cards: [
+          card({ id: "card-1", dueDate: "2026-11-01T20:59:59Z", isDueComplete: true }),
+        ],
+      }),
+    ]), {
+      userId: "user-1",
+      timeZone: "Africa/Nairobi",
+      now: new Date("2026-12-01T12:00:00Z"),
+    })
+
+    expect(board.lists[0]?.cards[0]?.due).toEqual({ date: "2026-11-01", complete: true, overdue: false })
+  })
+})

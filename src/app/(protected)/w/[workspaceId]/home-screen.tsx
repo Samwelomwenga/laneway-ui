@@ -226,7 +226,7 @@ export function EmptyWorkspace({ onCreate }: Readonly<{ onCreate?: () => void }>
   )
 }
 
-export function WorkspaceNotFound() {
+export function NotFound({ title }: Readonly<{ title: string }>) {
   return (
     <>
       <header className="flex items-center px-list-gap py-3">
@@ -237,7 +237,7 @@ export function WorkspaceNotFound() {
           <EmptyMedia>
             <Mascot expression="puzzled" size="hero" />
           </EmptyMedia>
-          <EmptyTitle level={1}>This workspace doesn't exist, or you can't see it.</EmptyTitle>
+          <EmptyTitle level={1}>{title}</EmptyTitle>
         </EmptyHeader>
         <EmptyContent>
           <Button variant="secondary" nativeButton={false} render={<Link href="/" />}>Go to your boards</Button>

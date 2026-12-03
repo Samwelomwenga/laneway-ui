@@ -1,12 +1,7 @@
-import type { LabelColor } from "@/lib/label-colors"
+import type { BoardLabel } from "@/types/board"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { LABEL_COLOR_NAMES } from "@/lib/label-colors"
 import { cn } from "@/lib/utils"
-
-export type BoardLabel = { id: string } & (
-  | { name: string, color?: LabelColor }
-  | { name?: undefined, color: LabelColor }
-)
 
 export function LabelChip({ label, className }: Readonly<{ label: BoardLabel, className?: string }>) {
   if (label.name === undefined) {

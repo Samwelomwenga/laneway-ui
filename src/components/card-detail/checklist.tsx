@@ -1,7 +1,7 @@
 "use client"
 
 import type { Announcements, DropAnimation, ScreenReaderInstructions, UniqueIdentifier } from "@dnd-kit/core"
-import type { CheckItem } from "@/components/board/board-types"
+import type { CheckItem } from "@/types/board"
 import { arrayMove } from "@dnd-kit/sortable"
 import { Add01Icon, DragDropVerticalIcon, MoreHorizontalIcon } from "@hugeicons/core-free-icons"
 import { useId, useRef, useState } from "react"

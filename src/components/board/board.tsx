@@ -1,11 +1,10 @@
 "use client"
 
 import type { Announcements, DragStartEvent, DropAnimation, DropAnimationKeyframeResolver, ScreenReaderInstructions } from "@dnd-kit/core"
-import type { BoardCardData, BoardListData, BoardListMeta } from "@/components/board/board-types"
 import type { MoveDestination } from "@/components/board/move-card-panel"
 import type { CardSnapshot } from "@/components/board/move-motion"
-import type { BoardLabel } from "@/components/label-chip"
 import type { Placement } from "@/lib/board-placement"
+import type { BoardCardData, BoardLabel, BoardListData, BoardListMeta, CheckItem } from "@/types/board"
 import { defaultDropAnimationSideEffects } from "@dnd-kit/core"
 import { CSS } from "@dnd-kit/utilities"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
@@ -18,7 +17,7 @@ import { CardDetail } from "@/components/card-detail/card-detail"
 import { CardFace } from "@/components/card-face"
 import { Kanban, KanbanBoard, KanbanOverlay } from "@/components/reui/kanban"
 import { useToastManager } from "@/components/ui/toast"
-import { findPlacement, landingPlacement, moveItem } from "@/lib/board-placement"
+import { findPlacement, landingPlacement } from "@/lib/board-placement"
 import { cn } from "@/lib/utils"
 
 type CardsByList = Record<string, BoardCardData[]>
@@ -31,19 +30,29 @@ const SCREEN_READER_INSTRUCTIONS: ScreenReaderInstructions = {
 
 const cardId = (card: BoardCardData) => card.id
 
-type BoardProps = Readonly<{
-  initialLists: BoardListData[]
+type Preview = { basis: BoardListData[], cardsByList: CardsByList }
+
+export type BoardCallbacks = {
+  onMoveCard?: (cardId: string, to: MoveDestination) => void
+  onMoveList?: (listId: string, index: number) => void
+  onAddCard?: (listId: string, title: string) => void
+  onAddList?: (name: string) => void
+  onUpdateCard?: (card: BoardCardData) => void
+  onChangeCheckItems?: (cardId: string, items: CheckItem[]) => void
+}
+
+type BoardProps = Readonly<BoardCallbacks & {
+  lists: BoardListData[]
   labels: BoardLabel[]
-  readOnly: boolean
+  cardDetails?: Record<string, CheckItem[]>
 }>
 
-export function Board({ initialLists, labels, readOnly }: BoardProps) {
-  const [cardsByList, setCardsByList] = useState<CardsByList>(() =>
-    Object.fromEntries(initialLists.map(list => [list.id, list.cards])),
-  )
-  const [lists, setLists] = useState<Record<string, BoardListMeta>>(() =>
-    Object.fromEntries(initialLists.map(({ cards: _, ...list }) => [list.id, list])),
-  )
+export function Board({ lists: boardLists, labels, cardDetails, onMoveCard, onMoveList, onAddCard, onAddList, onUpdateCard, onChangeCheckItems }: BoardProps) {
+  const [preview, setPreview] = useState<Preview>()
+  const cardsByList: CardsByList = preview?.basis === boardLists
+    ? preview.cardsByList
+    : Object.fromEntries(boardLists.map(list => [list.id, list.cards]))
+  const lists: Record<string, BoardListMeta> = Object.fromEntries(boardLists.map(({ cards: _, ...list }) => [list.id, list]))
   const [dragKind, setDragKind] = useState<DragKind>("card")
   const [dropAnimation, setDropAnimation] = useState<DropAnimation | null>(null)
   const [status, setStatus] = useState("")
@@ -144,25 +153,14 @@ export function Board({ initialLists, labels, readOnly }: BoardProps) {
     setDropAnimation(readDropAnimation(kind))
   }
 
-  function openCard(card: BoardCardData) {
+  const openCard = cardDetails && ((card: BoardCardData) => {
     setDetailCardId(card.id)
     showDetail(true)
-  }
+  })
 
   function showDetail(open: boolean) {
     detailOpenRef.current = open
     setDetailOpen(open)
-  }
-
-  function updateCard(next: BoardCardData) {
-    setCardsByList(current => Object.fromEntries(
-      Object.entries(current).map(([listId, cards]) => [
-        listId,
-        cards.map(card => card.id === next.id
-          ? next
-          : card),
-      ]),
-    ))
   }
 
   function cardOpenButton(id: string) {
@@ -191,7 +189,7 @@ export function Board({ initialLists, labels, readOnly }: BoardProps) {
       id,
       focusMenu,
     }
-    setCardsByList(current => moveItem(current, cardId, id, to.listId, to.index))
+    onMoveCard?.(id, to)
   }
 
   function focusAfterMovePanel() {
@@ -232,28 +230,6 @@ export function Board({ initialLists, labels, readOnly }: BoardProps) {
         },
       },
     })
-  }
-
-  function addCard(listId: string, title: string) {
-    setCardsByList(current => ({
-      ...current,
-      [listId]: [
-        ...(current[listId] ?? []),
-        {
-          id: crypto.randomUUID(),
-          title,
-        },
-      ],
-    }))
-  }
-
-  function addList(name: string) {
-    const id = crypto.randomUUID()
-    setLists(current => ({
-      ...current,
-      [id]: { id, name },
-    }))
-    setCardsByList(current => ({ ...current, [id]: [] }))
   }
 
   useEffect(() => {
@@ -299,13 +275,20 @@ export function Board({ initialLists, labels, readOnly }: BoardProps) {
         <ListStrip
           lists={moveLists}
           current={Math.min(currentSlot, moveLists.length)}
-          readOnly={readOnly}
+          readOnly={!onAddList}
           onJump={jumpToSlot}
         />
       )}
       <Kanban
         value={cardsByList}
-        onValueChange={setCardsByList}
+        onValueChange={next => setPreview({ basis: boardLists, cardsByList: next })}
+        onValueCommit={(_, { kind, event, overContainer, overIndex }) => {
+          const id = String(event.active.id)
+          if (kind === "column")
+            onMoveList?.(id, overIndex)
+          else
+            onMoveCard?.(id, { listId: overContainer, index: overIndex })
+        }}
         getItemValue={cardId}
         restoreOnCancel
         onDragStart={handleDragStart}
@@ -322,19 +305,19 @@ export function Board({ initialLists, labels, readOnly }: BoardProps) {
               : "items-start max-sm:min-h-80 max-sm:snap-x max-sm:snap-mandatory max-sm:pe-[calc(var(--spacing-list-gap)+2rem)] max-sm:group-data-[dragging=true]/kanban:snap-none",
           )}
         >
-          {empty && <EmptyBoardIntro readOnly={readOnly} />}
+          {empty && <EmptyBoardIntro readOnly={!onAddList} />}
           {Object.entries(cardsByList).map(([listId, cards]) => (
             <BoardList
               key={listId}
               list={listMeta(lists, listId)}
               cards={cards}
-              readOnly={readOnly}
-              onAddCard={addCard}
+              movable={onMoveList !== undefined}
+              onAddCard={onAddCard}
               onOpenCard={openCard}
-              onMoveCard={startMove}
+              onMoveCard={onMoveCard && startMove}
             />
           ))}
-          {!readOnly && <AddList onAdd={addList} />}
+          {onAddList && <AddList onAdd={onAddList} />}
         </KanbanBoard>
         <KanbanOverlay
           dropAnimation={dropAnimation}
@@ -352,12 +335,17 @@ export function Board({ initialLists, labels, readOnly }: BoardProps) {
       <CardDetail
         open={detailOpen}
         card={detailCard}
+        checkItems={(detailCardId === undefined
+          ? undefined
+          : cardDetails?.[detailCardId]) ?? []}
         placement={detailPlacement}
         lists={moveLists}
         boardLabels={labels}
-        readOnly={readOnly}
-        onChange={updateCard}
-        onMove={(card, from, to) => moveCard(card, from, to, false)}
+        onChange={onUpdateCard}
+        onCheckItemsChange={onChangeCheckItems && detailCardId !== undefined
+          ? items => onChangeCheckItems(detailCardId, items)
+          : undefined}
+        onMove={onMoveCard && ((card, from, to) => moveCard(card, from, to, false))}
         onOpenChange={showDetail}
         onClosed={() => setDetailCardId(undefined)}
         finalFocus={() => detailCardId === undefined

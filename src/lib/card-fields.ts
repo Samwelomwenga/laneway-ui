@@ -1,14 +1,11 @@
-import type { BoardCardData, CheckItem } from "@/components/board/board-types"
+import type { BoardCardData, CheckItem } from "@/types/board"
 import { format, parseISO } from "date-fns"
 
-export function withCheckItems(card: BoardCardData, checkItems: CheckItem[]): BoardCardData {
-  const { checklist: _, checkItems: __, ...rest } = card
-  if (checkItems.length === 0)
-    return rest
+export function withCheckItemCounts(card: BoardCardData, checkItems: readonly CheckItem[]): BoardCardData {
   return {
-    ...rest,
-    checkItems,
-    checklist: { checked: checkItems.filter(item => item.checked).length, total: checkItems.length },
+    ...card,
+    checkItemCount: checkItems.length,
+    checkedItemCount: checkItems.filter(item => item.checked).length,
   }
 }
 

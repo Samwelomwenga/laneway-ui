@@ -1,6 +1,6 @@
 "use client"
 
-import type { BoardCardData, BoardListMeta } from "@/components/board/board-types"
+import type { BoardCardData, BoardListMeta } from "@/types/board"
 import { Add01Icon, DragDropIcon } from "@hugeicons/core-free-icons"
 import { useId, useRef, useState } from "react"
 import { BoardCard } from "@/components/board/board-card"
@@ -16,17 +16,17 @@ const LIST_SURFACE = "flex max-h-full w-list-w shrink-0 flex-col gap-card-gap ro
 export function BoardList({
   list,
   cards,
-  readOnly,
+  movable,
   onAddCard,
   onOpenCard,
   onMoveCard,
 }: Readonly<{
   list: BoardListMeta
   cards: BoardCardData[]
-  readOnly: boolean
-  onAddCard: (listId: string, title: string) => void
-  onOpenCard: (card: BoardCardData) => void
-  onMoveCard: (card: BoardCardData, anchor: HTMLElement | null) => void
+  movable: boolean
+  onAddCard?: (listId: string, title: string) => void
+  onOpenCard?: (card: BoardCardData) => void
+  onMoveCard?: (card: BoardCardData, anchor: HTMLElement | null) => void
 }>) {
   const headingId = useId()
   const scrollerRef = useRef<HTMLDivElement>(null)
@@ -34,7 +34,7 @@ export function BoardList({
   return (
     <KanbanColumn
       value={list.id}
-      disabled={readOnly}
+      disabled={!movable}
       data-color={list.color}
       aria-labelledby={headingId}
       data-board-slot
@@ -46,17 +46,17 @@ export function BoardList({
         "data-[dragging=true]:bg-foreground/9 data-[dragging=true]:*:opacity-0",
       )}
     >
-      <ListHeader list={list} count={cards.length} headingId={headingId} grip={!readOnly && <ListGrip listName={list.name} />} />
+      <ListHeader list={list} count={cards.length} headingId={headingId} grip={movable && <ListGrip listName={list.name} />} />
       <KanbanColumnContent
         ref={scrollerRef}
         value={list.id}
         className="relative -m-1 min-h-0 scroll-py-1 overflow-y-auto p-1"
       >
         {cards.map(card => (
-          <BoardCard key={card.id} card={card} readOnly={readOnly} onOpen={onOpenCard} onMove={onMoveCard} />
+          <BoardCard key={card.id} card={card} onOpen={onOpenCard} onMove={onMoveCard} />
         ))}
       </KanbanColumnContent>
-      {!readOnly && (
+      {onAddCard && (
         <AddCard
           listName={list.name}
           onAdd={(title) => {

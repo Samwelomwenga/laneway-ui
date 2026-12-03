@@ -1,10 +1,13 @@
 import type { QueryClient } from "@tanstack/react-query"
 import type { BoardSearch } from "@/lib/api/boards"
-import type { NewBoard } from "@/types/api/board"
-import { infiniteQueryOptions, skipToken, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import type { BoardView, NewBoard } from "@/types/api/board"
+import type { Profile } from "@/types/api/user"
+import { infiniteQueryOptions, queryOptions, skipToken, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
-import { createBoard, listBoards } from "@/lib/api/boards"
+import { profileQueries } from "@/hooks/use-profile"
+import { createBoard, getBoard, listBoards } from "@/lib/api/boards"
 import { toBoardPages } from "@/lib/board/board-pages"
+import { toBoardData } from "@/lib/board/board-view"
 import { boardKeys } from "@/lib/queries/keys"
 import { FIRST_PAGE, nextPageNumber } from "@/lib/queries/paging"
 import { boardHref } from "@/lib/routes"
@@ -18,7 +21,13 @@ const boardQueries = {
     initialPageParam: FIRST_PAGE,
     getNextPageParam: nextPageNumber,
   }),
+  detail: (boardId: string) => queryOptions({
+    queryKey: boardKeys.detail(boardId),
+    queryFn: async ({ signal }) => getBoard(boardId, signal),
+  }),
 }
+
+const toTimeContext = ({ id, timeZone }: Profile) => ({ userId: id, timeZone })
 
 async function invalidateWorkspaceBoards(queryClient: QueryClient, workspaceId: string): Promise<void> {
   await queryClient.invalidateQueries({
@@ -51,4 +60,28 @@ export function useCreateBoard(workspaceId: string) {
       router.replace(boardHref(workspaceId, board.id))
     },
   })
+}
+
+/** `board` stays `undefined` until both the board and the profile load, since due dates read in the profile's time zone. */
+export function useBoard(boardId: string) {
+  const profile = useQuery({
+    ...profileQueries.me(),
+    select: toTimeContext,
+  })
+  const context = profile.data
+  const board = useQuery({
+    ...boardQueries.detail(boardId),
+    select: (view: BoardView) => context && toBoardData(view, {
+      ...context,
+      now: new Date(),
+    }),
+  })
+  return {
+    board: board.data,
+    error: board.error ?? profile.error,
+    refetch: async () => Promise.all([
+      profile.refetch(),
+      board.refetch(),
+    ]),
+  }
 }

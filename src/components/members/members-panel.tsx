@@ -1,6 +1,7 @@
 "use client"
 
-import type { BoardMember, BoardRole } from "@/lib/members"
+import type { BoardRole } from "@/lib/members"
+import type { BoardMember, Viewer } from "@/types/board"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { Cancel01Icon } from "@hugeicons/core-free-icons"
 import { useId, useRef, useState } from "react"
@@ -11,35 +12,35 @@ import { Button } from "@/components/ui/button"
 import { DialogTitle } from "@/components/ui/dialog"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { useIsMobile } from "@/hooks/use-mobile"
-import { BOARD_ROLES, groupByRole, isLastAdmin, roleOf, ROLES } from "@/lib/members"
+import { BOARD_ROLES, groupByRole, isLastAdmin, ROLES } from "@/lib/members"
 import { cn } from "@/lib/utils"
 
 type MembersPanelProps = Readonly<{
   open: boolean
   members: BoardMember[]
-  viewerId: string
+  viewer: Viewer
   panelSlot: React.RefObject<HTMLDivElement | null>
   onOpenChange: (open: boolean) => void
-  onChangeRole: (memberId: string, role: BoardRole) => void
+  onChangeRole?: (memberId: string, role: BoardRole) => void
 }>
 
-export function MembersPanel({ open, members, viewerId, panelSlot, onOpenChange, onChangeRole }: MembersPanelProps) {
+export function MembersPanel({ open, members, viewer, panelSlot, onOpenChange, onChangeRole }: MembersPanelProps) {
   const isMobile = useIsMobile()
   const popupRef = useRef<HTMLDivElement>(null)
   const refocusRef = useRef<string>(undefined)
   const [expandedId, setExpandedId] = useState<string>()
   const [status, setStatus] = useState("")
-  const viewerIsAdmin = roleOf(members, viewerId) === "admin"
+  const canChangeRole = viewer.role === "admin" && onChangeRole !== undefined
 
   function changeRole(member: BoardMember, role: BoardRole) {
-    if (member.id === viewerId && role !== "admin") {
+    if (member.id === viewer.userId && role !== "admin") {
       setExpandedId(undefined)
       popupRef.current?.focus()
     }
     else {
       refocusRef.current = member.id
     }
-    onChangeRole(member.id, role)
+    onChangeRole?.(member.id, role)
     setStatus(`${member.fullName} is now ${ROLES[role].phrase}.`)
   }
 
@@ -91,9 +92,9 @@ export function MembersPanel({ open, members, viewerId, panelSlot, onOpenChange,
                   <MemberRow
                     key={member.id}
                     member={member}
-                    isViewer={member.id === viewerId}
-                    expanded={viewerIsAdmin && expandedId === member.id}
-                    canChangeRole={viewerIsAdmin}
+                    isViewer={member.id === viewer.userId}
+                    expanded={canChangeRole && expandedId === member.id}
+                    canChangeRole={canChangeRole}
                     lastAdmin={isLastAdmin(members, member)}
                     onToggle={() => setExpandedId(expandedId === member.id
                       ? undefined

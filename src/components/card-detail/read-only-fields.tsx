@@ -1,6 +1,4 @@
-import type { BoardCardData, CheckItem } from "@/components/board/board-types"
-import type { CardFaceData } from "@/components/card-face"
-import type { BoardLabel } from "@/components/label-chip"
+import type { BoardCardData, BoardLabel, CardFaceData, CheckItem } from "@/types/board"
 import { Calendar03Icon, Tick02Icon } from "@hugeicons/core-free-icons"
 import { useId } from "react"
 import { Icon } from "@/components/icon"
@@ -21,12 +19,12 @@ function ReadOnlySection({ heading, aside, children }: Readonly<{ heading: strin
   )
 }
 
-export function ReadOnlyCardFields({ card }: Readonly<{ card: BoardCardData }>) {
+export function ReadOnlyCardFields({ card, checkItems }: Readonly<{ card: BoardCardData, checkItems: CheckItem[] }>) {
   return (
     <>
       <ReadOnlyLabels labels={card.labels ?? []} />
       <ReadOnlyDueDate due={card.due} />
-      <ReadOnlyChecklist items={card.checkItems ?? []} />
+      <ReadOnlyChecklist items={checkItems} />
     </>
   )
 }

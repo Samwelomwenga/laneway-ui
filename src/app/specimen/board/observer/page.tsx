@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { FIXTURE_OBSERVER_ID } from "@/app/specimen/board/fixture"
+import { FIXTURE_OBSERVER } from "@/app/specimen/board/fixture"
 import { FixtureBoard } from "@/app/specimen/board/fixture-board"
 
 export const metadata: Metadata = {
@@ -7,5 +7,5 @@ export const metadata: Metadata = {
 }
 
 export default function ObserverBoardPage() {
-  return <FixtureBoard viewerId={FIXTURE_OBSERVER_ID} />
+  return <FixtureBoard viewer={FIXTURE_OBSERVER} />
 }

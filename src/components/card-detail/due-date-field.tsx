@@ -1,7 +1,7 @@
 "use client"
 
-import type { CardFaceData } from "@/components/card-face"
 import type { CalendarDay } from "@/lib/card-fields"
+import type { CardFaceData } from "@/types/board"
 import { Calendar03Icon } from "@hugeicons/core-free-icons"
 import { useId, useState } from "react"
 import { Icon } from "@/components/icon"

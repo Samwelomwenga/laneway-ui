@@ -1,6 +1,6 @@
 "use client"
 
-import type { BoardLabel } from "@/components/label-chip"
+import type { BoardLabel } from "@/types/board"
 import { useId } from "react"
 import {
   Combobox,

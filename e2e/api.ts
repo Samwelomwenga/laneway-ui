@@ -69,10 +69,23 @@ type BoardVisibility = "Private" | "Workspace" | "Public"
 
 type BoardRole = "Admin" | "Normal" | "Observer"
 
+type LabelColor = "Yellow" | "Purple" | "Blue" | "Red" | "Green" | "Orange" | "Black" | "Sky" | "Pink" | "Lime"
+
+type NewCard = Readonly<{
+  title: string
+  dueDate?: string
+  isDueComplete?: boolean
+  labelIds?: string[]
+}>
+
 export type Seeder = Readonly<{
   workspace: (name: string) => Promise<string>
   board: (workspaceId: string, name: string, visibility?: BoardVisibility) => Promise<string>
   archiveBoard: (boardId: string) => Promise<void>
+  list: (boardId: string, name: string) => Promise<string>
+  card: (listId: string, card: NewCard) => Promise<string>
+  label: (boardId: string, label: { name?: string, color?: LabelColor }) => Promise<string>
+  checklist: (cardId: string, name: string, items: [name: string, checked: boolean][]) => Promise<string>
   boardMember: (boardId: string, username: string, role: BoardRole) => Promise<void>
   workspaceMember: (workspaceId: string, username: string) => Promise<{ userId: string }>
   removeWorkspaceMember: (workspaceId: string, userId: string) => Promise<void>
@@ -89,6 +102,17 @@ function seeder(cookie: string, clientIp: string): Seeder {
     workspace: async name => create("/api/v1/workspaces", { name, visibility: "Private" }, `workspace ${name}`),
     board: async (workspaceId, name, visibility = "Workspace") =>
       create(`/api/v1/workspaces/${workspaceId}/boards`, { name, visibility }, `board ${name}`),
+    list: async (boardId, name) => create(`/api/v1/boards/${boardId}/lists`, { name }, `list ${name}`),
+    card: async (listId, { isDueComplete = false, ...card }) =>
+      create(`/api/v1/lists/${listId}/cards`, { ...card, isDueComplete }, `card ${card.title}`),
+    label: async (boardId, label) => create(`/api/v1/boards/${boardId}/labels`, label, `label ${label.name ?? label.color}`),
+    checklist: async (cardId, name, items) => {
+      const checklistId = await create(`/api/v1/cards/${cardId}/checklists`, { name }, `checklist ${name}`)
+      for (const [itemName, isChecked] of items) {
+        await create(`/api/v1/checklists/${checklistId}/check-items`, { name: itemName, isChecked }, `check item ${itemName}`)
+      }
+      return checklistId
+    },
     archiveBoard: async (boardId) => {
       const response = await callAsProxy(`/api/v1/boards/${boardId}/archived`, {
         clientIp,
