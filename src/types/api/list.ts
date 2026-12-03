@@ -1,5 +1,6 @@
 import type { BoardCard } from "@/types/api/card"
 import type { Color } from "@/types/api/color"
+import type { Anchor } from "@/types/api/placement"
 
 export type List = {
   id: string
@@ -21,6 +22,8 @@ export type BoardList = List & {
 export type NewList = {
   name: string
 }
+
+export type ListMove = Anchor & { boardId: string }
 
 export type ListChange = {
   name: string

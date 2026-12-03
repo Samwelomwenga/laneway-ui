@@ -3,7 +3,7 @@
 import type { Announcements, DragStartEvent, DropAnimation, DropAnimationKeyframeResolver, ScreenReaderInstructions } from "@dnd-kit/core"
 import type { MoveDestination } from "@/components/board/move-card-panel"
 import type { CardSnapshot } from "@/components/board/move-motion"
-import type { Placement } from "@/lib/board-placement"
+import type { Placement } from "@/lib/board/placement"
 import type { BoardCardData, BoardLabel, BoardListData, BoardListMeta, CheckItem } from "@/types/board"
 import { defaultDropAnimationSideEffects } from "@dnd-kit/core"
 import { CSS } from "@dnd-kit/utilities"
@@ -17,7 +17,7 @@ import { CardDetail } from "@/components/card-detail/card-detail"
 import { CardFace } from "@/components/card-face"
 import { Kanban, KanbanBoard, KanbanOverlay } from "@/components/reui/kanban"
 import { useToastManager } from "@/components/ui/toast"
-import { findPlacement, landingPlacement } from "@/lib/board-placement"
+import { findPlacement, landingPlacement } from "@/lib/board/placement"
 import { cn } from "@/lib/utils"
 
 type CardsByList = Record<string, BoardCardData[]>
@@ -33,7 +33,7 @@ const cardId = (card: BoardCardData) => card.id
 type Preview = { basis: BoardListData[], cardsByList: CardsByList }
 
 export type BoardCallbacks = {
-  onMoveCard?: (cardId: string, to: MoveDestination) => void
+  onMoveCard?: (cardId: string, to: MoveDestination, onRollback: () => void) => void
   onMoveList?: (listId: string, index: number) => void
   onAddCard?: (listId: string, title: string) => void
   onAddList?: (name: string) => void
@@ -52,7 +52,8 @@ type BoardProps = Readonly<BoardCallbacks & {
 
 export function Board({ lists: boardLists, labels, cardDetails, onMoveCard, onMoveList, onAddCard, onAddList, onRenameList, onArchiveList, onArchiveCard, onUpdateCard, onChangeCheckItems }: BoardProps) {
   const [preview, setPreview] = useState<Preview>()
-  const cardsByList: CardsByList = preview?.basis === boardLists
+  const [dragging, setDragging] = useState(false)
+  const cardsByList: CardsByList = preview && (dragging || preview.basis === boardLists)
     ? preview.cardsByList
     : Object.fromEntries(boardLists.map(list => [list.id, list.cards]))
   const lists: Record<string, BoardListMeta> = Object.fromEntries(boardLists.map(({ cards: _, ...list }) => [list.id, list]))
@@ -70,18 +71,32 @@ export function Board({ lists: boardLists, labels, cardDetails, onMoveCard, onMo
   const scrollerRef = useRef<HTMLDivElement>(null)
   const [currentSlot, setCurrentSlot] = useState(0)
   const toastManager = useToastManager()
-  const motionRef = useRef<{ before: CardSnapshot, id: string, focusMenu: boolean }>(undefined)
+  const motionRef = useRef<{ before: CardSnapshot, id: string, focusMenu: boolean, basis: BoardListData[] | undefined }>(undefined)
+  const renderedListsRef = useRef<BoardListData[]>(undefined)
 
   useLayoutEffect(() => {
+    renderedListsRef.current = boardLists
     const motion = motionRef.current
     const root = boardRef.current
-    if (!motion || !root)
+    if (!motion || !root || motion.basis === boardLists)
       return
     motionRef.current = undefined
     playMove(root, motion.before, motion.id)
     if (motion.focusMenu)
       focusCardMenu(root, motion.id)
-  }, [cardsByList])
+  }, [boardLists])
+
+  function armMoveMotion(id: string, focusMenu: boolean) {
+    const root = boardRef.current
+    if (!root)
+      return
+    motionRef.current = {
+      before: snapshotCards(root),
+      id,
+      focusMenu,
+      basis: renderedListsRef.current,
+    }
+  }
 
   const detailCard = detailCardId === undefined
     ? undefined
@@ -147,6 +162,7 @@ export function Board({ lists: boardLists, labels, cardDetails, onMoveCard, onMo
   }
 
   function handleDragStart({ active }: DragStartEvent) {
+    setDragging(true)
     const id = String(active.id)
     originRef.current = findPlacement(cardsByList, cardId, id)
     const kind = isList(id)
@@ -183,16 +199,14 @@ export function Board({ lists: boardLists, labels, cardDetails, onMoveCard, onMo
     setMoveOpen(false)
   }
 
+  function handleDragEnd() {
+    setDragging(false)
+    setPreview(current => current && { ...current, basis: boardLists })
+  }
+
   function relocate(id: string, to: MoveDestination, focusMenu: boolean) {
-    const root = boardRef.current
-    if (!root)
-      return
-    motionRef.current = {
-      before: snapshotCards(root),
-      id,
-      focusMenu,
-    }
-    onMoveCard?.(id, to)
+    armMoveMotion(id, focusMenu)
+    onMoveCard?.(id, to, () => armMoveMotion(id, false))
   }
 
   function focusAfterMovePanel() {
@@ -290,11 +304,13 @@ export function Board({ lists: boardLists, labels, cardDetails, onMoveCard, onMo
           if (kind === "column")
             onMoveList?.(id, overIndex)
           else
-            onMoveCard?.(id, { listId: overContainer, index: overIndex })
+            onMoveCard?.(id, { listId: overContainer, index: overIndex }, () => armMoveMotion(id, false))
         }}
         getItemValue={cardId}
         restoreOnCancel
         onDragStart={handleDragStart}
+        onDragEnd={handleDragEnd}
+        onDragCancel={handleDragEnd}
         accessibility={{ announcements, screenReaderInstructions: SCREEN_READER_INSTRUCTIONS }}
         className="group/kanban flex min-h-0 flex-1 flex-col"
       >

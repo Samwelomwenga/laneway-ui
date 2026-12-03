@@ -179,3 +179,21 @@ export async function seedAsNewUser(user: NewUser, clientIp: string): Promise<Se
   await markVerified(user.email)
   return seeder(await signInCookie(user, clientIp), clientIp)
 }
+
+/** A laneway-api failure envelope, for answering one request through `page.route`. */
+export function apiFailure(status: number, message: string, code: string) {
+  return {
+    status,
+    contentType: "application/json",
+    body: JSON.stringify({
+      success: false,
+      message,
+      data: null,
+      statusCode: status,
+      errors: [
+        { field: null, code, message },
+      ],
+      traceId: "trace",
+    }),
+  }
+}

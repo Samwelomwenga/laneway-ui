@@ -1,4 +1,5 @@
 import type { Color } from "@/types/api/color"
+import type { Anchor } from "@/types/api/placement"
 
 export type CardCover
   = | { attachmentId: null, color: Color, url: null }
@@ -30,6 +31,8 @@ export type BoardCard = {
 export type Card = Omit<BoardCard, "hasDescription"> & {
   description: string
 }
+
+export type CardMove = Anchor & { listId: string }
 
 export type NewCard = {
   title: string

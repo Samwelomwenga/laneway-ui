@@ -36,12 +36,15 @@ export function refetchBoard(queryClient: QueryClient, boardId: string): void {
   })
 }
 
-/** A 403 or 409 carries laneway-api's own reason, such as an observer's role or an archived list, so it beats `fallback`. */
-export function toastWriteFailure(error: Error, fallback: string): void {
+/**
+ * A 403 or 409 carries laneway-api's own reason, such as an observer's role or an archived list, so it beats `fallback`.
+ * A move passes only 403, because its fallback already says the item went back.
+ */
+export function toastWriteFailure(error: Error, fallback: string, apiStatuses: readonly number[] = [403, 409]): void {
   if (error instanceof SessionEndedError) {
     return
   }
-  const fromApi = error instanceof ApiError && (error.status === 403 || error.status === 409)
+  const fromApi = error instanceof ApiError && apiStatuses.includes(error.status)
   toastManager.add({
     title: fromApi
       ? error.message

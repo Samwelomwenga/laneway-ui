@@ -15,7 +15,7 @@ import { AppSidebar } from "@/components/app-shell/app-sidebar"
 import { BoardsGroup } from "@/components/app-shell/boards-group"
 import { BoardScreen } from "@/components/board/board-screen"
 import { SidebarProvider } from "@/components/ui/sidebar"
-import { moveItem } from "@/lib/board-placement"
+import { moveItem } from "@/lib/board/placement"
 import { withCheckItemCounts } from "@/lib/card-fields"
 import { mayEditBoard } from "@/lib/members"
 

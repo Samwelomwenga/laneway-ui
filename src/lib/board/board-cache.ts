@@ -1,8 +1,7 @@
 import type { Card } from "@/types/api/card"
 import type { List } from "@/types/api/list"
 import type { CachedBoardView, CachedCard, CachedList } from "@/types/board"
-
-const POSITION_GAP = 65536
+import { estimatePosition, inOrder, POSITION_GAP } from "@/lib/board/placement"
 
 function bottomPosition(items: readonly { position: number }[]): number {
   return items.reduce((highest, item) => Math.max(highest, item.position), 0) + POSITION_GAP
@@ -117,4 +116,103 @@ export function removeCard(view: CachedBoardView, cardId: string): CachedBoardVi
     ...list,
     cards: list.cards.filter(card => card.id !== cardId),
   }))
+}
+
+type Slot<T> = { siblings: T[], index: number }
+
+function slotOf<T extends CachedCard | CachedList>(items: readonly T[], id: string): Slot<T> | undefined {
+  const sorted = inOrder(items)
+  const index = sorted.findIndex(item => item.id === id)
+  if (index === -1)
+    return undefined
+  return {
+    siblings: sorted.toSpliced(index, 1),
+    index,
+  }
+}
+
+/** Where the card sits in the cache now, with its neighbours. A later move's patch may have moved it since the request went out. */
+export function cardSlot(view: CachedBoardView | undefined, cardId: string): (Slot<CachedCard> & { list: CachedList }) | undefined {
+  for (const list of view?.lists ?? []) {
+    const slot = slotOf(list.cards, cardId)
+    if (slot)
+      return { ...slot, list }
+  }
+  return undefined
+}
+
+export function listSlot(view: CachedBoardView | undefined, listId: string): Slot<CachedList> | undefined {
+  return view && slotOf(view.lists, listId)
+}
+
+function destination<T extends CachedCard | CachedList>(items: readonly T[], id: string, requestedIndex: number): Slot<T> {
+  const siblings = inOrder(items).filter(item => item.id !== id)
+  return {
+    siblings,
+    index: Math.min(requestedIndex, siblings.length),
+  }
+}
+
+export function cardDestination(view: CachedBoardView | undefined, cardId: string, listId: string, requestedIndex: number): Slot<CachedCard> {
+  return destination(view?.lists.find(list => list.id === listId)?.cards ?? [], cardId, requestedIndex)
+}
+
+export function listDestination(view: CachedBoardView | undefined, listId: string, requestedIndex: number): Slot<CachedList> {
+  return destination(view?.lists ?? [], listId, requestedIndex)
+}
+
+export function relocateCard(view: CachedBoardView, cardId: string, listId: string, index: number): CachedBoardView {
+  const card = cardSlot(view, cardId)?.list.cards.find(item => item.id === cardId)
+  if (!card)
+    return view
+  return mapLists(view, (list) => {
+    const others = list.cards.filter(item => item.id !== cardId)
+    if (list.id !== listId) {
+      return others.length === list.cards.length
+        ? list
+        : { ...list, cards: others }
+    }
+    const position = estimatePosition(inOrder(others), index)
+    return {
+      ...list,
+      cards: [
+        ...others,
+        { ...card, listId, position },
+      ],
+    }
+  })
+}
+
+export function relocateList(view: CachedBoardView, listId: string, index: number): CachedBoardView {
+  const others = view.lists.filter(list => list.id !== listId)
+  const list = view.lists.find(item => item.id === listId)
+  if (!list)
+    return view
+  return {
+    ...view,
+    lists: [
+      ...others,
+      {
+        ...list,
+        position: estimatePosition(inOrder(others), index),
+      },
+    ],
+  }
+}
+
+export function placeCard(view: CachedBoardView, cardId: string, position: number): CachedBoardView {
+  return mapLists(view, list => list.cards.some(card => card.id === cardId)
+    ? {
+        ...list,
+        cards: list.cards.map(card => card.id === cardId
+          ? { ...card, position }
+          : card),
+      }
+    : list)
+}
+
+export function placeList(view: CachedBoardView, listId: string, position: number): CachedBoardView {
+  return mapLists(view, list => list.id === listId
+    ? { ...list, position }
+    : list)
 }

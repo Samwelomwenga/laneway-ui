@@ -1,5 +1,5 @@
 import type { BrowserContext, Page } from "@playwright/test"
-import { seedAs, seedAsNewUser } from "./api"
+import { apiFailure, seedAs, seedAsNewUser } from "./api"
 import { newUser, signedInUser } from "./auth"
 import { expect, test } from "./fixtures"
 
@@ -112,23 +112,6 @@ test("a blank title shows the message and sends nothing", async ({ page, context
   await expect(cards(page, "To do")).toHaveCount(0)
   expect(creates).toEqual([])
 })
-
-function apiFailure(status: number, message: string, code: string) {
-  return {
-    status,
-    contentType: "application/json",
-    body: JSON.stringify({
-      success: false,
-      message,
-      data: null,
-      statusCode: status,
-      errors: [
-        { field: null, code, message },
-      ],
-      traceId: "trace",
-    }),
-  }
-}
 
 test("a failed card create drops the card and says so", async ({ page, context, clientIp }) => {
   const { listId } = await boardWithList(page, context, clientIp)

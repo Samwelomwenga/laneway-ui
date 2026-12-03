@@ -2,9 +2,8 @@ import type { CardCover } from "@/types/api/card"
 import type { Color } from "@/types/api/color"
 import type { Label } from "@/types/api/label"
 import type { BoardCardData, BoardData, BoardLabel, BoardListData, CachedBoardView, CachedCard, CachedList, CardFaceData, Viewer } from "@/types/board"
+import { inOrder } from "@/lib/board/placement"
 import { calendarDayIn } from "@/lib/dates"
-
-type Placed = { position: number, createdAt: string, id: string }
 
 type Context = {
   userId: string
@@ -26,13 +25,6 @@ export function toBoardData(view: CachedBoardView, context: Context): BoardData 
     ],
     viewer: toViewer(view.viewer, context.userId),
   }
-}
-
-function inOrder<T extends Placed>(items: readonly T[]): T[] {
-  return items.toSorted((a, b) =>
-    a.position - b.position
-    || Date.parse(a.createdAt) - Date.parse(b.createdAt)
-    || a.id.localeCompare(b.id))
 }
 
 function toList(list: CachedList, labels: Map<string, BoardLabel>, context: Context): BoardListData {

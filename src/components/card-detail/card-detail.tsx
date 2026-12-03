@@ -1,7 +1,7 @@
 "use client"
 
 import type { MoveDestination, MoveList } from "@/components/board/move-card-panel"
-import type { Placement } from "@/lib/board-placement"
+import type { Placement } from "@/lib/board/placement"
 import type { BoardCardData, BoardLabel, CheckItem } from "@/types/board"
 import Image from "next/image"
 import { useRef, useState } from "react"
