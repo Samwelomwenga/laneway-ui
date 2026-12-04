@@ -73,6 +73,7 @@ type LabelColor = "Yellow" | "Purple" | "Blue" | "Red" | "Green" | "Orange" | "B
 
 type NewCard = Readonly<{
   title: string
+  description?: string
   dueDate?: string
   isDueComplete?: boolean
   labelIds?: string[]
@@ -170,10 +171,10 @@ export async function seedAs(context: BrowserContext, clientIp: string): Promise
 }
 
 /** Signs up and verifies `user` outside the browser, then seeds as them. */
-export async function seedAsNewUser(user: NewUser, clientIp: string): Promise<Seeder> {
+export async function seedAsNewUser(user: NewUser, clientIp: string, timeZone = "UTC"): Promise<Seeder> {
   const signUp = await callAsProxy("/api/v1/auth/sign-up", {
     clientIp,
-    body: { ...user, language: "en-US", timeZone: "UTC" },
+    body: { ...user, language: "en-US", timeZone },
   })
   expect(signUp.ok, "the API sign-up failed").toBe(true)
   await markVerified(user.email)

@@ -1,3 +1,5 @@
+import type { MoveDestination } from "@/components/board/move-card-panel"
+import type { Placement } from "@/lib/board/placement"
 import type { CalendarDay } from "@/lib/card-fields"
 import type { LabelColor } from "@/lib/label-colors"
 import type { BoardRole } from "@/lib/members"
@@ -81,4 +83,34 @@ export type BoardData = {
   lists: BoardListData[]
   labels: BoardLabel[]
   viewer: Viewer
+}
+
+export type LabelRefusal = { field: "name" | "color", message: string }
+
+type LabelWrite = Promise<
+  | { status: "saved" }
+  | ({ status: "refused" } & LabelRefusal)
+  | { status: "failed" }
+>
+
+export type DescriptionState
+  = | { status: "loading" }
+    | { status: "failed", retry: () => void }
+    | { status: "loaded", text: string }
+
+export type LabelEdits = {
+  onCreate: (label: { name: string, color: LabelColor | undefined }) => LabelWrite
+  onRename: (labelId: string, name: string) => LabelWrite
+  onDelete: (labelId: string) => void
+}
+
+export type CardEdits = {
+  onRename?: (title: string) => void
+  onDescriptionChange?: (description: string) => void
+  onDueChange?: (date: CalendarDay | undefined) => void
+  onDueCompleteChange?: (complete: boolean) => void
+  onToggleLabel?: (label: BoardLabel, on: boolean) => void
+  labelEdits?: LabelEdits
+  onCheckItemsChange?: (items: CheckItem[]) => void
+  onMove?: (card: BoardCardData, from: Placement, to: MoveDestination) => void
 }

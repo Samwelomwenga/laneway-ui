@@ -1,0 +1,195 @@
+"use client"
+
+import type { Placement } from "@/lib/board/placement"
+import type { BoardCardData, BoardData, CardEdits, DescriptionState, LabelEdits } from "@/types/board"
+import { useQuery } from "@tanstack/react-query"
+import { useParams, useRouter } from "next/navigation"
+import { useState } from "react"
+import { useCardHistory } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/card-history"
+import { cardOpenButton } from "@/components/board/move-motion"
+import { CardDetail } from "@/components/card-detail/card-detail"
+import { useToastManager } from "@/components/ui/toast"
+import { useBoard } from "@/hooks/use-boards"
+import { useCardBody, useMoveCard, useToggleCardLabel, useUpdateCard } from "@/hooks/use-cards"
+import { duplicateLabelRefusal, useCreateLabel, useDeleteLabel, useRenameLabel } from "@/hooks/use-labels"
+import { profileQueries } from "@/hooks/use-profile"
+import { isMissingOrHidden, SessionEndedError } from "@/lib/api/errors"
+import { toWireColor, toWireDueDate } from "@/lib/board/board-view"
+import { locateCard, moveListsOf } from "@/lib/board/card-lookup"
+import { labelName } from "@/lib/label-colors"
+import { mayEditBoard } from "@/lib/members"
+import { boardHref } from "@/lib/routes"
+
+export function CardRoute() {
+  const { workspaceId, boardId, cardId } = useParams<{ workspaceId: string, boardId: string, cardId: string }>()
+  return <CardContainer key={cardId} workspaceId={workspaceId} boardId={boardId} cardId={cardId} />
+}
+
+function descriptionState(body: ReturnType<typeof useCardBody>): DescriptionState {
+  if (body.data !== undefined)
+    return { status: "loaded", text: body.data.description }
+  if (body.error !== null && !(body.error instanceof SessionEndedError)) {
+    return {
+      status: "failed",
+      retry: () => void body.refetch(),
+    }
+  }
+  return { status: "loading" }
+}
+
+function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId: string, boardId: string, cardId: string }>) {
+  const router = useRouter()
+  const cardHistory = useCardHistory()
+  const [openedFromBoard] = useState(() => cardHistory.openedFromBoard(cardId))
+  const [open, setOpen] = useState(true)
+  const { board } = useBoard(boardId)
+  const located = board && locateCard(board.lists, cardId)
+  const body = useCardBody(cardId, located !== undefined)
+  const writesFor = useCardWrites(boardId, cardId)
+
+  if (!board)
+    return null
+
+  const missing = located === undefined || isMissingOrHidden(body.error)
+
+  return (
+    <CardDetail
+      open={open}
+      card={missing
+        ? undefined
+        : located.card}
+      description={descriptionState(body)}
+      checkItems={body.data?.checkItems ?? []}
+      placement={located?.placement}
+      lists={moveListsOf(board.lists)}
+      boardLabels={board.labels}
+      {...(located && !missing && writesFor(board, located.card))}
+      onOpenChange={setOpen}
+      onClosed={() => {
+        if (openedFromBoard)
+          router.back()
+        else
+          router.replace(boardHref(workspaceId, boardId))
+      }}
+      finalFocus={() => cardOpenButton(cardId)}
+    />
+  )
+}
+
+async function labelWrite(write: Promise<unknown>) {
+  try {
+    await write
+    return { status: "saved" } as const
+  }
+  catch (error) {
+    const refusal = duplicateLabelRefusal(error)
+    return refusal === undefined
+      ? { status: "failed" } as const
+      : { status: "refused", ...refusal } as const
+  }
+}
+
+function useCardWrites(boardId: string, cardId: string) {
+  const timeZone = useQuery({
+    ...profileQueries.me(),
+    select: profile => profile.timeZone,
+  }).data ?? "UTC"
+  const updateCard = useUpdateCard(boardId, cardId)
+  const toggleLabel = useToggleCardLabel(boardId, cardId)
+  const moveCard = useMoveCard(boardId)
+  const createLabel = useCreateLabel(boardId)
+  const renameLabel = useRenameLabel(boardId)
+  const deleteLabel = useDeleteLabel(boardId)
+  const toastManager = useToastManager()
+
+  return (board: BoardData, card: BoardCardData): CardEdits => {
+    if (!mayEditBoard(board.viewer))
+      return {}
+    const cardTitle = card.title
+    const listName = (listId: string) => board.lists.find(list => list.id === listId)?.name ?? ""
+    const describe = ({ listId, index, total }: Placement) => `${listName(listId)}, position ${index + 1} of ${total}`
+    const boardLabelName = (labelId: string) => {
+      const label = board.labels.find(item => item.id === labelId)
+      return label
+        ? labelName(label)
+        : ""
+    }
+
+    function move(listId: string, index: number) {
+      moveCard({
+        cardId,
+        title: cardTitle,
+        listId,
+        listName: listName(listId),
+        index,
+      })
+    }
+
+    const labelEdits: LabelEdits = {
+      onCreate: async ({ name, color }) => labelWrite(createLabel.mutateAsync({
+        name,
+        color: color === undefined
+          ? null
+          : toWireColor(color),
+      })),
+      onRename: async (labelId, name) => labelWrite(renameLabel.mutateAsync({
+        labelId,
+        from: boardLabelName(labelId),
+        name,
+      })),
+      onDelete: (labelId) => {
+        deleteLabel.mutate({
+          labelId,
+          name: boardLabelName(labelId),
+        })
+      },
+    }
+
+    return {
+      onRename: title => updateCard({
+        edit: { title },
+        cardTitle,
+      }),
+      onDescriptionChange: description => updateCard({
+        edit: { description },
+        cardTitle,
+      }),
+      onDueChange: date => updateCard({
+        edit: {
+          dueDate: date === undefined
+            ? null
+            : toWireDueDate(date, timeZone),
+        },
+        cardTitle,
+      }),
+      onDueCompleteChange: isDueComplete => updateCard({
+        edit: { isDueComplete },
+        cardTitle,
+      }),
+      onToggleLabel: (label, on) => toggleLabel({
+        labelId: label.id,
+        labelName: labelName(label),
+        on,
+        cardTitle,
+      }),
+      labelEdits,
+      onMove: (_card, from, to) => {
+        const total = to.listId === from.listId
+          ? from.total
+          : (board.lists.find(list => list.id === to.listId)?.cards.length ?? 0) + 1
+        move(to.listId, to.index)
+        const toastId = toastManager.add({
+          title: `Moved ${cardTitle} to ${describe({ ...to, total })}.`,
+          actionProps: {
+            children: "Undo",
+            onClick() {
+              toastManager.close(toastId)
+              move(from.listId, from.index)
+              document.querySelector<HTMLElement>("[data-slot=dialog-content]")?.focus()
+            },
+          },
+        })
+      },
+    }
+  }
+}

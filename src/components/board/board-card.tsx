@@ -55,8 +55,8 @@ function SettledCard({ card, onOpen, onMove, onArchive }: BoardCardProps) {
   }
 
   async function copyLink() {
-    const link = new URL(location.pathname, location.origin)
-    link.searchParams.set("card", card.id)
+    const boardPath = location.pathname.replace(/\/c\/[^/]+$/, "")
+    const link = new URL(`${boardPath}/c/${encodeURIComponent(card.id)}`, location.origin)
     try {
       await navigator.clipboard.writeText(link.href)
       toastManager.add({ title: `Copied the link to ${card.title}.` })

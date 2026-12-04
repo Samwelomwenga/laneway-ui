@@ -1,4 +1,4 @@
-import type { BoardCardData, BoardLabel, CardFaceData, CheckItem } from "@/types/board"
+import type { BoardLabel, CardFaceData, CheckItem } from "@/types/board"
 import { Calendar03Icon, Tick02Icon } from "@hugeicons/core-free-icons"
 import { useId } from "react"
 import { Icon } from "@/components/icon"
@@ -19,17 +19,7 @@ function ReadOnlySection({ heading, aside, children }: Readonly<{ heading: strin
   )
 }
 
-export function ReadOnlyCardFields({ card, checkItems }: Readonly<{ card: BoardCardData, checkItems: CheckItem[] }>) {
-  return (
-    <>
-      <ReadOnlyLabels labels={card.labels ?? []} />
-      <ReadOnlyDueDate due={card.due} />
-      <ReadOnlyChecklist items={checkItems} />
-    </>
-  )
-}
-
-function ReadOnlyLabels({ labels }: Readonly<{ labels: BoardLabel[] }>) {
+export function ReadOnlyLabels({ labels }: Readonly<{ labels: BoardLabel[] }>) {
   if (labels.length === 0)
     return null
   return (
@@ -45,7 +35,7 @@ function ReadOnlyLabels({ labels }: Readonly<{ labels: BoardLabel[] }>) {
   )
 }
 
-function ReadOnlyDueDate({ due }: Readonly<{ due: CardFaceData["due"] }>) {
+export function ReadOnlyDueDate({ due }: Readonly<{ due: CardFaceData["due"] }>) {
   if (!due)
     return null
   return (
@@ -64,7 +54,7 @@ function ReadOnlyDueDate({ due }: Readonly<{ due: CardFaceData["due"] }>) {
   )
 }
 
-function ReadOnlyChecklist({ items }: Readonly<{ items: CheckItem[] }>) {
+export function ReadOnlyChecklist({ items }: Readonly<{ items: CheckItem[] }>) {
   if (items.length === 0)
     return null
   const checked = items.filter(item => item.checked).length

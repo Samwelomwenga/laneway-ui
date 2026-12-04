@@ -4,7 +4,7 @@ import type { Announcements, DragStartEvent, DropAnimation, DropAnimationKeyfram
 import type { MoveDestination } from "@/components/board/move-card-panel"
 import type { CardSnapshot } from "@/components/board/move-motion"
 import type { Placement } from "@/lib/board/placement"
-import type { BoardCardData, BoardLabel, BoardListData, BoardListMeta, CheckItem } from "@/types/board"
+import type { BoardCardData, BoardListData, BoardListMeta } from "@/types/board"
 import { defaultDropAnimationSideEffects } from "@dnd-kit/core"
 import { CSS } from "@dnd-kit/utilities"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
@@ -13,7 +13,6 @@ import { EmptyBoardIntro } from "@/components/board/empty-board"
 import { ListStrip } from "@/components/board/list-strip"
 import { MoveCardPanel } from "@/components/board/move-card-panel"
 import { cssVar, focusCardMenu, milliseconds, playMove, prefersReducedMotion, snapshotCards } from "@/components/board/move-motion"
-import { CardDetail } from "@/components/card-detail/card-detail"
 import { CardFace } from "@/components/card-face"
 import { Kanban, KanbanBoard, KanbanOverlay } from "@/components/reui/kanban"
 import { useToastManager } from "@/components/ui/toast"
@@ -40,17 +39,14 @@ export type BoardCallbacks = {
   onRenameList?: (listId: string, name: string) => void
   onArchiveList?: (listId: string) => void
   onArchiveCard?: (cardId: string) => void
-  onUpdateCard?: (card: BoardCardData) => void
-  onChangeCheckItems?: (cardId: string, items: CheckItem[]) => void
 }
 
 type BoardProps = Readonly<BoardCallbacks & {
   lists: BoardListData[]
-  labels: BoardLabel[]
-  cardDetails?: Record<string, CheckItem[]>
+  onOpenCard?: (cardId: string) => void
 }>
 
-export function Board({ lists: boardLists, labels, cardDetails, onMoveCard, onMoveList, onAddCard, onAddList, onRenameList, onArchiveList, onArchiveCard, onUpdateCard, onChangeCheckItems }: BoardProps) {
+export function Board({ lists: boardLists, onOpenCard, onMoveCard, onMoveList, onAddCard, onAddList, onRenameList, onArchiveList, onArchiveCard }: BoardProps) {
   const [preview, setPreview] = useState<Preview>()
   const [dragging, setDragging] = useState(false)
   const cardsByList: CardsByList = preview && (dragging || preview.basis === boardLists)
@@ -62,9 +58,6 @@ export function Board({ lists: boardLists, labels, cardDetails, onMoveCard, onMo
   const [status, setStatus] = useState("")
   const [moveTarget, setMoveTarget] = useState<MoveTarget>()
   const [moveOpen, setMoveOpen] = useState(false)
-  const [detailCardId, setDetailCardId] = useState<string>()
-  const [detailOpen, setDetailOpen] = useState(false)
-  const detailOpenRef = useRef(false)
   const pendingMoveRef = useRef<MoveDestination>(undefined)
   const originRef = useRef<Placement>(undefined)
   const boardRef = useRef<HTMLDivElement>(null)
@@ -97,11 +90,6 @@ export function Board({ lists: boardLists, labels, cardDetails, onMoveCard, onMo
       basis: renderedListsRef.current,
     }
   }
-
-  const detailCard = detailCardId === undefined
-    ? undefined
-    : findCard(cardsByList, detailCardId)
-  const detailPlacement = detailCard && findPlacement(cardsByList, cardId, detailCard.id)
 
   const isList = (id: string) => id in cardsByList
   const cardTitle = (id: string) => findCard(cardsByList, id)?.title ?? ""
@@ -172,19 +160,7 @@ export function Board({ lists: boardLists, labels, cardDetails, onMoveCard, onMo
     setDropAnimation(readDropAnimation(kind))
   }
 
-  const openCard = cardDetails && ((card: BoardCardData) => {
-    setDetailCardId(card.id)
-    showDetail(true)
-  })
-
-  function showDetail(open: boolean) {
-    detailOpenRef.current = open
-    setDetailOpen(open)
-  }
-
-  function cardOpenButton(id: string) {
-    return boardRef.current?.querySelector<HTMLElement>(`[data-slot="kanban-item"][data-value="${globalThis.CSS.escape(id)}"] [data-card-open]`) ?? null
-  }
+  const openCard = onOpenCard && ((card: BoardCardData) => onOpenCard(card.id))
 
   function startMove(card: BoardCardData, anchor: HTMLElement | null) {
     const from = findPlacement(cardsByList, cardId, card.id)
@@ -226,23 +202,21 @@ export function Board({ lists: boardLists, labels, cardDetails, onMoveCard, onMo
         focusCardMenu(boardRef.current, card.id)
       return
     }
-    moveCard(card, from, to, true)
+    moveCard(card, from, to)
   }
 
-  function moveCard(card: BoardCardData, from: Placement, to: MoveDestination, focusMenu: boolean) {
+  function moveCard(card: BoardCardData, from: Placement, to: MoveDestination) {
     const total = to.listId === from.listId
       ? from.total
       : (cardsByList[to.listId]?.length ?? 0) + 1
-    relocate(card.id, to, focusMenu)
+    relocate(card.id, to, true)
     const toastId = toastManager.add({
       title: `Moved ${card.title} to ${describe({ ...to, total })}.`,
       actionProps: {
         children: "Undo",
         onClick() {
           toastManager.close(toastId)
-          relocate(card.id, from, !detailOpenRef.current)
-          if (detailOpenRef.current)
-            document.querySelector<HTMLElement>("[data-slot=dialog-content]")?.focus()
+          relocate(card.id, from, true)
           setStatus(`Moved ${card.title} back to ${describe(from)}.`)
         },
       },
@@ -354,26 +328,6 @@ export function Board({ lists: boardLists, labels, cardDetails, onMoveCard, onMo
           }}
         </KanbanOverlay>
       </Kanban>
-      <CardDetail
-        open={detailOpen}
-        card={detailCard}
-        checkItems={(detailCardId === undefined
-          ? undefined
-          : cardDetails?.[detailCardId]) ?? []}
-        placement={detailPlacement}
-        lists={moveLists}
-        boardLabels={labels}
-        onChange={onUpdateCard}
-        onCheckItemsChange={onChangeCheckItems && detailCardId !== undefined
-          ? items => onChangeCheckItems(detailCardId, items)
-          : undefined}
-        onMove={onMoveCard && ((card, from, to) => moveCard(card, from, to, false))}
-        onOpenChange={showDetail}
-        onClosed={() => setDetailCardId(undefined)}
-        finalFocus={() => detailCardId === undefined
-          ? null
-          : cardOpenButton(detailCardId)}
-      />
       {moveTarget && (
         <MoveCardPanel
           open={moveOpen}

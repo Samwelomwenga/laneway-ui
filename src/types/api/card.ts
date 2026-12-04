@@ -1,3 +1,5 @@
+import type { Attachment } from "@/types/api/attachment"
+import type { Checklist } from "@/types/api/checklist"
 import type { Color } from "@/types/api/color"
 import type { Anchor } from "@/types/api/placement"
 
@@ -30,6 +32,22 @@ export type BoardCard = {
 
 export type Card = Omit<BoardCard, "hasDescription"> & {
   description: string
+}
+
+export type CardView = Card & {
+  checklists: Checklist[]
+  attachments: Attachment[]
+}
+
+/** laneway-api replaces every field, and an absent `labelIds` clears the card's labels. */
+export type CardChange = {
+  title: string
+  description: string
+  dueDate: string | null
+  isDueComplete: boolean
+  startDate: string | null
+  dueReminderMinutes: number | null
+  labelIds: string[]
 }
 
 export type CardMove = Anchor & { listId: string }

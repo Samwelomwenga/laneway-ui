@@ -2,7 +2,7 @@ import type { BoardView } from "@/types/api/board"
 import type { BoardCard } from "@/types/api/card"
 import type { BoardList } from "@/types/api/list"
 import { describe, expect, it } from "vitest"
-import { toBoardData } from "@/lib/board/board-view"
+import { toBoardData, toWireDueDate } from "@/lib/board/board-view"
 
 const STAMPS = {
   createdAt: "2026-11-01T09:00:00Z",
@@ -144,5 +144,19 @@ describe("toBoardData", () => {
     })
 
     expect(board.lists[0]?.cards[0]?.due).toEqual({ date: "2026-11-01", complete: true, overdue: false })
+  })
+})
+
+describe("toWireDueDate", () => {
+  it("sends a picked day as the last millisecond of that day in Los Angeles", () => {
+    expect(toWireDueDate("2026-12-10", "America/Los_Angeles")).toBe("2026-12-11T07:59:59.999Z")
+  })
+
+  it("sends a picked day as the last millisecond of that day in Kiritimati", () => {
+    expect(toWireDueDate("2026-12-10", "Pacific/Kiritimati")).toBe("2026-12-10T09:59:59.999Z")
+  })
+
+  it("falls back to UTC for a zone it doesn't know", () => {
+    expect(toWireDueDate("2026-12-10", "Not/AZone")).toBe("2026-12-10T23:59:59.999Z")
   })
 })

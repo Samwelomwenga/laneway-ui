@@ -2,7 +2,7 @@
 
 import type { BoardCallbacks } from "@/components/board/board"
 import type { BoardRole } from "@/lib/members"
-import type { BoardLabel, BoardListData, BoardMember, CheckItem, Viewer } from "@/types/board"
+import type { BoardListData, BoardMember, Viewer } from "@/types/board"
 import { Share08Icon } from "@hugeicons/core-free-icons"
 import { useRef, useState } from "react"
 import { Board } from "@/components/board/board"
@@ -17,8 +17,7 @@ import { boardAdmins, mayAddMembers, mayEditBoard } from "@/lib/members"
 type BoardScreenProps = Readonly<BoardCallbacks & {
   name: string
   lists: BoardListData[]
-  labels: BoardLabel[]
-  cardDetails?: Record<string, CheckItem[]>
+  onOpenCard?: (cardId: string) => void
   viewer: Viewer
   members: BoardMember[] | undefined
   membersNotice?: React.ReactNode

@@ -20,6 +20,8 @@ export const boardKeys = createKeys("boards")
 
 export const boardMemberKeys = createKeys("boardMembers")
 
+export const cardKeys = createKeys("cards")
+
 const usernameBase = createKeys("username")
 
 export const usernameKeys = {

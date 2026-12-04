@@ -172,6 +172,10 @@ export function focusSiblingControl(item: Element | null | undefined, control: s
   return true
 }
 
+export function cardOpenButton(cardId: string): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`[data-slot="kanban-item"][data-value="${CSS.escape(cardId)}"] [data-card-open]`)
+}
+
 export function focusCardMenu(root: HTMLElement, cardId: string) {
   findCard(root, cardId)?.querySelector<HTMLElement>("[data-card-menu]")?.focus({ preventScroll: true })
 }

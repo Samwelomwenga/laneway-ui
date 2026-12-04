@@ -20,6 +20,15 @@ export function withDueDate(card: BoardCardData, date: CalendarDay | undefined, 
   }
 }
 
+export function withDueComplete(card: BoardCardData, complete: boolean, today: CalendarDay): BoardCardData {
+  if (!card.due)
+    return card
+  return {
+    ...card,
+    due: { ...card.due, complete, overdue: !complete && card.due.date < today },
+  }
+}
+
 export type CalendarDay = `${number}-${number}-${number}`
 
 export function toCalendarDay(date: Date): CalendarDay {

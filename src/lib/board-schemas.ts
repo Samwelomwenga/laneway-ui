@@ -1,6 +1,8 @@
+import type { LabelColor } from "@/lib/label-colors"
 import type { BoardVisibility } from "@/types/api/board"
 import type { WorkspaceVisibility } from "@/types/api/workspace"
 import { z } from "zod"
+import { LABEL_COLOR_KEYS } from "@/lib/label-colors"
 
 /** These repeat laneway-api's `Shared/FieldLimits.cs`. Nothing keeps the two in step. */
 export const NAME_MAX_LENGTH = 100
@@ -8,6 +10,10 @@ export const NAME_MAX_LENGTH = 100
 export const CARD_TITLE_MAX_LENGTH = 500
 
 export const CHECK_ITEM_NAME_MAX_LENGTH = 500
+
+export const CARD_DESCRIPTION_MAX_LENGTH = 10_000
+
+export const LABEL_NAME_MAX_LENGTH = 50
 
 export const nameCopy = {
   empty: "Enter a name.",
@@ -44,6 +50,21 @@ export const createListSchema = z.object({
 
 export const createCardSchema = z.object({
   title: textField(CARD_TITLE_MAX_LENGTH, "Enter a title."),
+})
+
+export const cardTitleSchema = createCardSchema.shape.title
+
+const LABEL_COLOR_VALUES = LABEL_COLOR_KEYS as [LabelColor, ...LabelColor[]]
+
+/** laneway-api takes a label with a color and no name, but not one with neither. */
+export const labelSchema = z.object({
+  name: z.string().trim().max(LABEL_NAME_MAX_LENGTH, {
+    error: nameCopy.tooLong(LABEL_NAME_MAX_LENGTH),
+  }),
+  color: z.enum(LABEL_COLOR_VALUES).or(z.literal("none")),
+}).refine(({ name, color }) => name !== "" || color !== "none", {
+  path: ["name"],
+  error: "Enter a name, or pick a color.",
 })
 
 export const createCheckItemSchema = z.object({

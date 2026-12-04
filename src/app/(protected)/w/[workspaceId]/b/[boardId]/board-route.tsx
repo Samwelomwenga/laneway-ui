@@ -2,8 +2,9 @@
 
 import type { BoardCallbacks } from "@/components/board/board"
 import type { BoardData } from "@/types/board"
-import { redirect, useParams, usePathname } from "next/navigation"
+import { redirect, useParams, usePathname, useRouter } from "next/navigation"
 import { useEffect } from "react"
+import { useCardHistory } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/card-history"
 import { NotFound } from "@/app/(protected)/w/[workspaceId]/home-screen"
 import { ApiErrorNotice } from "@/components/api-error-notice"
 import { BoardScreen } from "@/components/board/board-screen"
@@ -17,7 +18,7 @@ import { rememberWorkspace } from "@/hooks/use-last-workspace"
 import { useArchiveList, useCreateList, useMoveList, useRenameList } from "@/hooks/use-lists"
 import { isMissingOrHidden, SessionEndedError } from "@/lib/api/errors"
 import { mayEditBoard } from "@/lib/members"
-import { boardHref } from "@/lib/routes"
+import { boardHref, cardHref } from "@/lib/routes"
 
 export function BoardRoute() {
   const { workspaceId, boardId } = useParams<{ workspaceId: string, boardId: string }>()
@@ -30,6 +31,8 @@ function failed(error: unknown) {
 
 function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string, boardId: string }>) {
   const pathname = usePathname()
+  const router = useRouter()
+  const cardHistory = useCardHistory()
   const { board, error, refetch } = useBoard(boardId)
   const members = useBoardMembers(boardId)
   const writesFor = useBoardWrites(boardId)
@@ -62,7 +65,10 @@ function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string
       <BoardScreen
         name={board.name}
         lists={board.lists}
-        labels={board.labels}
+        onOpenCard={(cardId) => {
+          cardHistory.markOpenedFromBoard(cardId)
+          router.push(cardHref(workspaceId, boardId, cardId))
+        }}
         viewer={board.viewer}
         {...writesFor(board)}
         members={members.data}

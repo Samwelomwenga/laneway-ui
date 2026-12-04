@@ -1,7 +1,8 @@
 "use client"
 
+import type { LabelColor } from "@/lib/label-colors"
 import type { BoardRole } from "@/lib/members"
-import type { BoardCardData, BoardListData, CheckItem, Viewer } from "@/types/board"
+import type { BoardCardData, BoardLabel, BoardListData, CardEdits, CheckItem, Viewer } from "@/types/board"
 import { useState } from "react"
 import {
   FIXTURE_BOARD_ID,
@@ -14,40 +15,133 @@ import {
 import { AppSidebar } from "@/components/app-shell/app-sidebar"
 import { BoardsGroup } from "@/components/app-shell/boards-group"
 import { BoardScreen } from "@/components/board/board-screen"
+import { cardOpenButton } from "@/components/board/move-motion"
+import { CardDetail } from "@/components/card-detail/card-detail"
 import { SidebarProvider } from "@/components/ui/sidebar"
+import { locateCard, moveListsOf } from "@/lib/board/card-lookup"
 import { moveItem } from "@/lib/board/placement"
-import { withCheckItemCounts } from "@/lib/card-fields"
+import { toCalendarDay, withCheckItemCounts, withDueComplete, withDueDate } from "@/lib/card-fields"
 import { mayEditBoard } from "@/lib/members"
+
+type CardsByList = Record<string, BoardCardData[]>
 
 const cardId = (card: BoardCardData) => card.id
 
-function mapCards(lists: BoardListData[], change: (cards: Record<string, BoardCardData[]>) => Record<string, BoardCardData[]>) {
-  const next = change(Object.fromEntries(lists.map(list => [list.id, list.cards])))
+function cardsByList(lists: BoardListData[]): CardsByList {
+  return Object.fromEntries(lists.map(list => [list.id, list.cards]))
+}
+
+function mapCards(lists: BoardListData[], change: (cards: CardsByList) => CardsByList) {
+  const next = change(cardsByList(lists))
   return lists.map(list => ({ ...list, cards: next[list.id] ?? [] }))
 }
 
-function replaceCard(lists: BoardListData[], next: BoardCardData) {
+function changeEveryCard(lists: BoardListData[], change: (card: BoardCardData) => BoardCardData) {
   return lists.map(list => ({
     ...list,
-    cards: list.cards.map(card => card.id === next.id
-      ? next
-      : card),
+    cards: list.cards.map(change),
   }))
+}
+
+function changeCard(lists: BoardListData[], id: string, change: (card: BoardCardData) => BoardCardData) {
+  return changeEveryCard(lists, card => card.id === id
+    ? change(card)
+    : card)
+}
+
+function newLabel(name: string, color: LabelColor | undefined): BoardLabel {
+  const id = crypto.randomUUID()
+  if (name !== "")
+    return { id, name, color }
+  if (color === undefined)
+    throw new Error("A label needs a name or a color")
+  return { id, color }
 }
 
 export function FixtureBoard({ viewer, initialLists = FIXTURE_LISTS }: Readonly<{ viewer: Viewer, initialLists?: BoardListData[] }>) {
   const [lists, setLists] = useState(initialLists)
+  const [labels, setLabels] = useState(FIXTURE_LABELS)
   const [checkItems, setCheckItems] = useState(FIXTURE_CHECK_ITEMS)
+  const [descriptions, setDescriptions] = useState<Record<string, string>>({})
   const [members, setMembers] = useState(FIXTURE_MEMBERS)
+  const [openCardId, setOpenCardId] = useState<string>()
+  const [detailOpen, setDetailOpen] = useState(false)
+  const editable = mayEditBoard(viewer)
+
+  const located = openCardId === undefined
+    ? undefined
+    : locateCard(lists, openCardId)
 
   function changeCheckItems(id: string, items: CheckItem[]) {
     setCheckItems(current => ({ ...current, [id]: items }))
-    setLists((current) => {
-      const card = current.flatMap(list => list.cards).find(item => item.id === id)
-      return card
-        ? replaceCard(current, withCheckItemCounts(card, items))
-        : current
-    })
+    setLists(current => changeCard(current, id, card => withCheckItemCounts(card, items)))
+  }
+
+  function moveCard(id: string, to: { listId: string, index: number }) {
+    setLists(current => mapCards(current, cards => moveItem(cards, cardId, id, to.listId, to.index)))
+  }
+
+  function relabel(label: BoardLabel) {
+    setLabels(current => current.map(item => item.id === label.id
+      ? label
+      : item))
+    setLists(current => changeEveryCard(current, card => ({
+      ...card,
+      labels: card.labels?.map(item => item.id === label.id
+        ? label
+        : item),
+    })))
+  }
+
+  function deleteLabel(labelId: string) {
+    setLabels(current => current.filter(item => item.id !== labelId))
+    setLists(current => changeEveryCard(current, card => ({
+      ...card,
+      labels: card.labels?.filter(item => item.id !== labelId),
+    })))
+  }
+
+  function cardEdits(id: string): CardEdits {
+    const change = (edit: (card: BoardCardData) => BoardCardData) => setLists(current => changeCard(current, id, edit))
+    return {
+      onRename: title => change(card => ({ ...card, title })),
+      onDescriptionChange: (description) => {
+        setDescriptions(current => ({ ...current, [id]: description }))
+        change(card => ({ ...card, hasDescription: description !== "" }))
+      },
+      onDueChange: date => change(card => withDueDate(card, date, toCalendarDay(new Date()))),
+      onDueCompleteChange: complete => change(card => withDueComplete(card, complete, toCalendarDay(new Date()))),
+      onToggleLabel: (label, on) => change(card => ({
+        ...card,
+        labels: on
+          ? [
+              ...(card.labels ?? []),
+              label,
+            ]
+          : card.labels?.filter(item => item.id !== label.id),
+      })),
+      labelEdits: {
+        onCreate: async ({ name, color }) => {
+          setLabels(current => [
+            ...current,
+            newLabel(name, color),
+          ])
+          return { status: "saved" }
+        },
+        onRename: async (labelId, name) => {
+          const label = labels.find(item => item.id === labelId)
+          if (label) {
+            relabel(name === "" && label.color
+              ? { id: labelId, color: label.color }
+              : { ...label, name })
+          }
+          return { status: "saved" }
+        },
+        onDelete: deleteLabel,
+      },
+      onCheckItemsChange: items => changeCheckItems(id, items),
+      onMove: (card, _from, to) => moveCard(card.id, to),
+    }
   }
 
   function changeRole(memberId: string, role: BoardRole) {
@@ -56,10 +150,9 @@ export function FixtureBoard({ viewer, initialLists = FIXTURE_LISTS }: Readonly<
       : member))
   }
 
-  const writes = mayEditBoard(viewer)
+  const writes = editable
     ? {
-        onMoveCard: (id: string, to: { listId: string, index: number }) =>
-          setLists(current => mapCards(current, cards => moveItem(cards, cardId, id, to.listId, to.index))),
+        onMoveCard: moveCard,
         onMoveList: (id: string, index: number) => setLists((current) => {
           const from = current.findIndex(list => list.id === id)
           const list = current[from]
@@ -87,8 +180,6 @@ export function FixtureBoard({ viewer, initialLists = FIXTURE_LISTS }: Readonly<
             cards: [],
           },
         ]),
-        onUpdateCard: (card: BoardCardData) => setLists(current => replaceCard(current, card)),
-        onChangeCheckItems: changeCheckItems,
       }
     : {}
 
@@ -100,8 +191,10 @@ export function FixtureBoard({ viewer, initialLists = FIXTURE_LISTS }: Readonly<
       <BoardScreen
         name="Fixture board"
         lists={lists}
-        labels={FIXTURE_LABELS}
-        cardDetails={checkItems}
+        onOpenCard={(id) => {
+          setOpenCardId(id)
+          setDetailOpen(true)
+        }}
         viewer={viewer}
         members={members}
         onChangeRole={viewer.role === "admin"
@@ -109,6 +202,21 @@ export function FixtureBoard({ viewer, initialLists = FIXTURE_LISTS }: Readonly<
           : undefined}
         {...writes}
       />
+      {openCardId !== undefined && (
+        <CardDetail
+          open={detailOpen}
+          card={located?.card}
+          description={{ status: "loaded", text: descriptions[openCardId] ?? "" }}
+          checkItems={checkItems[openCardId] ?? []}
+          placement={located?.placement}
+          lists={moveListsOf(lists)}
+          boardLabels={labels}
+          {...(editable && cardEdits(openCardId))}
+          onOpenChange={setDetailOpen}
+          onClosed={() => setOpenCardId(undefined)}
+          finalFocus={() => cardOpenButton(openCardId)}
+        />
+      )}
     </SidebarProvider>
   )
 }

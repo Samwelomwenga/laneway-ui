@@ -11,3 +11,8 @@ export type Label = {
   createdBy: string
   updatedBy: string | null
 }
+
+export type LabelChange = {
+  name: string
+  color: Color | null
+}

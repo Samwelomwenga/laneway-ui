@@ -1,4 +1,5 @@
 import type { Card } from "@/types/api/card"
+import type { Label } from "@/types/api/label"
 import type { List } from "@/types/api/list"
 import type { CachedBoardView, CachedCard, CachedList } from "@/types/board"
 import { estimatePosition, inOrder, POSITION_GAP } from "@/lib/board/placement"
@@ -215,4 +216,85 @@ export function placeList(view: CachedBoardView, listId: string, position: numbe
   return mapLists(view, list => list.id === listId
     ? { ...list, position }
     : list)
+}
+
+type CardFields = Partial<Pick<CachedCard, "title" | "hasDescription" | "dueDate" | "isDueComplete" | "cover">>
+
+function mapCard(view: CachedBoardView, cardId: string, change: (card: CachedCard) => CachedCard): CachedBoardView {
+  return mapLists(view, list => list.cards.some(card => card.id === cardId)
+    ? {
+        ...list,
+        cards: list.cards.map(card => card.id === cardId
+          ? change(card)
+          : card),
+      }
+    : list)
+}
+
+export function findCard(view: CachedBoardView | undefined, cardId: string): CachedCard | undefined {
+  return view?.lists.flatMap(list => list.cards).find(card => card.id === cardId)
+}
+
+export function patchCard(view: CachedBoardView, cardId: string, fields: CardFields): CachedBoardView {
+  return mapCard(view, cardId, card => ({
+    ...card,
+    ...fields,
+  }))
+}
+
+type CardEditFields = Pick<Card, "id" | "title" | "description" | "dueDate" | "isDueComplete">
+
+export function settleCardEdit(view: CachedBoardView, { id, title, description, dueDate, isDueComplete }: CardEditFields): CachedBoardView {
+  return patchCard(view, id, {
+    title,
+    hasDescription: description !== "",
+    dueDate,
+    isDueComplete,
+  })
+}
+
+export function toggleCardLabel(view: CachedBoardView, cardId: string, labelId: string, on: boolean): CachedBoardView {
+  return mapCard(view, cardId, (card) => {
+    const others = card.labelIds.filter(id => id !== labelId)
+    return {
+      ...card,
+      labelIds: on
+        ? [...others, labelId]
+        : others,
+    }
+  })
+}
+
+export function addLabel(view: CachedBoardView, label: Label): CachedBoardView {
+  return {
+    ...view,
+    labels: [
+      ...view.labels.filter(item => item.id !== label.id),
+      label,
+    ],
+  }
+}
+
+export function replaceLabel(view: CachedBoardView, label: Label): CachedBoardView {
+  return {
+    ...view,
+    labels: view.labels.map(item => item.id === label.id
+      ? label
+      : item),
+  }
+}
+
+export function removeLabel(view: CachedBoardView, labelId: string): CachedBoardView {
+  return {
+    ...mapLists(view, list => ({
+      ...list,
+      cards: list.cards.map(card => card.labelIds.includes(labelId)
+        ? {
+            ...card,
+            labelIds: card.labelIds.filter(id => id !== labelId),
+          }
+        : card),
+    })),
+    labels: view.labels.filter(label => label.id !== labelId),
+  }
 }
