@@ -67,6 +67,8 @@ export const labelSchema = z.object({
   error: "Enter a name, or pick a color.",
 })
 
+export const checklistNameSchema = nameField(NAME_MAX_LENGTH)
+
 export const createCheckItemSchema = z.object({
   name: nameField(CHECK_ITEM_NAME_MAX_LENGTH),
 })

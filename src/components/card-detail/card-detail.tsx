@@ -2,16 +2,16 @@
 
 import type { MoveDestination, MoveList } from "@/components/board/move-card-panel"
 import type { Placement } from "@/lib/board/placement"
-import type { BoardCardData, BoardLabel, CardEdits, CheckItem, DescriptionState } from "@/types/board"
+import type { BoardCardData, BoardLabel, CardEdits, ChecklistData, DescriptionState } from "@/types/board"
 import Image from "next/image"
 import { useRef, useState } from "react"
 import { MoveCardPanel } from "@/components/board/move-card-panel"
-import { Checklist } from "@/components/card-detail/checklist"
+import { Checklists } from "@/components/card-detail/checklists"
 import { DescriptionField } from "@/components/card-detail/description-field"
 import { DueDateField } from "@/components/card-detail/due-date-field"
 import { LabelEditor } from "@/components/card-detail/label-editor"
 import { LabelPicker } from "@/components/card-detail/label-picker"
-import { ReadOnlyChecklist, ReadOnlyDueDate, ReadOnlyLabels } from "@/components/card-detail/read-only-fields"
+import { ReadOnlyChecklists, ReadOnlyDueDate, ReadOnlyLabels } from "@/components/card-detail/read-only-fields"
 import { TitleField } from "@/components/card-detail/title-field"
 import { Mascot } from "@/components/mascot"
 import { Button } from "@/components/ui/button"
@@ -22,7 +22,7 @@ type CardDetailProps = Readonly<CardEdits & {
   open: boolean
   card: BoardCardData | undefined
   description: DescriptionState
-  checkItems: CheckItem[]
+  checklists: ChecklistData[]
   placement: Placement | undefined
   lists: MoveList[]
   boardLabels: BoardLabel[]
@@ -89,7 +89,7 @@ type CardSectionsProps = Readonly<Omit<CardDetailProps, "open" | "onOpenChange" 
 function CardSections({
   card,
   description,
-  checkItems,
+  checklists,
   placement,
   lists,
   boardLabels,
@@ -99,7 +99,7 @@ function CardSections({
   onDueCompleteChange,
   onToggleLabel,
   labelEdits,
-  onCheckItemsChange,
+  checklistEdits,
   onMove,
   onChecklistDraggingChange,
 }: CardSectionsProps) {
@@ -158,9 +158,9 @@ function CardSections({
         ? <DueDateField due={card.due} onChange={onDueChange} onCompleteChange={onDueCompleteChange} />
         : <ReadOnlyDueDate due={card.due} />}
       <DescriptionField description={description} onChange={onDescriptionChange} />
-      {onCheckItemsChange
-        ? <Checklist items={checkItems} onChange={onCheckItemsChange} onDraggingChange={onChecklistDraggingChange} />
-        : <ReadOnlyChecklist items={checkItems} />}
+      {checklistEdits
+        ? <Checklists checklists={checklists} edits={checklistEdits} onDraggingChange={onChecklistDraggingChange} />
+        : <ReadOnlyChecklists checklists={checklists} />}
     </>
   )
 }

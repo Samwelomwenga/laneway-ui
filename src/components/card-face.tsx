@@ -14,7 +14,7 @@ import { LabelChip } from "@/components/label-chip"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardFooter, CardTitle } from "@/components/ui/card"
 import { fromCalendarDay } from "@/lib/card-fields"
-import { cn } from "@/lib/utils"
+import { cn, plural } from "@/lib/utils"
 
 export function CardFace({
   card,
@@ -133,13 +133,6 @@ function DueDate({ due }: Readonly<{ due: NonNullable<CardFaceData["due"]> }>) {
   if (due.overdue === true)
     return <MetaItem icon={Calendar03Icon} className="text-destructive" label={`Due ${date}, overdue`} visible={`${date}, overdue`} />
   return <MetaItem icon={Calendar03Icon} label={`Due ${date}`} visible={date} />
-}
-
-function plural(count: number, noun: string) {
-  const suffix = count === 1
-    ? ""
-    : "s"
-  return `${count} ${noun}${suffix}`
 }
 
 function MetaItem({

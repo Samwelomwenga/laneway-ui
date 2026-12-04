@@ -4,7 +4,9 @@ import type { CalendarDay } from "@/lib/card-fields"
 import type { LabelColor } from "@/lib/label-colors"
 import type { BoardRole } from "@/lib/members"
 import type { BoardView, BoardVisibility } from "@/types/api/board"
-import type { BoardCard } from "@/types/api/card"
+import type { BoardCard, CardView } from "@/types/api/card"
+import type { CheckItem as WireCheckItem } from "@/types/api/check-item"
+import type { Checklist } from "@/types/api/checklist"
 import type { BoardList } from "@/types/api/list"
 
 export type BoardSummary = {
@@ -35,9 +37,16 @@ export type CardFaceData = {
   attachments?: number
 }
 
-export type CheckItem = { id: string, name: string, checked: boolean }
-
 type Pending = { pending?: true }
+
+export type CheckItem = Pending & { id: string, name: string, checked: boolean }
+
+export type ChecklistData = Pending & {
+  id: string
+  name: string
+  archived: boolean
+  items: CheckItem[]
+}
 
 export type BoardCardData = CardFaceData & Pending & { id: string }
 
@@ -55,6 +64,12 @@ export type CachedList = Omit<BoardList, "cards"> & Pending & { cards: CachedCar
 export type CachedBoardView = Omit<BoardView, "lists"> & { lists: CachedList[] }
 
 export type BoardSnapshot = { previous: CachedBoardView | undefined }
+
+export type CachedCheckItem = WireCheckItem & Pending
+
+export type CachedChecklist = Omit<Checklist, "checkItems"> & Pending & { checkItems: CachedCheckItem[] }
+
+export type CachedCardView = Omit<CardView, "checklists"> & { checklists: CachedChecklist[] }
 
 export type BoardListMeta = Omit<BoardListData, "cards">
 
@@ -104,6 +119,20 @@ export type LabelEdits = {
   onDelete: (labelId: string) => void
 }
 
+export type ChecklistEdits = {
+  onCreate: (name: string) => void
+  onRename: (checklistId: string, name: string) => void
+  onMove: (checklistId: string, index: number) => void
+  onArchive: (checklistId: string) => void
+  onRestore: (checklistId: string) => void
+  onDelete: (checklistId: string) => void
+  onCreateItem: (checklistId: string, name: string) => void
+  onToggleItem: (itemId: string, checked: boolean) => void
+  onRenameItem: (itemId: string, name: string) => void
+  onMoveItem: (itemId: string, checklistId: string, index: number) => void
+  onDeleteItem: (itemId: string) => void
+}
+
 export type CardEdits = {
   onRename?: (title: string) => void
   onDescriptionChange?: (description: string) => void
@@ -111,6 +140,6 @@ export type CardEdits = {
   onDueCompleteChange?: (complete: boolean) => void
   onToggleLabel?: (label: BoardLabel, on: boolean) => void
   labelEdits?: LabelEdits
-  onCheckItemsChange?: (items: CheckItem[]) => void
+  checklistEdits?: ChecklistEdits
   onMove?: (card: BoardCardData, from: Placement, to: MoveDestination) => void
 }

@@ -12,3 +12,5 @@ export type Checklist = {
   createdBy: string
   updatedBy: string | null
 }
+
+export type ChecklistName = { name: string }

@@ -1,4 +1,4 @@
-import type { BoardLabel, CardFaceData, CheckItem } from "@/types/board"
+import type { BoardLabel, CardFaceData, CheckItem, ChecklistData } from "@/types/board"
 import { Calendar03Icon, Tick02Icon } from "@hugeicons/core-free-icons"
 import { useId } from "react"
 import { Icon } from "@/components/icon"
@@ -54,14 +54,18 @@ export function ReadOnlyDueDate({ due }: Readonly<{ due: CardFaceData["due"] }>)
   )
 }
 
-export function ReadOnlyChecklist({ items }: Readonly<{ items: CheckItem[] }>) {
-  if (items.length === 0)
-    return null
+export function ReadOnlyChecklists({ checklists }: Readonly<{ checklists: ChecklistData[] }>) {
+  return checklists
+    .filter(checklist => !checklist.archived)
+    .map(checklist => <ReadOnlyChecklist key={checklist.id} name={checklist.name} items={checklist.items} />)
+}
+
+function ReadOnlyChecklist({ name, items }: Readonly<{ name: string, items: CheckItem[] }>) {
   const checked = items.filter(item => item.checked).length
   return (
     <ReadOnlySection
-      heading="Checklist"
-      aside={(
+      heading={name}
+      aside={items.length > 0 && (
         <p className={cn("text-meta text-muted-foreground", checked === items.length && "text-success")}>
           {`${checked} of ${items.length} checked`}
         </p>

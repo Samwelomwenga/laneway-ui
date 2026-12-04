@@ -87,6 +87,7 @@ export type Seeder = Readonly<{
   card: (listId: string, card: NewCard) => Promise<string>
   label: (boardId: string, label: { name?: string, color?: LabelColor }) => Promise<string>
   checklist: (cardId: string, name: string, items: [name: string, checked: boolean][]) => Promise<string>
+  archiveChecklist: (checklistId: string) => Promise<void>
   boardMember: (boardId: string, username: string, role: BoardRole) => Promise<{ userId: string }>
   boardRole: (boardId: string, userId: string, role: BoardRole) => Promise<void>
   workspaceMember: (workspaceId: string, username: string) => Promise<{ userId: string }>
@@ -114,6 +115,15 @@ function seeder(cookie: string, clientIp: string): Seeder {
         await create(`/api/v1/checklists/${checklistId}/check-items`, { name: itemName, isChecked }, `check item ${itemName}`)
       }
       return checklistId
+    },
+    archiveChecklist: async (checklistId) => {
+      const response = await callAsProxy(`/api/v1/checklists/${checklistId}/archived`, {
+        clientIp,
+        cookie,
+        method: "PUT",
+        body: { value: true },
+      })
+      expect(response.ok, "archiving the checklist failed").toBe(true)
     },
     archiveBoard: async (boardId) => {
       const response = await callAsProxy(`/api/v1/boards/${boardId}/archived`, {

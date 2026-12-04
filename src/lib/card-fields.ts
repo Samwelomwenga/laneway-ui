@@ -1,7 +1,8 @@
-import type { BoardCardData, CheckItem } from "@/types/board"
+import type { BoardCardData, ChecklistData } from "@/types/board"
 import { format, parseISO } from "date-fns"
 
-export function withCheckItemCounts(card: BoardCardData, checkItems: readonly CheckItem[]): BoardCardData {
+export function withCheckItemCounts(card: BoardCardData, checklists: readonly ChecklistData[]): BoardCardData {
+  const checkItems = checklists.filter(checklist => !checklist.archived).flatMap(checklist => checklist.items)
   return {
     ...card,
     checkItemCount: checkItems.length,

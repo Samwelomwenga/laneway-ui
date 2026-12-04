@@ -1,5 +1,5 @@
 import type { SidebarBoard } from "@/components/app-shell/boards-group"
-import type { BoardCardData, BoardLabel, BoardListData, BoardMember, CheckItem, Viewer } from "@/types/board"
+import type { BoardCardData, BoardLabel, BoardListData, BoardMember, ChecklistData, Viewer } from "@/types/board"
 import { withCheckItemCounts } from "@/lib/card-fields"
 
 const LABELS = {
@@ -18,39 +18,91 @@ const LABELS = {
 
 export const FIXTURE_LABELS: BoardLabel[] = Object.values(LABELS)
 
-const CHECK_ITEMS: Record<string, [name: string, checked: boolean][]> = {
+type FixtureChecklist = { name: string, archived?: boolean, items: [name: string, checked: boolean][] }
+
+const CHECKLISTS: Record<string, FixtureChecklist[]> = {
   "card-5": [
-    ["Board navigation", true],
-    ["Card detail", true],
-    ["Moving cards", false],
-    ["Command palette", false],
-    ["Members panel", false],
+    {
+      name: "Screens",
+      items: [
+        ["Board navigation", true],
+        ["Card detail", true],
+        ["Moving cards", false],
+      ],
+    },
+    {
+      name: "Panels",
+      items: [
+        ["Command palette", false],
+        ["Members panel", false],
+      ],
+    },
+    {
+      name: "First pass",
+      archived: true,
+      items: [
+        ["Static mockups", true],
+        ["Click-through", false],
+      ],
+    },
   ],
   "card-10": [
-    ["Dark tokens", true],
-    ["Dark shadows", true],
-    ["Theme switcher", true],
-    ["Contrast pass", true],
+    {
+      name: "Tokens",
+      items: [
+        ["Dark tokens", true],
+        ["Dark shadows", true],
+      ],
+    },
+    {
+      name: "Ship",
+      items: [
+        ["Theme switcher", true],
+        ["Contrast pass", true],
+      ],
+    },
   ],
   "card-12": [
-    ["Light tints", true],
-    ["Dark tints", true],
-    ["Swatch edges", true],
-    ["List counts", false],
-    ["Cover rings", false],
-    ["Label picker swatches", false],
+    {
+      name: "Tints",
+      items: [
+        ["Light tints", true],
+        ["Dark tints", true],
+        ["Swatch edges", true],
+      ],
+    },
+    {
+      name: "Where they show",
+      items: [
+        ["List counts", false],
+        ["Cover rings", false],
+        ["Label picker swatches", false],
+      ],
+    },
+    {
+      name: "Empty for now",
+      items: [],
+    },
   ],
 }
 
-export const FIXTURE_CHECK_ITEMS: Record<string, CheckItem[]> = Object.fromEntries(
-  Object.entries(CHECK_ITEMS).map(([cardId, items]) => [
+export const FIXTURE_CHECKLISTS: Record<string, ChecklistData[]> = Object.fromEntries(
+  Object.entries(CHECKLISTS).map(([cardId, checklists]) => [
     cardId,
-    items.map(([name, checked], index) => ({ id: `${cardId}-item-${index + 1}`, name, checked })),
+    checklists.map(({ name, archived = false, items }, listIndex) => {
+      const id = `${cardId}-checklist-${listIndex + 1}`
+      return {
+        id,
+        name,
+        archived,
+        items: items.map(([itemName, checked], index) => ({ id: `${id}-item-${index + 1}`, name: itemName, checked })),
+      }
+    }),
   ]),
 )
 
 function checklist(card: BoardCardData) {
-  return withCheckItemCounts(card, FIXTURE_CHECK_ITEMS[card.id] ?? [])
+  return withCheckItemCounts(card, FIXTURE_CHECKLISTS[card.id] ?? [])
 }
 
 export const FIXTURE_LISTS: BoardListData[] = [

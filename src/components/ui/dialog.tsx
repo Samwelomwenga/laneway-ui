@@ -17,7 +17,7 @@ function DialogContent({ className, closeClassName, children, ...props }: Readon
         data-slot="dialog-overlay"
         className="fixed inset-0 z-50 bg-foreground/20 transition-opacity duration-(--duration-base) ease-linear data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:opacity-0 motion-reduce:duration-(--duration-fast) motion-reduce:data-ending-style:duration-(--duration-fast)"
       />
-      <DialogPrimitive.Viewport className="fixed inset-0 z-50 grid place-items-center sm:overflow-y-auto sm:p-4">
+      <DialogPrimitive.Viewport className="fixed inset-0 z-50 grid place-items-center-safe sm:overflow-y-auto sm:p-4">
         <DialogPrimitive.Popup
           data-slot="dialog-content"
           className={cn(

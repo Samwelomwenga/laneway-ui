@@ -1,7 +1,7 @@
 "use client"
 
 import type { Placement } from "@/lib/board/placement"
-import type { BoardCardData, BoardData, CardEdits, DescriptionState, LabelEdits } from "@/types/board"
+import type { BoardCardData, BoardData, CardEdits, ChecklistEdits, DescriptionState, LabelEdits } from "@/types/board"
 import { useQuery } from "@tanstack/react-query"
 import { useParams, useRouter } from "next/navigation"
 import { useState } from "react"
@@ -11,6 +11,7 @@ import { CardDetail } from "@/components/card-detail/card-detail"
 import { useToastManager } from "@/components/ui/toast"
 import { useBoard } from "@/hooks/use-boards"
 import { useCardBody, useMoveCard, useToggleCardLabel, useUpdateCard } from "@/hooks/use-cards"
+import { useCreateCheckItem, useCreateChecklist, useDeleteCheckItem, useDeleteChecklist, useMoveCheckItem, useMoveChecklist, useRenameCheckItem, useRenameChecklist, useSetChecklistArchived, useToggleCheckItem } from "@/hooks/use-checklists"
 import { duplicateLabelRefusal, useCreateLabel, useDeleteLabel, useRenameLabel } from "@/hooks/use-labels"
 import { profileQueries } from "@/hooks/use-profile"
 import { isMissingOrHidden, SessionEndedError } from "@/lib/api/errors"
@@ -59,7 +60,7 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
         ? undefined
         : located.card}
       description={descriptionState(body)}
-      checkItems={body.data?.checkItems ?? []}
+      checklists={body.data?.checklists ?? []}
       placement={located?.placement}
       lists={moveListsOf(board.lists)}
       boardLabels={board.labels}
@@ -100,6 +101,7 @@ function useCardWrites(boardId: string, cardId: string) {
   const createLabel = useCreateLabel(boardId)
   const renameLabel = useRenameLabel(boardId)
   const deleteLabel = useDeleteLabel(boardId)
+  const checklistEdits = useChecklistEdits(boardId, cardId)
   const toastManager = useToastManager()
 
   return (board: BoardData, card: BoardCardData): CardEdits => {
@@ -173,6 +175,7 @@ function useCardWrites(boardId: string, cardId: string) {
         cardTitle,
       }),
       labelEdits,
+      checklistEdits,
       onMove: (_card, from, to) => {
         const total = to.listId === from.listId
           ? from.total
@@ -191,5 +194,22 @@ function useCardWrites(boardId: string, cardId: string) {
         })
       },
     }
+  }
+}
+
+function useChecklistEdits(boardId: string, cardId: string): ChecklistEdits {
+  const setArchived = useSetChecklistArchived(boardId, cardId)
+  return {
+    onCreate: useCreateChecklist(boardId, cardId),
+    onRename: useRenameChecklist(boardId, cardId),
+    onMove: useMoveChecklist(boardId, cardId),
+    onArchive: checklistId => setArchived(checklistId, true),
+    onRestore: checklistId => setArchived(checklistId, false),
+    onDelete: useDeleteChecklist(boardId, cardId),
+    onCreateItem: useCreateCheckItem(boardId, cardId),
+    onToggleItem: useToggleCheckItem(boardId, cardId),
+    onRenameItem: useRenameCheckItem(boardId, cardId),
+    onMoveItem: useMoveCheckItem(boardId, cardId),
+    onDeleteItem: useDeleteCheckItem(boardId, cardId),
   }
 }

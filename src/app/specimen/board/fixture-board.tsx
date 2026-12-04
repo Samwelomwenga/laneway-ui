@@ -2,12 +2,12 @@
 
 import type { LabelColor } from "@/lib/label-colors"
 import type { BoardRole } from "@/lib/members"
-import type { BoardCardData, BoardLabel, BoardListData, CardEdits, CheckItem, Viewer } from "@/types/board"
+import type { BoardCardData, BoardLabel, BoardListData, CardEdits, ChecklistData, ChecklistEdits, Viewer } from "@/types/board"
 import { useState } from "react"
 import {
   FIXTURE_BOARD_ID,
   FIXTURE_BOARDS,
-  FIXTURE_CHECK_ITEMS,
+  FIXTURE_CHECKLISTS,
   FIXTURE_LABELS,
   FIXTURE_LISTS,
   FIXTURE_MEMBERS,
@@ -61,7 +61,7 @@ function newLabel(name: string, color: LabelColor | undefined): BoardLabel {
 export function FixtureBoard({ viewer, initialLists = FIXTURE_LISTS }: Readonly<{ viewer: Viewer, initialLists?: BoardListData[] }>) {
   const [lists, setLists] = useState(initialLists)
   const [labels, setLabels] = useState(FIXTURE_LABELS)
-  const [checkItems, setCheckItems] = useState(FIXTURE_CHECK_ITEMS)
+  const [checklists, setChecklists] = useState(FIXTURE_CHECKLISTS)
   const [descriptions, setDescriptions] = useState<Record<string, string>>({})
   const [members, setMembers] = useState(FIXTURE_MEMBERS)
   const [openCardId, setOpenCardId] = useState<string>()
@@ -72,9 +72,10 @@ export function FixtureBoard({ viewer, initialLists = FIXTURE_LISTS }: Readonly<
     ? undefined
     : locateCard(lists, openCardId)
 
-  function changeCheckItems(id: string, items: CheckItem[]) {
-    setCheckItems(current => ({ ...current, [id]: items }))
-    setLists(current => changeCard(current, id, card => withCheckItemCounts(card, items)))
+  function changeChecklists(id: string, update: (checklists: ChecklistData[]) => ChecklistData[]) {
+    const next = update(checklists[id] ?? [])
+    setChecklists(current => ({ ...current, [id]: next }))
+    setLists(current => changeCard(current, id, card => withCheckItemCounts(card, next)))
   }
 
   function moveCard(id: string, to: { listId: string, index: number }) {
@@ -139,7 +140,7 @@ export function FixtureBoard({ viewer, initialLists = FIXTURE_LISTS }: Readonly<
         },
         onDelete: deleteLabel,
       },
-      onCheckItemsChange: items => changeCheckItems(id, items),
+      checklistEdits: fixtureChecklistEdits(update => changeChecklists(id, update)),
       onMove: (card, _from, to) => moveCard(card.id, to),
     }
   }
@@ -207,7 +208,7 @@ export function FixtureBoard({ viewer, initialLists = FIXTURE_LISTS }: Readonly<
           open={detailOpen}
           card={located?.card}
           description={{ status: "loaded", text: descriptions[openCardId] ?? "" }}
-          checkItems={checkItems[openCardId] ?? []}
+          checklists={checklists[openCardId] ?? []}
           placement={located?.placement}
           lists={moveListsOf(lists)}
           boardLabels={labels}
@@ -219,4 +220,77 @@ export function FixtureBoard({ viewer, initialLists = FIXTURE_LISTS }: Readonly<
       )}
     </SidebarProvider>
   )
+}
+
+function checkItemId(item: ChecklistData["items"][number]) {
+  return item.id
+}
+
+type ChecklistsUpdate = (update: (checklists: ChecklistData[]) => ChecklistData[]) => void
+
+function fixtureChecklistEdits(change: ChecklistsUpdate): ChecklistEdits {
+  const mapChecklist = (checklistId: string, edit: (checklist: ChecklistData) => ChecklistData) =>
+    change(current => current.map(checklist => checklist.id === checklistId
+      ? edit(checklist)
+      : checklist))
+  const mapItems = (edit: (items: ChecklistData["items"]) => ChecklistData["items"]) =>
+    change(current => current.map(checklist => ({
+      ...checklist,
+      items: edit(checklist.items),
+    })))
+  const moveOpen = (checklistId: string, index: number) => change((current) => {
+    const open = current.filter(checklist => !checklist.archived)
+    const moving = open.find(checklist => checklist.id === checklistId)
+    if (!moving)
+      return current
+    return [
+      ...open.filter(checklist => checklist.id !== checklistId).toSpliced(index, 0, moving),
+      ...current.filter(checklist => checklist.archived),
+    ]
+  })
+
+  return {
+    onCreate: name => change(current => [
+      ...current,
+      {
+        id: crypto.randomUUID(),
+        name,
+        archived: false,
+        items: [],
+      },
+    ]),
+    onRename: (checklistId, name) => mapChecklist(checklistId, checklist => ({ ...checklist, name })),
+    onMove: moveOpen,
+    onArchive: checklistId => mapChecklist(checklistId, checklist => ({ ...checklist, archived: true })),
+    onRestore: checklistId => mapChecklist(checklistId, checklist => ({ ...checklist, archived: false })),
+    onDelete: checklistId => change(current => current.filter(checklist => checklist.id !== checklistId)),
+    onCreateItem: (checklistId, name) => mapChecklist(checklistId, checklist => ({
+      ...checklist,
+      items: [
+        ...checklist.items,
+        {
+          id: crypto.randomUUID(),
+          name,
+          checked: false,
+        },
+      ],
+    })),
+    onToggleItem: (itemId, checked) => mapItems(items => items.map(item => item.id === itemId
+      ? { ...item, checked }
+      : item)),
+    onRenameItem: (itemId, name) => mapItems(items => items.map(item => item.id === itemId
+      ? { ...item, name }
+      : item)),
+    onMoveItem: (itemId, checklistId, index) => change((current) => {
+      const moved = moveItem(
+        Object.fromEntries(current.map(checklist => [checklist.id, checklist.items])),
+        checkItemId,
+        itemId,
+        checklistId,
+        index,
+      )
+      return current.map(checklist => ({ ...checklist, items: moved[checklist.id] ?? [] }))
+    }),
+    onDeleteItem: itemId => mapItems(items => items.filter(item => item.id !== itemId)),
+  }
 }
