@@ -78,8 +78,10 @@ test("two new checklists take items, and the face badge counts both", async ({ p
   const launch = checklist(page, "Launch")
   await addItem(launch, "Flip the flag")
   const toggles = replies(page, 2, "PUT", /\/checked$/)
-  await design.getByRole("checkbox", { name: "Sketch the screen" }).check()
-  await launch.getByRole("checkbox", { name: "Flip the flag" }).check()
+  await design.getByRole("checkbox", { name: "Sketch the screen" }).click()
+  await expect(design.getByRole("checkbox", { name: "Sketch the screen" })).toBeChecked()
+  await launch.getByRole("checkbox", { name: "Flip the flag" }).click()
+  await expect(launch.getByRole("checkbox", { name: "Flip the flag" })).toBeChecked()
   await expect(design.getByText("1 of 2 checked")).toBeVisible()
   await toggles
 
