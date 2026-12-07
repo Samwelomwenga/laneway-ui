@@ -2,7 +2,7 @@
 
 import type { LabelColor } from "@/lib/label-colors"
 import type { BoardRole } from "@/lib/members"
-import type { BoardCardData, BoardLabel, BoardListData, CardEdits, ChecklistData, ChecklistEdits, Viewer } from "@/types/board"
+import type { BoardCardData, BoardLabel, BoardListData, BoardMember, CardEdits, ChecklistData, ChecklistEdits, MemberEdits, Viewer } from "@/types/board"
 import { useState } from "react"
 import {
   FIXTURE_BOARD_ID,
@@ -145,11 +145,20 @@ export function FixtureBoard({ viewer, initialLists = FIXTURE_LISTS }: Readonly<
     }
   }
 
-  function changeRole(memberId: string, role: BoardRole) {
-    setMembers(current => current.map(member => member.id === memberId
-      ? { ...member, role }
-      : member))
-  }
+  const memberEdits: MemberEdits | undefined = viewer.role === "admin"
+    ? {
+        onChangeRole: async ({ id }: BoardMember, role: BoardRole) => {
+          setMembers(current => current.map(member => member.id === id
+            ? { ...member, role }
+            : member))
+          return { status: "saved" } as const
+        },
+        onRemove: async ({ id }: BoardMember) => {
+          setMembers(current => current.filter(member => member.id !== id))
+          return { status: "saved" } as const
+        },
+      }
+    : undefined
 
   const writes = editable
     ? {
@@ -198,9 +207,7 @@ export function FixtureBoard({ viewer, initialLists = FIXTURE_LISTS }: Readonly<
         }}
         viewer={viewer}
         members={members}
-        onChangeRole={viewer.role === "admin"
-          ? changeRole
-          : undefined}
+        memberEdits={memberEdits}
         {...writes}
       />
       {openCardId !== undefined && (

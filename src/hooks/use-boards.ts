@@ -30,7 +30,7 @@ const boardQueries = {
 
 const toTimeContext = ({ id, timeZone }: Profile) => ({ userId: id, timeZone })
 
-async function invalidateWorkspaceBoards(queryClient: QueryClient, workspaceId: string): Promise<void> {
+export async function invalidateWorkspaceBoards(queryClient: QueryClient, workspaceId: string): Promise<void> {
   await queryClient.invalidateQueries({
     queryKey: boardKeys.infinite({ workspaceId }),
   })

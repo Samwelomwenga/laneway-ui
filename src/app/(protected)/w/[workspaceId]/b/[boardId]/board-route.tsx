@@ -1,7 +1,7 @@
 "use client"
 
 import type { BoardCallbacks } from "@/components/board/board"
-import type { BoardData } from "@/types/board"
+import type { BoardData, MemberEdits, MemberWrite } from "@/types/board"
 import { redirect, useParams, usePathname, useRouter } from "next/navigation"
 import { useEffect } from "react"
 import { useCardHistory } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/card-history"
@@ -11,7 +11,7 @@ import { BoardScreen } from "@/components/board/board-screen"
 import { Button } from "@/components/ui/button"
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { Skeleton } from "@/components/ui/skeleton"
-import { useBoardMembers } from "@/hooks/use-board-members"
+import { lastAdminRefusal, useBoardMembers, useChangeMemberRole, useLeaveBoard, useRemoveBoardMember } from "@/hooks/use-board-members"
 import { useBoard } from "@/hooks/use-boards"
 import { useArchiveCard, useCreateCard, useMoveCard } from "@/hooks/use-cards"
 import { rememberWorkspace } from "@/hooks/use-last-workspace"
@@ -36,6 +36,7 @@ function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string
   const { board, error, refetch } = useBoard(boardId)
   const members = useBoardMembers(boardId)
   const writesFor = useBoardWrites(boardId)
+  const memberEditsFor = useMemberWrites(workspaceId, boardId)
   if (isMissingOrHidden(error)) {
     return (
       <SidebarInset>
@@ -72,6 +73,8 @@ function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string
         viewer={board.viewer}
         {...writesFor(board)}
         members={members.data}
+        allMembersLoaded={!members.hasNextPage}
+        memberEdits={memberEditsFor(board)}
         membersNotice={failed(members.error) && (
           <p role="alert" className="text-meta text-destructive">
             Couldn't load the members.
@@ -128,6 +131,43 @@ function useBoardWrites(boardId: string) {
         index,
       }),
     }
+  }
+}
+
+async function memberWrite(write: Promise<unknown>): MemberWrite {
+  try {
+    await write
+    return { status: "saved" }
+  }
+  catch (error) {
+    const message = lastAdminRefusal(error)
+    return message === undefined
+      ? { status: "failed" }
+      : { status: "refused", message }
+  }
+}
+
+function useMemberWrites(workspaceId: string, boardId: string) {
+  const changeRole = useChangeMemberRole(boardId)
+  const remove = useRemoveBoardMember(boardId)
+  const leave = useLeaveBoard(workspaceId, boardId)
+
+  return ({ viewer }: BoardData): MemberEdits => {
+    const ref = ({ id, fullName }: { id: string, fullName: string }) => ({ memberId: id, fullName })
+    const onLeave: MemberEdits["onLeave"] = async () => memberWrite(leave.mutateAsync(viewer.userId))
+    if (viewer.role === "admin") {
+      return {
+        onChangeRole: async (member, role) => memberWrite(changeRole.mutateAsync({
+          ...ref(member),
+          role,
+        })),
+        onRemove: async member => memberWrite(remove.mutateAsync(ref(member))),
+        onLeave,
+      }
+    }
+    return viewer.role === "normal"
+      ? { onLeave }
+      : {}
   }
 }
 

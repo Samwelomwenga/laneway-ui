@@ -1,8 +1,7 @@
 "use client"
 
 import type { BoardCallbacks } from "@/components/board/board"
-import type { BoardRole } from "@/lib/members"
-import type { BoardListData, BoardMember, Viewer } from "@/types/board"
+import type { BoardListData, BoardMember, MemberEdits, Viewer } from "@/types/board"
 import { Share08Icon } from "@hugeicons/core-free-icons"
 import { useRef, useState } from "react"
 import { Board } from "@/components/board/board"
@@ -15,16 +14,17 @@ import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { boardAdmins, mayAddMembers, mayEditBoard } from "@/lib/members"
 
 type BoardScreenProps = Readonly<BoardCallbacks & {
+  memberEdits?: MemberEdits
+  allMembersLoaded?: boolean
   name: string
   lists: BoardListData[]
   onOpenCard?: (cardId: string) => void
   viewer: Viewer
   members: BoardMember[] | undefined
   membersNotice?: React.ReactNode
-  onChangeRole?: (memberId: string, role: BoardRole) => void
 }>
 
-export function BoardScreen({ name, viewer, members, membersNotice, onChangeRole, ...board }: BoardScreenProps) {
+export function BoardScreen({ name, viewer, members, membersNotice, memberEdits, allMembersLoaded = true, ...board }: BoardScreenProps) {
   const [panelOpen, setPanelOpen] = useState(false)
   const [noteDismissed, setNoteDismissed] = useState(false)
   const panelSlotRef = useRef<HTMLDivElement>(null)
@@ -68,10 +68,11 @@ export function BoardScreen({ name, viewer, members, membersNotice, onChangeRole
         <MembersPanel
           open={panelOpen}
           members={members}
+          allMembersLoaded={allMembersLoaded}
           viewer={viewer}
           panelSlot={panelSlotRef}
           onOpenChange={setPanelOpen}
-          onChangeRole={onChangeRole}
+          {...memberEdits}
         />
       )}
     </SidebarInset>

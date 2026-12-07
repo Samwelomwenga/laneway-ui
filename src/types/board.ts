@@ -1,3 +1,4 @@
+import type { InfiniteData } from "@tanstack/react-query"
 import type { MoveDestination } from "@/components/board/move-card-panel"
 import type { Placement } from "@/lib/board/placement"
 import type { CalendarDay } from "@/lib/card-fields"
@@ -8,6 +9,8 @@ import type { BoardCard, CardView } from "@/types/api/card"
 import type { CheckItem as WireCheckItem } from "@/types/api/check-item"
 import type { Checklist } from "@/types/api/checklist"
 import type { BoardList } from "@/types/api/list"
+import type { BoardMember as WireBoardMember } from "@/types/api/membership"
+import type { PagedResponse } from "@/types/api/paging"
 
 export type BoardSummary = {
   id: string
@@ -65,6 +68,10 @@ export type CachedBoardView = Omit<BoardView, "lists"> & { lists: CachedList[] }
 
 export type BoardSnapshot = { previous: CachedBoardView | undefined }
 
+export type MemberPages = InfiniteData<PagedResponse<WireBoardMember>>
+
+export type MembersSnapshot = { previous: MemberPages | undefined }
+
 export type CachedCheckItem = WireCheckItem & Pending
 
 export type CachedChecklist = Omit<Checklist, "checkItems"> & Pending & { checkItems: CachedCheckItem[] }
@@ -98,6 +105,18 @@ export type BoardData = {
   lists: BoardListData[]
   labels: BoardLabel[]
   viewer: Viewer
+}
+
+export type MemberWrite = Promise<
+  | { status: "saved" }
+  | { status: "refused", message: string }
+  | { status: "failed" }
+>
+
+export type MemberEdits = {
+  onChangeRole?: (member: BoardMember, role: BoardRole) => MemberWrite
+  onRemove?: (member: BoardMember) => MemberWrite
+  onLeave?: () => MemberWrite
 }
 
 export type LabelRefusal = { field: "name" | "color", message: string }

@@ -1,4 +1,4 @@
-type BoardRole = "Admin" | "Normal" | "Observer"
+export type BoardRole = "Admin" | "Normal" | "Observer"
 
 /** A board role, or `None` for someone who reads the board without being on it. */
 export type Role = BoardRole | "None"
