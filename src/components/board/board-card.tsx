@@ -1,8 +1,9 @@
 "use client"
 
-import type { BoardCardData } from "@/components/board/board-types"
+import type { BoardCardData } from "@/types/board"
 import { DragDropVerticalIcon } from "@hugeicons/core-free-icons"
 import { useRef } from "react"
+import { focusSiblingControl } from "@/components/board/move-motion"
 import { CardFace, CardMenuButton } from "@/components/card-face"
 import { Icon } from "@/components/icon"
 import { KanbanItem, KanbanItemHandle } from "@/components/reui/kanban"
@@ -12,15 +13,26 @@ import { useToastManager } from "@/components/ui/toast"
 
 type BoardCardProps = Readonly<{
   card: BoardCardData
-  readOnly: boolean
-  onOpen: (card: BoardCardData) => void
-  onMove: (card: BoardCardData, anchor: HTMLElement | null) => void
+  onOpen?: (card: BoardCardData) => void
+  onMove?: (card: BoardCardData, anchor: HTMLElement | null) => void
+  onArchive?: () => void
 }>
 
-export function BoardCard({ card, readOnly, onOpen, onMove }: BoardCardProps) {
+export function BoardCard({ card, ...actions }: BoardCardProps) {
+  if (card.pending) {
+    return (
+      <KanbanItem value={card.id} disabled aria-busy className="pointer-events-none rounded-card">
+        <CardFace card={card} menu={false} />
+      </KanbanItem>
+    )
+  }
+  return <SettledCard card={card} {...actions} />
+}
+
+function SettledCard({ card, onOpen, onMove, onArchive }: BoardCardProps) {
   const toastManager = useToastManager()
   const menuButtonRef = useRef<HTMLButtonElement>(null)
-  const pendingActionRef = useRef<"open" | "move">(undefined)
+  const pendingActionRef = useRef<"open" | "move" | "archive">(undefined)
 
   function runActionOnceClosed(open: boolean) {
     const action = pendingActionRef.current
@@ -28,14 +40,23 @@ export function BoardCard({ card, readOnly, onOpen, onMove }: BoardCardProps) {
       return
     pendingActionRef.current = undefined
     if (action === "open")
-      onOpen(card)
+      onOpen?.(card)
+    else if (action === "move")
+      onMove?.(card, menuButtonRef.current)
     else
-      onMove(card, menuButtonRef.current)
+      archive()
+  }
+
+  function archive() {
+    const item = menuButtonRef.current?.closest("[data-slot=kanban-item]")
+    if (!focusSiblingControl(item, "[data-card-menu]"))
+      item?.closest("section")?.querySelector<HTMLElement>("header button")?.focus()
+    onArchive?.()
   }
 
   async function copyLink() {
-    const link = new URL(location.pathname, location.origin)
-    link.searchParams.set("card", card.id)
+    const boardPath = location.pathname.replace(/\/c\/[^/]+$/, "")
+    const link = new URL(`${boardPath}/c/${encodeURIComponent(card.id)}`, location.origin)
     try {
       await navigator.clipboard.writeText(link.href)
       toastManager.add({ title: `Copied the link to ${card.title}.` })
@@ -47,15 +68,17 @@ export function BoardCard({ card, readOnly, onOpen, onMove }: BoardCardProps) {
 
   const menuItems = (
     <>
-      <DropdownMenuItem
-        onClick={() => {
-          pendingActionRef.current = "open"
-        }}
-      >
-        Open card
-      </DropdownMenuItem>
+      {onOpen && (
+        <DropdownMenuItem
+          onClick={() => {
+            pendingActionRef.current = "open"
+          }}
+        >
+          Open card
+        </DropdownMenuItem>
+      )}
       <DropdownMenuItem onClick={() => void copyLink()}>Copy link</DropdownMenuItem>
-      {!readOnly && (
+      {onMove && (
         <DropdownMenuItem
           onClick={() => {
             pendingActionRef.current = "move"
@@ -64,13 +87,22 @@ export function BoardCard({ card, readOnly, onOpen, onMove }: BoardCardProps) {
           Move…
         </DropdownMenuItem>
       )}
+      {onArchive && (
+        <DropdownMenuItem
+          onClick={() => {
+            pendingActionRef.current = "archive"
+          }}
+        >
+          Archive
+        </DropdownMenuItem>
+      )}
     </>
   )
 
   return (
     <KanbanItem
       value={card.id}
-      disabled={readOnly}
+      disabled={!onMove}
       className="rounded-card data-[dragging=true]:bg-foreground/9 data-[dragging=true]:*:opacity-0"
     >
       <ContextMenu onOpenChangeComplete={runActionOnceClosed}>
@@ -78,8 +110,8 @@ export function BoardCard({ card, readOnly, onOpen, onMove }: BoardCardProps) {
           <KanbanItemHandle input="pointer" cursor={false}>
             <CardFace
               card={card}
-              onOpen={() => onOpen(card)}
-              grip={!readOnly && <CardGrip title={card.title} />}
+              onOpen={onOpen && (() => onOpen(card))}
+              grip={onMove && <CardGrip title={card.title} />}
               menu={(
                 <DropdownMenu onOpenChangeComplete={runActionOnceClosed}>
                   <DropdownMenuTrigger

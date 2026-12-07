@@ -1,60 +1,85 @@
 "use client"
 
+import { zodResolver } from "@hookform/resolvers/zod"
 import { Cancel01Icon } from "@hugeicons/core-free-icons"
-import { useState } from "react"
+import { useEffect, useId } from "react"
+import { useController, useForm } from "react-hook-form"
+import { z } from "zod"
 import { Icon } from "@/components/icon"
 import { Button } from "@/components/ui/button"
+import { FieldError } from "@/components/ui/field"
 
 export function InlineComposer({
   label,
   placeholder,
   submitLabel,
+  schema,
+  maxLength,
   onSubmit,
   onCancel,
 }: Readonly<{
   label: string
   placeholder: string
   submitLabel: string
+  schema: z.ZodType<string, string>
+  maxLength: number
   onSubmit: (text: string) => void
   onCancel: () => void
 }>) {
-  const [text, setText] = useState("")
+  const errorId = useId()
+  const form = useForm({
+    resolver: zodResolver(z.object({ text: schema })),
+    defaultValues: { text: "" },
+  })
+  const { setFocus } = form
+  const { field, fieldState } = useController({ control: form.control, name: "text" })
+  const error = fieldState.error?.message
 
-  function submit() {
-    const trimmed = text.trim()
-    if (trimmed === "")
-      return
-    onSubmit(trimmed)
-    setText("")
-  }
+  useEffect(() => {
+    setFocus("text")
+  }, [setFocus])
+
+  const submit = form.handleSubmit(({ text }) => {
+    onSubmit(text)
+    form.reset()
+    setFocus("text")
+  })
 
   return (
     <form
+      noValidate
       className="flex flex-col gap-card-gap"
-      onSubmit={(event) => {
-        event.preventDefault()
-        submit()
-      }}
+      onSubmit={event => void submit(event)}
     >
       <textarea
+        {...field}
         aria-label={label}
+        aria-invalid={error !== undefined || undefined}
+        aria-describedby={error === undefined
+          ? undefined
+          : errorId}
         placeholder={placeholder}
-        value={text}
+        maxLength={maxLength}
         rows={2}
-        ref={focusOnMount}
-        onChange={event => setText(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-            event.preventDefault()
-            submit()
-          }
-          else if (event.key === "Escape") {
-            event.preventDefault()
-            onCancel()
+          switch (event.key) {
+            case "Enter":
+              if (event.shiftKey || event.nativeEvent.isComposing) {
+                return
+              }
+              event.preventDefault()
+              void submit()
+              return
+            case "Escape":
+              event.preventDefault()
+              onCancel()
           }
         }}
-        className="field-sizing-content min-h-16 w-full resize-none rounded-card bg-card p-(--card-pad) text-card-title text-card-foreground shadow-card outline-none placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        className="field-sizing-content min-h-16 w-full resize-none rounded-card bg-card p-(--card-pad) text-card-title text-card-foreground shadow-card outline-none placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-invalid:outline-2 aria-invalid:-outline-offset-2 aria-invalid:outline-destructive"
       />
+      {error !== undefined && (
+        <FieldError id={errorId}>{error}</FieldError>
+      )}
       <div className="flex items-center gap-1.5">
         <Button type="submit">{submitLabel}</Button>
         <Button type="button" variant="ghost" size="icon" onClick={onCancel}>
@@ -64,8 +89,4 @@ export function InlineComposer({
       </div>
     </form>
   )
-}
-
-function focusOnMount(element: HTMLTextAreaElement | null) {
-  element?.focus()
 }

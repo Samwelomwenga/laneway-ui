@@ -1,6 +1,6 @@
 "use client"
 
-import type { Placement } from "@/lib/board-placement"
+import type { Placement } from "@/lib/board/placement"
 import { useId, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Field, FieldLabel } from "@/components/ui/field"

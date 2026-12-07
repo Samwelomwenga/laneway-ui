@@ -4,7 +4,6 @@ import type { SignInFailure } from "@/app/(public)/sign-in/sign-in-failure"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useEffect } from "react"
 import { FormProvider, useForm } from "react-hook-form"
-import { z } from "zod"
 import { signInFailure } from "@/app/(public)/sign-in/sign-in-failure"
 import { FooterLink } from "@/components/auth/footer-link"
 import { FailedNotice, TooManyRequestsNotice } from "@/components/auth/form-notices"
@@ -15,19 +14,14 @@ import { TextField } from "@/components/auth/text-field"
 import { Button } from "@/components/ui/button"
 import { FieldGroup } from "@/components/ui/field"
 import { useSignIn } from "@/hooks/use-auth"
+import { signInSchema } from "@/lib/auth-schemas"
 import { subscribeToAuthMessages } from "@/lib/auth/broadcast"
 import { copyForError, signInBlockHint } from "@/lib/auth/error-copy"
-import { emailField } from "@/lib/auth/form-fields"
-
-const SIGN_IN_FIELDS = z.object({
-  email: emailField,
-  password: z.string().min(1, { error: "Enter your password." }),
-})
 
 export function SignInForm({ returnTo }: Readonly<{ returnTo: string }>) {
   const signIn = useSignIn(returnTo)
   const form = useForm({
-    resolver: zodResolver(SIGN_IN_FIELDS),
+    resolver: zodResolver(signInSchema),
     defaultValues: { email: "", password: "" },
   })
 

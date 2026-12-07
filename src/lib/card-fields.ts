@@ -1,14 +1,12 @@
-import type { BoardCardData, CheckItem } from "@/components/board/board-types"
+import type { BoardCardData, ChecklistData } from "@/types/board"
 import { format, parseISO } from "date-fns"
 
-export function withCheckItems(card: BoardCardData, checkItems: CheckItem[]): BoardCardData {
-  const { checklist: _, checkItems: __, ...rest } = card
-  if (checkItems.length === 0)
-    return rest
+export function withCheckItemCounts(card: BoardCardData, checklists: readonly ChecklistData[]): BoardCardData {
+  const checkItems = checklists.filter(checklist => !checklist.archived).flatMap(checklist => checklist.items)
   return {
-    ...rest,
-    checkItems,
-    checklist: { checked: checkItems.filter(item => item.checked).length, total: checkItems.length },
+    ...card,
+    checkItemCount: checkItems.length,
+    checkedItemCount: checkItems.filter(item => item.checked).length,
   }
 }
 
@@ -20,6 +18,15 @@ export function withDueDate(card: BoardCardData, date: CalendarDay | undefined, 
   return {
     ...rest,
     due: { date, complete, overdue: !complete && date < today },
+  }
+}
+
+export function withDueComplete(card: BoardCardData, complete: boolean, today: CalendarDay): BoardCardData {
+  if (!card.due)
+    return card
+  return {
+    ...card,
+    due: { ...card.due, complete, overdue: !complete && card.due.date < today },
   }
 }
 

@@ -3,7 +3,6 @@
 import type { EndedSessions } from "@/types/auth"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { FormProvider, useForm, useFormState } from "react-hook-form"
-import { z } from "zod"
 import { FormOutcome } from "@/app/(protected)/settings/form-outcome"
 import { usePasswordChecked } from "@/app/(protected)/settings/use-password-checked"
 import { PasswordField } from "@/components/auth/password-field"
@@ -11,19 +10,14 @@ import { Button } from "@/components/ui/button"
 import { FieldGroup, FieldSet } from "@/components/ui/field"
 import { useChangePassword } from "@/hooks/use-auth"
 import { useUnsaved } from "@/hooks/use-unsaved"
-import { newPasswordField } from "@/lib/auth/form-fields"
+import { changePasswordSchema } from "@/lib/auth-schemas"
 
 const LOST_CHANGE_LABEL = "Change your password"
-
-const PASSWORD_FIELDS = z.object({
-  currentPassword: z.string().min(1, { error: "Enter your current password." }),
-  newPassword: newPasswordField,
-})
 
 export function PasswordForm() {
   const changePassword = useChangePassword()
   const form = useForm({
-    resolver: zodResolver(PASSWORD_FIELDS),
+    resolver: zodResolver(changePasswordSchema),
     defaultValues: { currentPassword: "", newPassword: "" },
   })
   const check = usePasswordChecked(form, { currentPassword: "currentPassword", newPassword: "newPassword" }, changePassword)

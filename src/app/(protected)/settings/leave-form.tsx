@@ -3,7 +3,6 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useState } from "react"
 import { FormProvider, useForm, useFormState } from "react-hook-form"
-import { z } from "zod"
 import { FormOutcome } from "@/app/(protected)/settings/form-outcome"
 import { usePasswordChecked } from "@/app/(protected)/settings/use-password-checked"
 import { PasswordField } from "@/components/auth/password-field"
@@ -12,18 +11,15 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldGroup, FieldLabel, FieldSet } from "@/components/ui/field"
 import { useLeaveLaneway } from "@/hooks/use-auth"
 import { useUnsaved } from "@/hooks/use-unsaved"
+import { leaveLanewaySchema } from "@/lib/auth-schemas"
 
 const LOST_CHANGE_LABEL = "Leave Laneway"
-
-const LEAVE_FIELDS = z.object({
-  password: z.string().min(1, { error: "Enter your password." }),
-})
 
 export function LeaveForm() {
   const leaveLaneway = useLeaveLaneway()
   const [understood, setUnderstood] = useState(false)
   const form = useForm({
-    resolver: zodResolver(LEAVE_FIELDS),
+    resolver: zodResolver(leaveLanewaySchema),
     defaultValues: { password: "" },
   })
   const check = usePasswordChecked(form, { password: "password" }, leaveLaneway)

@@ -2,15 +2,12 @@
 
 import { zodResolver } from "@hookform/resolvers/zod"
 import { FormProvider, useForm } from "react-hook-form"
-import { z } from "zod"
 import { TextField } from "@/components/auth/text-field"
 import { Button } from "@/components/ui/button"
 import { useResendVerification } from "@/hooks/use-auth"
+import { resendVerificationSchema } from "@/lib/auth-schemas"
 import { FALLBACK_ERROR_COPY, tooManyRequestsCopy } from "@/lib/auth/error-copy"
-import { emailField } from "@/lib/auth/form-fields"
 import { emailLinkFailure } from "@/lib/auth/form-state"
-
-const RESEND_FIELDS = z.object({ email: emailField })
 
 function emailErrorCopy(error: Error): string {
   const failure = emailLinkFailure(error)
@@ -22,7 +19,7 @@ function emailErrorCopy(error: Error): string {
 export function ResendVerificationForm() {
   const resend = useResendVerification()
   const form = useForm({
-    resolver: zodResolver(RESEND_FIELDS),
+    resolver: zodResolver(resendVerificationSchema),
     defaultValues: { email: "" },
   })
 

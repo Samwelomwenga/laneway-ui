@@ -1003,7 +1003,7 @@ function KanbanOverlay({ children, className, ...props }: KanbanOverlayProps) {
     <DragOverlay
       dropAnimation={dropAnimationConfig}
       modifiers={modifiers}
-      className={cn("z-50", activeId !== null && "cursor-grabbing", className)}
+      className={cn("pointer-events-none z-50", activeId !== null && "cursor-grabbing", className)}
       {...props}
     >
       <IsOverlayContext value={true}>

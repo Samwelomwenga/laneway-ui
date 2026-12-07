@@ -1,3 +1,4 @@
+import type { CalendarDay } from "@/lib/card-fields"
 import { tz } from "@date-fns/tz"
 import { format } from "date-fns"
 
@@ -15,7 +16,11 @@ export function formatDateIn(iso: string, timeZone: string): string {
   return formatIn(iso, DATE, timeZone)
 }
 
-function formatIn(iso: string, pattern: string, timeZone: string): string {
+export function calendarDayIn(iso: string | Date, timeZone: string): CalendarDay {
+  return formatIn(iso, "yyyy-MM-dd", timeZone) as CalendarDay
+}
+
+function formatIn(iso: string | Date, pattern: string, timeZone: string): string {
   try {
     return format(iso, pattern, {
       in: tz(timeZone),

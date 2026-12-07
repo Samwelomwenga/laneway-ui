@@ -1,8 +1,7 @@
 "use client"
 
-import type { BoardListData } from "@/components/board/board-types"
-import type { BoardLabel } from "@/components/label-chip"
-import type { AddMembersSetting, BoardMember, BoardRole } from "@/lib/members"
+import type { BoardCallbacks } from "@/components/board/board"
+import type { BoardListData, BoardMember, MemberEdits, Viewer } from "@/types/board"
 import { Share08Icon } from "@hugeicons/core-free-icons"
 import { useRef, useState } from "react"
 import { Board } from "@/components/board/board"
@@ -12,26 +11,24 @@ import { MemberStack } from "@/components/members/member-stack"
 import { MembersPanel } from "@/components/members/members-panel"
 import { Button } from "@/components/ui/button"
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
-import { boardAdmins, mayAddMembers, mayEditBoard, roleOf } from "@/lib/members"
+import { boardAdmins, mayAddMembers, mayEditBoard } from "@/lib/members"
 
-type BoardScreenProps = Readonly<{
+type BoardScreenProps = Readonly<BoardCallbacks & {
+  memberEdits?: MemberEdits
+  allMembersLoaded?: boolean
   name: string
   lists: BoardListData[]
-  labels: BoardLabel[]
-  initialMembers: BoardMember[]
-  viewerId: string
-  addMembers: AddMembersSetting
-  observersMayComment: boolean
+  onOpenCard?: (cardId: string) => void
+  viewer: Viewer
+  members: BoardMember[] | undefined
+  membersNotice?: React.ReactNode
 }>
 
-export function BoardScreen({ name, lists, labels, initialMembers, viewerId, addMembers, observersMayComment }: BoardScreenProps) {
-  const [members, setMembers] = useState(initialMembers)
+export function BoardScreen({ name, viewer, members, membersNotice, memberEdits, allMembersLoaded = true, ...board }: BoardScreenProps) {
   const [panelOpen, setPanelOpen] = useState(false)
   const [noteDismissed, setNoteDismissed] = useState(false)
   const panelSlotRef = useRef<HTMLDivElement>(null)
   const boardColumnRef = useRef<HTMLDivElement>(null)
-  const viewerRole = roleOf(members, viewerId)
-  const readOnly = !mayEditBoard(viewerRole)
 
   function dismissNote() {
     setNoteDismissed(true)
@@ -40,19 +37,14 @@ export function BoardScreen({ name, lists, labels, initialMembers, viewerId, add
     ;(firstCard ?? column)?.focus()
   }
 
-  function changeRole(memberId: string, role: BoardRole) {
-    setMembers(current => current.map(member => member.id === memberId
-      ? { ...member, role }
-      : member))
-  }
-
   return (
     <SidebarInset>
       <header className="flex items-center gap-2 px-list-gap py-3">
-        <SidebarTrigger label="Boards" />
+        <SidebarTrigger label="Workspace and boards" />
         <h1 className="min-w-0 flex-1 truncate text-title">{name}</h1>
-        <MemberStack members={members} expanded={panelOpen} onOpen={() => setPanelOpen(true)} />
-        {mayAddMembers(viewerRole, addMembers) && (
+        {membersNotice}
+        {members && <MemberStack members={members} expanded={panelOpen} onOpen={() => setPanelOpen(true)} />}
+        {members && mayAddMembers(viewer) && (
           <Button variant="secondary" className="max-sm:w-control max-sm:px-0" onClick={() => setPanelOpen(true)}>
             <Icon icon={Share08Icon} />
             <span className="max-sm:sr-only">Share</span>
@@ -61,25 +53,28 @@ export function BoardScreen({ name, lists, labels, initialMembers, viewerId, add
       </header>
       <div className="flex min-h-0 flex-1">
         <div ref={boardColumnRef} tabIndex={-1} className="flex min-h-0 min-w-0 flex-1 flex-col outline-none">
-          {viewerRole === "observer" && !noteDismissed && (
+          {!mayEditBoard(viewer) && !noteDismissed && (
             <ObserverNote
-              admins={boardAdmins(members)}
-              mayComment={observersMayComment}
+              viewer={viewer}
+              admins={boardAdmins(members ?? [])}
               onDismiss={dismissNote}
             />
           )}
-          <Board initialLists={lists} labels={labels} readOnly={readOnly} />
+          <Board {...board} />
         </div>
         <div ref={panelSlotRef} className="flex shrink-0 max-lg:hidden" />
       </div>
-      <MembersPanel
-        open={panelOpen}
-        members={members}
-        viewerId={viewerId}
-        panelSlot={panelSlotRef}
-        onOpenChange={setPanelOpen}
-        onChangeRole={changeRole}
-      />
+      {members && (
+        <MembersPanel
+          open={panelOpen}
+          members={members}
+          allMembersLoaded={allMembersLoaded}
+          viewer={viewer}
+          panelSlot={panelSlotRef}
+          onOpenChange={setPanelOpen}
+          {...memberEdits}
+        />
+      )}
     </SidebarInset>
   )
 }

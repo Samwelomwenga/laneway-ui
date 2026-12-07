@@ -1,16 +1,19 @@
-import type { Credentials } from "./auth"
+import type { BrowserContext } from "@playwright/test"
+import type { Credentials, NewUser } from "./auth"
 import { expect } from "@playwright/test"
+import { markVerified } from "./database"
 import { API_URL } from "./stack"
 
 const EMAIL_REQUEST_CAP = 50
 
 type Call = {
   clientIp: string
+  method?: "POST" | "PUT" | "DELETE"
   body?: object
   cookie?: string
 }
 
-async function postAsProxy(path: string, { clientIp, body, cookie }: Call): Promise<Response> {
+async function callAsProxy(path: string, { clientIp, method = "POST", body, cookie }: Call): Promise<Response> {
   const headers = new Headers({
     "x-forwarded-for": clientIp,
     "x-forwarded-proto": "https",
@@ -23,7 +26,7 @@ async function postAsProxy(path: string, { clientIp, body, cookie }: Call): Prom
     headers.set("cookie", cookie)
   }
   return fetch(new URL(path, API_URL), {
-    method: "POST",
+    method,
     headers,
     body: body === undefined
       ? undefined
@@ -31,23 +34,26 @@ async function postAsProxy(path: string, { clientIp, body, cookie }: Call): Prom
   })
 }
 
-/** Signs in as a new session outside the browser, then ends every session the user has. */
-export async function signOutEverywhere(user: Credentials, clientIp: string): Promise<void> {
-  const signIn = await postAsProxy("/api/v1/auth/sign-in", {
+async function signInCookie(user: Credentials, clientIp: string): Promise<string> {
+  const signIn = await callAsProxy("/api/v1/auth/sign-in", {
     clientIp,
     body: { email: user.email, password: user.password },
   })
   expect(signIn.status, "the API sign-in failed").toBe(200)
-  const cookie = signIn.headers.getSetCookie().map(header => header.split(";", 1)[0]).join("; ")
+  return signIn.headers.getSetCookie().map(header => header.split(";", 1)[0]).join("; ")
+}
 
-  const signOut = await postAsProxy("/api/v1/auth/sign-out-everywhere", { clientIp, cookie })
+/** Signs in as a new session outside the browser, then ends every session the user has. */
+export async function signOutEverywhere(user: Credentials, clientIp: string): Promise<void> {
+  const cookie = await signInCookie(user, clientIp)
+  const signOut = await callAsProxy("/api/v1/auth/sign-out-everywhere", { clientIp, cookie })
   expect(signOut.ok, "sign out everywhere failed").toBe(true)
 }
 
 /** Spends the hourly email-request allowance for `clientIp`, so its next request gets a 429. */
 export async function spendEmailRequests(clientIp: string): Promise<void> {
   for (let request = 0; request < EMAIL_REQUEST_CAP; request++) {
-    const response = await postAsProxy("/api/v1/auth/forgot-password", {
+    const response = await callAsProxy("/api/v1/auth/forgot-password", {
       clientIp,
       body: { email: `e2e-${request}@example.com` },
     })
@@ -57,4 +63,148 @@ export async function spendEmailRequests(clientIp: string): Promise<void> {
     expect(response.ok, "forgot password failed before its rate limit").toBe(true)
   }
   throw new Error(`forgot password took ${EMAIL_REQUEST_CAP} requests without a 429`)
+}
+
+type BoardVisibility = "Private" | "Workspace" | "Public"
+
+type BoardRole = "Admin" | "Normal" | "Observer"
+
+type LabelColor = "Yellow" | "Purple" | "Blue" | "Red" | "Green" | "Orange" | "Black" | "Sky" | "Pink" | "Lime"
+
+type NewCard = Readonly<{
+  title: string
+  description?: string
+  dueDate?: string
+  isDueComplete?: boolean
+  labelIds?: string[]
+}>
+
+export type Seeder = Readonly<{
+  workspace: (name: string) => Promise<string>
+  board: (workspaceId: string, name: string, visibility?: BoardVisibility) => Promise<string>
+  archiveBoard: (boardId: string) => Promise<void>
+  list: (boardId: string, name: string) => Promise<string>
+  card: (listId: string, card: NewCard) => Promise<string>
+  label: (boardId: string, label: { name?: string, color?: LabelColor }) => Promise<string>
+  checklist: (cardId: string, name: string, items: [name: string, checked: boolean][]) => Promise<string>
+  archiveChecklist: (checklistId: string) => Promise<void>
+  boardMember: (boardId: string, username: string, role: BoardRole) => Promise<{ userId: string }>
+  boardRole: (boardId: string, userId: string, role: BoardRole) => Promise<void>
+  workspaceMember: (workspaceId: string, username: string) => Promise<{ userId: string }>
+  removeWorkspaceMember: (workspaceId: string, userId: string) => Promise<void>
+}>
+
+function seeder(cookie: string, clientIp: string): Seeder {
+  async function create(path: string, body: object, what: string): Promise<string> {
+    const response = await callAsProxy(path, { clientIp, cookie, body })
+    expect(response.status, `creating ${what} failed`).toBe(201)
+    const { data } = await response.json() as { data: { id: string } }
+    return data.id
+  }
+  return {
+    workspace: async name => create("/api/v1/workspaces", { name, visibility: "Private" }, `workspace ${name}`),
+    board: async (workspaceId, name, visibility = "Workspace") =>
+      create(`/api/v1/workspaces/${workspaceId}/boards`, { name, visibility }, `board ${name}`),
+    list: async (boardId, name) => create(`/api/v1/boards/${boardId}/lists`, { name }, `list ${name}`),
+    card: async (listId, { isDueComplete = false, ...card }) =>
+      create(`/api/v1/lists/${listId}/cards`, { ...card, isDueComplete }, `card ${card.title}`),
+    label: async (boardId, label) => create(`/api/v1/boards/${boardId}/labels`, label, `label ${label.name ?? label.color}`),
+    checklist: async (cardId, name, items) => {
+      const checklistId = await create(`/api/v1/cards/${cardId}/checklists`, { name }, `checklist ${name}`)
+      for (const [itemName, isChecked] of items) {
+        await create(`/api/v1/checklists/${checklistId}/check-items`, { name: itemName, isChecked }, `check item ${itemName}`)
+      }
+      return checklistId
+    },
+    archiveChecklist: async (checklistId) => {
+      const response = await callAsProxy(`/api/v1/checklists/${checklistId}/archived`, {
+        clientIp,
+        cookie,
+        method: "PUT",
+        body: { value: true },
+      })
+      expect(response.ok, "archiving the checklist failed").toBe(true)
+    },
+    archiveBoard: async (boardId) => {
+      const response = await callAsProxy(`/api/v1/boards/${boardId}/archived`, {
+        clientIp,
+        cookie,
+        method: "PUT",
+        body: { value: true },
+      })
+      expect(response.ok, "archiving the board failed").toBe(true)
+    },
+    boardMember: async (boardId, username, role) => {
+      const response = await callAsProxy(`/api/v1/boards/${boardId}/members`, {
+        clientIp,
+        cookie,
+        body: { username, role },
+      })
+      expect(response.ok, `adding ${username} to the board failed`).toBe(true)
+      const { data } = await response.json() as { data: { user: { id: string } } }
+      return { userId: data.user.id }
+    },
+    boardRole: async (boardId, userId, role) => {
+      const response = await callAsProxy(`/api/v1/boards/${boardId}/members/${userId}`, {
+        clientIp,
+        cookie,
+        method: "PUT",
+        body: { role },
+      })
+      expect(response.ok, "changing the board role failed").toBe(true)
+    },
+    workspaceMember: async (workspaceId, username) => {
+      const response = await callAsProxy(`/api/v1/workspaces/${workspaceId}/members`, {
+        clientIp,
+        cookie,
+        body: { username, role: "Normal" },
+      })
+      expect(response.ok, `adding ${username} to the workspace failed`).toBe(true)
+      const { data } = await response.json() as { data: { user: { id: string } } }
+      return { userId: data.user.id }
+    },
+    removeWorkspaceMember: async (workspaceId, userId) => {
+      const response = await callAsProxy(`/api/v1/workspaces/${workspaceId}/members/${userId}`, {
+        clientIp,
+        cookie,
+        method: "DELETE",
+      })
+      expect(response.ok, "removing the workspace member failed").toBe(true)
+    },
+  }
+}
+
+/** Seeds as the user signed in to `context`, through the cookies the browser holds. */
+export async function seedAs(context: BrowserContext, clientIp: string): Promise<Seeder> {
+  const cookies = await context.cookies()
+  return seeder(cookies.map(({ name, value }) => `${name}=${value}`).join("; "), clientIp)
+}
+
+/** Signs up and verifies `user` outside the browser, then seeds as them. */
+export async function seedAsNewUser(user: NewUser, clientIp: string, timeZone = "UTC"): Promise<Seeder> {
+  const signUp = await callAsProxy("/api/v1/auth/sign-up", {
+    clientIp,
+    body: { ...user, language: "en-US", timeZone },
+  })
+  expect(signUp.ok, "the API sign-up failed").toBe(true)
+  await markVerified(user.email)
+  return seeder(await signInCookie(user, clientIp), clientIp)
+}
+
+/** A laneway-api failure envelope, for answering one request through `page.route`. */
+export function apiFailure(status: number, message: string, code: string) {
+  return {
+    status,
+    contentType: "application/json",
+    body: JSON.stringify({
+      success: false,
+      message,
+      data: null,
+      statusCode: status,
+      errors: [
+        { field: null, code, message },
+      ],
+      traceId: "trace",
+    }),
+  }
 }

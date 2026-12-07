@@ -1,49 +1,39 @@
 "use client"
 
-import type { BoardCardData } from "@/components/board/board-types"
 import type { MoveDestination, MoveList } from "@/components/board/move-card-panel"
-import type { BoardLabel } from "@/components/label-chip"
-import type { Placement } from "@/lib/board-placement"
+import type { Placement } from "@/lib/board/placement"
+import type { BoardCardData, BoardLabel, CardEdits, ChecklistData, DescriptionState } from "@/types/board"
 import Image from "next/image"
 import { useRef, useState } from "react"
 import { MoveCardPanel } from "@/components/board/move-card-panel"
-import { Checklist } from "@/components/card-detail/checklist"
+import { Checklists } from "@/components/card-detail/checklists"
+import { DescriptionField } from "@/components/card-detail/description-field"
 import { DueDateField } from "@/components/card-detail/due-date-field"
+import { LabelEditor } from "@/components/card-detail/label-editor"
 import { LabelPicker } from "@/components/card-detail/label-picker"
-import { ReadOnlyCardFields } from "@/components/card-detail/read-only-fields"
+import { ReadOnlyChecklists, ReadOnlyDueDate, ReadOnlyLabels } from "@/components/card-detail/read-only-fields"
+import { TitleField } from "@/components/card-detail/title-field"
+import { Mascot } from "@/components/mascot"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
-import { toCalendarDay, withCheckItems, withDueDate } from "@/lib/card-fields"
 import { cn } from "@/lib/utils"
 
-type CardDetailProps = Readonly<{
+type CardDetailProps = Readonly<CardEdits & {
   open: boolean
   card: BoardCardData | undefined
+  description: DescriptionState
+  checklists: ChecklistData[]
   placement: Placement | undefined
   lists: MoveList[]
   boardLabels: BoardLabel[]
-  readOnly: boolean
-  onChange: (card: BoardCardData) => void
-  onMove: (card: BoardCardData, from: Placement, to: MoveDestination) => void
   onOpenChange: (open: boolean) => void
   onClosed: () => void
   finalFocus: () => HTMLElement | null
 }>
 
-export function CardDetail({ open, card, placement, lists, boardLabels, readOnly, onChange, onMove, onOpenChange, onClosed, finalFocus }: CardDetailProps) {
+export function CardDetail({ open, card, onOpenChange, onClosed, finalFocus, ...detail }: CardDetailProps) {
   const checklistDraggingRef = useRef(false)
   const popupRef = useRef<HTMLDivElement>(null)
-  const moveButtonRef = useRef<HTMLButtonElement>(null)
-  const pendingMoveRef = useRef<MoveDestination>(undefined)
-  const [moveOpen, setMoveOpen] = useState(false)
-  const listName = lists.find(list => list.id === placement?.listId)?.name
-
-  function finishMove() {
-    const to = pendingMoveRef.current
-    pendingMoveRef.current = undefined
-    if (card && placement && to && (to.listId !== placement.listId || to.index !== placement.index))
-      onMove(card, placement, to)
-  }
 
   return (
     <Dialog
@@ -63,70 +53,126 @@ export function CardDetail({ open, card, placement, lists, boardLabels, readOnly
           onClosed()
       }}
     >
-      {card && (
-        <DialogContent
-          ref={popupRef}
-          initialFocus={popupRef}
-          finalFocus={finalFocus}
-          onKeyDown={(event) => {
-            // Base UI's popup stops arrow keys from propagating, and dnd-kit reads them on the document.
-            if (checklistDraggingRef.current)
-              event.preventBaseUIHandler()
-          }}
-          className="gap-section-gap"
-          closeClassName={cn(card.cover && "bg-popover shadow-card")}
-        >
-          {card.cover && <DetailCover cover={card.cover} />}
-          <header className="flex flex-col items-start gap-1 pe-8">
-            <DialogTitle>{card.title}</DialogTitle>
-            <DialogDescription>{`In the ${listName} list`}</DialogDescription>
-            {!readOnly && (
-              <Button ref={moveButtonRef} variant="secondary" className="mt-2" onClick={() => setMoveOpen(true)}>
-                Move…
-              </Button>
-            )}
-          </header>
-          {readOnly
-            ? <ReadOnlyCardFields card={card} />
-            : (
-                <>
-                  {placement && (
-                    <MoveCardPanel
-                      open={moveOpen}
-                      cardTitle={card.title}
-                      from={placement}
-                      lists={lists}
-                      anchor={moveButtonRef.current}
-                      onSubmit={(to) => {
-                        pendingMoveRef.current = to
-                        setMoveOpen(false)
-                      }}
-                      onOpenChange={setMoveOpen}
-                      onClosed={finishMove}
-                      finalFocus={() => moveButtonRef.current}
-                    />
-                  )}
-                  <LabelPicker
-                    labels={boardLabels}
-                    picked={card.labels ?? []}
-                    onChange={labels => onChange({ ...card, labels })}
-                  />
-                  <DueDateField
-                    due={card.due}
-                    onChange={date => onChange(withDueDate(card, date, toCalendarDay(new Date())))}
-                  />
-                  <Checklist
-                    items={card.checkItems ?? []}
-                    onChange={items => onChange(withCheckItems(card, items))}
-                    onDraggingChange={(dragging) => {
-                      checklistDraggingRef.current = dragging
-                    }}
-                  />
-                </>
-              )}
-        </DialogContent>
-      )}
+      <DialogContent
+        ref={popupRef}
+        initialFocus={popupRef}
+        finalFocus={finalFocus}
+        onKeyDown={(event) => {
+          // Base UI's popup stops arrow keys from propagating, and dnd-kit reads them on the document.
+          if (checklistDraggingRef.current)
+            event.preventBaseUIHandler()
+        }}
+        className="gap-section-gap"
+        closeClassName={cn(card?.cover && "bg-popover shadow-card")}
+      >
+        {card
+          ? (
+              <CardSections
+                card={card}
+                {...detail}
+                onChecklistDraggingChange={(dragging) => {
+                  checklistDraggingRef.current = dragging
+                }}
+              />
+            )
+          : <NoCardHere onBack={() => onOpenChange(false)} />}
+      </DialogContent>
     </Dialog>
+  )
+}
+
+type CardSectionsProps = Readonly<Omit<CardDetailProps, "open" | "onOpenChange" | "onClosed" | "finalFocus"> & {
+  card: BoardCardData
+  onChecklistDraggingChange: (dragging: boolean) => void
+}>
+
+function CardSections({
+  card,
+  description,
+  checklists,
+  placement,
+  lists,
+  boardLabels,
+  onRename,
+  onDescriptionChange,
+  onDueChange,
+  onDueCompleteChange,
+  onToggleLabel,
+  labelEdits,
+  checklistEdits,
+  onMove,
+  onChecklistDraggingChange,
+}: CardSectionsProps) {
+  const moveButtonRef = useRef<HTMLButtonElement>(null)
+  const pendingMoveRef = useRef<MoveDestination>(undefined)
+  const [moveOpen, setMoveOpen] = useState(false)
+  const listName = lists.find(list => list.id === placement?.listId)?.name
+
+  function finishMove() {
+    const to = pendingMoveRef.current
+    pendingMoveRef.current = undefined
+    if (onMove && placement && to && (to.listId !== placement.listId || to.index !== placement.index))
+      onMove(card, placement, to)
+  }
+
+  return (
+    <>
+      {card.cover && <DetailCover cover={card.cover} />}
+      <header className="flex flex-col items-start gap-1 pe-8">
+        <DialogTitle className={cn(onRename && "sr-only")}>{card.title}</DialogTitle>
+        {onRename && <TitleField title={card.title} onRename={onRename} />}
+        <DialogDescription>{`In the ${listName} list`}</DialogDescription>
+        {onMove && (
+          <Button ref={moveButtonRef} variant="secondary" className="mt-2" onClick={() => setMoveOpen(true)}>
+            Move…
+          </Button>
+        )}
+      </header>
+      {onMove && placement && (
+        <MoveCardPanel
+          open={moveOpen}
+          cardTitle={card.title}
+          from={placement}
+          lists={lists}
+          anchor={moveButtonRef.current}
+          onSubmit={(to) => {
+            pendingMoveRef.current = to
+            setMoveOpen(false)
+          }}
+          onOpenChange={setMoveOpen}
+          onClosed={finishMove}
+          finalFocus={() => moveButtonRef.current}
+        />
+      )}
+      {onToggleLabel
+        ? (
+            <LabelPicker
+              labels={boardLabels}
+              picked={card.labels ?? []}
+              onToggle={onToggleLabel}
+              action={labelEdits && <LabelEditor labels={boardLabels} {...labelEdits} />}
+            />
+          )
+        : <ReadOnlyLabels labels={card.labels ?? []} />}
+      {onDueChange
+        ? <DueDateField due={card.due} onChange={onDueChange} onCompleteChange={onDueCompleteChange} />
+        : <ReadOnlyDueDate due={card.due} />}
+      <DescriptionField description={description} onChange={onDescriptionChange} />
+      {checklistEdits
+        ? <Checklists checklists={checklists} edits={checklistEdits} onDraggingChange={onChecklistDraggingChange} />
+        : <ReadOnlyChecklists checklists={checklists} />}
+    </>
+  )
+}
+
+function NoCardHere({ onBack }: Readonly<{ onBack: () => void }>) {
+  return (
+    <div className="flex flex-col items-center gap-3 py-4 text-center">
+      <Mascot expression="puzzled" size="small" />
+      <DialogTitle>No card here</DialogTitle>
+      <DialogDescription>It may have been deleted, or it lives on another board.</DialogDescription>
+      <Button variant="secondary" className="mt-2" onClick={onBack}>Back to the board</Button>
+    </div>
   )
 }
 

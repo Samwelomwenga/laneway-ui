@@ -1,6 +1,4 @@
-import type { BoardLabel } from "@/components/label-chip"
-import type { CalendarDay } from "@/lib/card-fields"
-import type { LabelColor } from "@/lib/label-colors"
+import type { CardCover, CardFaceData } from "@/types/board"
 import {
   Attachment01Icon,
   Calendar03Icon,
@@ -16,22 +14,7 @@ import { LabelChip } from "@/components/label-chip"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardFooter, CardTitle } from "@/components/ui/card"
 import { fromCalendarDay } from "@/lib/card-fields"
-import { cn } from "@/lib/utils"
-
-type Cover
-  = | { kind: "color", color: LabelColor }
-    | { kind: "image", src: string }
-
-export type CardFaceData = {
-  title: string
-  cover?: Cover
-  labels?: BoardLabel[]
-  due?: { date: CalendarDay, complete?: boolean, overdue?: boolean }
-  checklist?: { checked: number, total: number }
-  hasDescription?: boolean
-  comments?: number
-  attachments?: number
-}
+import { cn, plural } from "@/lib/utils"
 
 export function CardFace({
   card,
@@ -47,7 +30,7 @@ export function CardFace({
   const { title, cover, labels = [] } = card
   return (
     <Card>
-      {cover && <CardCover cover={cover} />}
+      {cover && <CoverStrip cover={cover} />}
       <CardContent className={cn(cover && "pt-card-inner", cover?.kind !== "image" && "*:first:pe-control-sm")}>
         {labels.length > 0 && (
           <ul aria-label="Labels" className="relative z-1 flex flex-wrap items-center gap-1.5">
@@ -104,7 +87,7 @@ export function CardMenuButton({
   )
 }
 
-function CardCover({ cover }: Readonly<{ cover: Cover }>) {
+function CoverStrip({ cover }: Readonly<{ cover: CardCover }>) {
   if (cover.kind === "color") {
     return (
       <div
@@ -121,19 +104,19 @@ function CardCover({ cover }: Readonly<{ cover: Cover }>) {
 }
 
 function CardMeta({ card }: Readonly<{ card: CardFaceData }>) {
-  const { due, checklist, hasDescription = false, comments = 0, attachments = 0 } = card
-  if (!due && !checklist && !hasDescription && comments === 0 && attachments === 0)
+  const { due, checkItemCount = 0, checkedItemCount = 0, hasDescription = false, comments = 0, attachments = 0 } = card
+  if (!due && checkItemCount === 0 && !hasDescription && comments === 0 && attachments === 0)
     return null
 
   return (
     <CardFooter>
       {due && <DueDate due={due} />}
-      {checklist && (
+      {checkItemCount > 0 && (
         <MetaItem
           icon={CheckListIcon}
-          className={cn(checklist.total > 0 && checklist.checked === checklist.total && "text-success")}
-          label={`Checklist, ${checklist.checked} of ${checklist.total} checked`}
-          visible={`${checklist.checked}/${checklist.total}`}
+          className={cn(checkedItemCount === checkItemCount && "text-success")}
+          label={`Checklist, ${checkedItemCount} of ${checkItemCount} checked`}
+          visible={`${checkedItemCount}/${checkItemCount}`}
         />
       )}
       {hasDescription && <MetaItem icon={TextAlignLeftIcon} label="Has a description" />}
@@ -150,13 +133,6 @@ function DueDate({ due }: Readonly<{ due: NonNullable<CardFaceData["due"]> }>) {
   if (due.overdue === true)
     return <MetaItem icon={Calendar03Icon} className="text-destructive" label={`Due ${date}, overdue`} visible={`${date}, overdue`} />
   return <MetaItem icon={Calendar03Icon} label={`Due ${date}`} visible={date} />
-}
-
-function plural(count: number, noun: string) {
-  const suffix = count === 1
-    ? ""
-    : "s"
-  return `${count} ${noun}${suffix}`
 }
 
 function MetaItem({

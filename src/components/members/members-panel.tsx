@@ -1,6 +1,7 @@
 "use client"
 
-import type { BoardMember, BoardRole } from "@/lib/members"
+import type { BoardRole } from "@/lib/members"
+import type { BoardMember, MemberEdits, MemberWrite, Viewer } from "@/types/board"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { Cancel01Icon } from "@hugeicons/core-free-icons"
 import { useId, useRef, useState } from "react"
@@ -11,36 +12,66 @@ import { Button } from "@/components/ui/button"
 import { DialogTitle } from "@/components/ui/dialog"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { useIsMobile } from "@/hooks/use-mobile"
-import { BOARD_ROLES, groupByRole, isLastAdmin, roleOf, ROLES } from "@/lib/members"
+import { BOARD_ROLES, groupByRole, isLastAdmin, ROLES } from "@/lib/members"
 import { cn } from "@/lib/utils"
 
-type MembersPanelProps = Readonly<{
+type MembersPanelProps = Readonly<MemberEdits & {
   open: boolean
   members: BoardMember[]
-  viewerId: string
+  allMembersLoaded: boolean
+  viewer: Viewer
   panelSlot: React.RefObject<HTMLDivElement | null>
   onOpenChange: (open: boolean) => void
-  onChangeRole: (memberId: string, role: BoardRole) => void
 }>
 
-export function MembersPanel({ open, members, viewerId, panelSlot, onOpenChange, onChangeRole }: MembersPanelProps) {
+type Refusal = { memberId: string, message: string }
+
+export function MembersPanel({ open, members, allMembersLoaded, viewer, panelSlot, onOpenChange, onChangeRole, onRemove, onLeave }: MembersPanelProps) {
   const isMobile = useIsMobile()
   const popupRef = useRef<HTMLDivElement>(null)
   const refocusRef = useRef<string>(undefined)
   const [expandedId, setExpandedId] = useState<string>()
   const [status, setStatus] = useState("")
-  const viewerIsAdmin = roleOf(members, viewerId) === "admin"
+  const [refusal, setRefusal] = useState<Refusal>()
+  const canChangeRole = viewer.role === "admin" && onChangeRole !== undefined
+
+  async function write(member: BoardMember, run: () => MemberWrite, saved: string) {
+    setRefusal(undefined)
+    const result = await run()
+    if (result.status === "saved") {
+      setStatus(saved)
+    }
+    else if (result.status === "refused") {
+      setRefusal({ memberId: member.id, message: result.message })
+      setExpandedId(member.id)
+    }
+  }
 
   function changeRole(member: BoardMember, role: BoardRole) {
-    if (member.id === viewerId && role !== "admin") {
+    if (!onChangeRole)
+      return
+    if (member.id === viewer.userId && role !== "admin") {
       setExpandedId(undefined)
       popupRef.current?.focus()
     }
     else {
       refocusRef.current = member.id
     }
-    onChangeRole(member.id, role)
-    setStatus(`${member.fullName} is now ${ROLES[role].phrase}.`)
+    void write(member, async () => onChangeRole(member, role), `${member.fullName} is now ${ROLES[role].phrase}.`)
+  }
+
+  function remove(member: BoardMember) {
+    if (!onRemove)
+      return
+    setExpandedId(undefined)
+    popupRef.current?.focus()
+    void write(member, async () => onRemove(member), `${member.fullName} is off the board.`)
+  }
+
+  function leave(member: BoardMember) {
+    if (!onLeave)
+      return
+    void write(member, onLeave, "You left the board.")
   }
 
   function refocusChecked(group: HTMLDivElement | null, memberId: string) {
@@ -87,21 +118,33 @@ export function MembersPanel({ open, members, viewerId, panelSlot, onOpenChange,
           <div className="flex min-h-0 flex-1 flex-col gap-section-gap overflow-y-auto px-6 pt-2 pb-6">
             {groupByRole(members).map(group => (
               <RoleGroup key={group.role} role={group.role} count={group.members.length}>
-                {group.members.map(member => (
-                  <MemberRow
-                    key={member.id}
-                    member={member}
-                    isViewer={member.id === viewerId}
-                    expanded={viewerIsAdmin && expandedId === member.id}
-                    canChangeRole={viewerIsAdmin}
-                    lastAdmin={isLastAdmin(members, member)}
-                    onToggle={() => setExpandedId(expandedId === member.id
-                      ? undefined
-                      : member.id)}
-                    onChangeRole={role => changeRole(member, role)}
-                    radioGroupRef={group => refocusChecked(group, member.id)}
-                  />
-                ))}
+                {group.members.map((member) => {
+                  const isViewer = member.id === viewer.userId
+                  return (
+                    <MemberRow
+                      key={member.id}
+                      member={member}
+                      isViewer={isViewer}
+                      expanded={canChangeRole && expandedId === member.id}
+                      canChangeRole={canChangeRole}
+                      lastAdmin={allMembersLoaded && isLastAdmin(members, member)}
+                      refusal={refusal?.memberId === member.id
+                        ? refusal.message
+                        : undefined}
+                      onToggle={() => setExpandedId(expandedId === member.id
+                        ? undefined
+                        : member.id)}
+                      onChangeRole={role => changeRole(member, role)}
+                      onRemove={!isViewer && onRemove
+                        ? () => remove(member)
+                        : undefined}
+                      onLeave={isViewer && onLeave
+                        ? () => leave(member)
+                        : undefined}
+                      radioGroupRef={group => refocusChecked(group, member.id)}
+                    />
+                  )
+                })}
               </RoleGroup>
             ))}
           </div>
@@ -130,13 +173,17 @@ type MemberRowProps = Readonly<{
   expanded: boolean
   canChangeRole: boolean
   lastAdmin: boolean
+  refusal: string | undefined
   onToggle: () => void
   onChangeRole: (role: BoardRole) => void
+  onRemove: (() => void) | undefined
+  onLeave: (() => void) | undefined
   radioGroupRef: (group: HTMLDivElement | null) => void
 }>
 
-function MemberRow({ member, isViewer, expanded, canChangeRole, lastAdmin, onToggle, onChangeRole, radioGroupRef }: MemberRowProps) {
+function MemberRow({ member, isViewer, expanded, canChangeRole, lastAdmin, refusal, onToggle, onChangeRole, onRemove, onLeave, radioGroupRef }: MemberRowProps) {
   const rolesId = useId()
+  const leaveButton = onLeave && <Button variant="destructive" disabled={lastAdmin} onClick={onLeave}>Leave board</Button>
 
   return (
     <li className="flex flex-col gap-3">
@@ -156,9 +203,19 @@ function MemberRow({ member, isViewer, expanded, canChangeRole, lastAdmin, onTog
             <span className="sr-only">{` for ${member.fullName}`}</span>
           </Button>
         )}
+        {!canChangeRole && leaveButton}
       </div>
+      {refusal !== undefined && <p role="alert" className="text-meta text-destructive">{refusal}</p>}
       {expanded && (
-        <RoleChooser id={rolesId} member={member} lastAdmin={lastAdmin} onChange={onChangeRole} groupRef={radioGroupRef} />
+        <RoleChooser id={rolesId} member={member} lastAdmin={lastAdmin} onChange={onChangeRole} groupRef={radioGroupRef}>
+          {onRemove && (
+            <Button variant="destructive" onClick={onRemove}>
+              Remove from board
+              <span className="sr-only">{`: ${member.fullName}`}</span>
+            </Button>
+          )}
+          {leaveButton}
+        </RoleChooser>
       )}
     </li>
   )
@@ -170,9 +227,10 @@ type RoleChooserProps = Readonly<{
   lastAdmin: boolean
   onChange: (role: BoardRole) => void
   groupRef: (group: HTMLDivElement | null) => void
+  children: React.ReactNode
 }>
 
-function RoleChooser({ id, member, lastAdmin, onChange, groupRef }: RoleChooserProps) {
+function RoleChooser({ id, member, lastAdmin, onChange, groupRef, children }: RoleChooserProps) {
   const labelId = useId()
   const noteId = useId()
 
@@ -193,6 +251,7 @@ function RoleChooser({ id, member, lastAdmin, onChange, groupRef }: RoleChooserP
         ))}
       </RadioGroup>
       {lastAdmin && <p id={noteId} className="text-meta text-muted-foreground">Make someone else an admin first. A board always needs one.</p>}
+      <div className="flex gap-2 empty:hidden">{children}</div>
     </div>
   )
 }

@@ -10,7 +10,7 @@ import { ResendVerificationForm } from "@/components/email-link/resend-verificat
 import { useLinkForm } from "@/components/email-link/use-link-form"
 import { linkTokenKey, useLinkToken } from "@/components/email-link/use-link-token"
 import { useVerifyEmail } from "@/hooks/use-auth"
-import { noFields } from "@/lib/auth/form-fields"
+import { noFieldsSchema } from "@/lib/auth-schemas"
 
 export default function VerifyEmailPage() {
   const token = useLinkToken()
@@ -21,7 +21,7 @@ function VerifyEmail({ token }: Readonly<{ token: LinkToken }>) {
   const verify = useVerifyEmail()
   const { phase, focus, formError, onSubmit } = useLinkForm({
     token,
-    schema: noFields,
+    schema: noFieldsSchema,
     defaultValues: {},
     mutation: verify,
   })

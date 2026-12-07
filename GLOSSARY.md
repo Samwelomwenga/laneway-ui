@@ -51,5 +51,5 @@ The sticky row of list names above the phone board. Tapping a name scrolls to th
 _Avoid_: Tabs, dots, list nav
 
 **Members panel**:
-The side panel that lists a board's members by role and lets an admin change roles.
+The side panel that lists a board's members by role. An admin changes roles and removes members there, and a member leaves the board from their own row.
 _Avoid_: Share dialog, people page

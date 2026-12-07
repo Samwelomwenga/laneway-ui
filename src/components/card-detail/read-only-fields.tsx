@@ -1,6 +1,4 @@
-import type { BoardCardData, CheckItem } from "@/components/board/board-types"
-import type { CardFaceData } from "@/components/card-face"
-import type { BoardLabel } from "@/components/label-chip"
+import type { BoardLabel, CardFaceData, CheckItem, ChecklistData } from "@/types/board"
 import { Calendar03Icon, Tick02Icon } from "@hugeicons/core-free-icons"
 import { useId } from "react"
 import { Icon } from "@/components/icon"
@@ -21,17 +19,7 @@ function ReadOnlySection({ heading, aside, children }: Readonly<{ heading: strin
   )
 }
 
-export function ReadOnlyCardFields({ card }: Readonly<{ card: BoardCardData }>) {
-  return (
-    <>
-      <ReadOnlyLabels labels={card.labels ?? []} />
-      <ReadOnlyDueDate due={card.due} />
-      <ReadOnlyChecklist items={card.checkItems ?? []} />
-    </>
-  )
-}
-
-function ReadOnlyLabels({ labels }: Readonly<{ labels: BoardLabel[] }>) {
+export function ReadOnlyLabels({ labels }: Readonly<{ labels: BoardLabel[] }>) {
   if (labels.length === 0)
     return null
   return (
@@ -47,7 +35,7 @@ function ReadOnlyLabels({ labels }: Readonly<{ labels: BoardLabel[] }>) {
   )
 }
 
-function ReadOnlyDueDate({ due }: Readonly<{ due: CardFaceData["due"] }>) {
+export function ReadOnlyDueDate({ due }: Readonly<{ due: CardFaceData["due"] }>) {
   if (!due)
     return null
   return (
@@ -66,14 +54,18 @@ function ReadOnlyDueDate({ due }: Readonly<{ due: CardFaceData["due"] }>) {
   )
 }
 
-function ReadOnlyChecklist({ items }: Readonly<{ items: CheckItem[] }>) {
-  if (items.length === 0)
-    return null
+export function ReadOnlyChecklists({ checklists }: Readonly<{ checklists: ChecklistData[] }>) {
+  return checklists
+    .filter(checklist => !checklist.archived)
+    .map(checklist => <ReadOnlyChecklist key={checklist.id} name={checklist.name} items={checklist.items} />)
+}
+
+function ReadOnlyChecklist({ name, items }: Readonly<{ name: string, items: CheckItem[] }>) {
   const checked = items.filter(item => item.checked).length
   return (
     <ReadOnlySection
-      heading="Checklist"
-      aside={(
+      heading={name}
+      aside={items.length > 0 && (
         <p className={cn("text-meta text-muted-foreground", checked === items.length && "text-success")}>
           {`${checked} of ${items.length} checked`}
         </p>

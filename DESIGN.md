@@ -503,7 +503,8 @@ Cobble, a small matte pebble creature. It appears only on screens that would oth
 | Onboarding, first step                              | welcoming                           | animated once, then still | hero                         |
 | Onboarding, later steps                             | pointing toward the action          | still                     | hero                         |
 | Empty board, no lists yet                           | inviting, gesturing at "Add a list" | still                     | small                        |
-| 404, and a board you can't read                     | puzzled                             | still                     | hero                         |
+| Empty workspace, no boards yet                      | pointing toward "New board"         | still                     | small                        |
+| 404, and a board or workspace you can't read        | puzzled                             | still                     | hero                         |
 | Full-page error                                     | apologetic                          | still                     | hero                         |
 | Full-page offline, nothing cached                   | waiting                             | still                     | hero                         |
 | Sign-in, sign-up, forgot password, check your email | neutral base                        | still                     | panel from 64rem, hero below |

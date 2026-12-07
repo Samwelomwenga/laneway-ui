@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { FIXTURE_VIEWER_ID } from "@/app/specimen/board/fixture"
+import { FIXTURE_ADMIN } from "@/app/specimen/board/fixture"
 import { FixtureBoard } from "@/app/specimen/board/fixture-board"
 
 export const metadata: Metadata = {
@@ -7,5 +7,5 @@ export const metadata: Metadata = {
 }
 
 export default function EmptyBoardPage() {
-  return <FixtureBoard viewerId={FIXTURE_VIEWER_ID} lists={[]} />
+  return <FixtureBoard viewer={FIXTURE_ADMIN} initialLists={[]} />
 }

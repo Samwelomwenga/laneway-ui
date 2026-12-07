@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import type { CardFaceData } from "@/components/card-face"
+import type { CardFaceData } from "@/types/board"
 import { Add01Icon, Delete02Icon, MoreHorizontalIcon, Share08Icon } from "@hugeicons/core-free-icons"
 import { CardFace } from "@/components/card-face"
 import { Icon } from "@/components/icon"
@@ -109,7 +109,8 @@ const FIXTURE_CARDS: CardFaceData[] = [
       { id: "label-5", color: "sky" },
     ],
     due: { date: "2026-11-12", complete: true },
-    checklist: { checked: 12, total: 12 },
+    checkItemCount: 12,
+    checkedItemCount: 12,
   },
   {
     title: "Pick a cover photo for the launch post",
@@ -131,7 +132,8 @@ const FIXTURE_CARDS: CardFaceData[] = [
       { id: "label-11", color: "blue" },
     ],
     due: { date: "2026-12-02" },
-    checklist: { checked: 3, total: 12 },
+    checkItemCount: 12,
+    checkedItemCount: 3,
     hasDescription: true,
     comments: 1,
     attachments: 1,

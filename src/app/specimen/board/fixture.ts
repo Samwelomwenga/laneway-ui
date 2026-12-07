@@ -1,8 +1,6 @@
-import type { SidebarBoard } from "@/components/app-shell/app-sidebar"
-import type { BoardCardData, BoardListData } from "@/components/board/board-types"
-import type { BoardLabel } from "@/components/label-chip"
-import type { BoardMember } from "@/lib/members"
-import { withCheckItems } from "@/lib/card-fields"
+import type { SidebarBoard } from "@/components/app-shell/boards-group"
+import type { BoardCardData, BoardLabel, BoardListData, BoardMember, ChecklistData, Viewer } from "@/types/board"
+import { withCheckItemCounts } from "@/lib/card-fields"
 
 const LABELS = {
   copy: { id: "label-1", name: "Copy", color: "purple" },
@@ -20,8 +18,91 @@ const LABELS = {
 
 export const FIXTURE_LABELS: BoardLabel[] = Object.values(LABELS)
 
-function checklist(card: BoardCardData, items: [name: string, checked: boolean][]) {
-  return withCheckItems(card, items.map(([name, checked], index) => ({ id: `${card.id}-item-${index + 1}`, name, checked })))
+type FixtureChecklist = { name: string, archived?: boolean, items: [name: string, checked: boolean][] }
+
+const CHECKLISTS: Record<string, FixtureChecklist[]> = {
+  "card-5": [
+    {
+      name: "Screens",
+      items: [
+        ["Board navigation", true],
+        ["Card detail", true],
+        ["Moving cards", false],
+      ],
+    },
+    {
+      name: "Panels",
+      items: [
+        ["Command palette", false],
+        ["Members panel", false],
+      ],
+    },
+    {
+      name: "First pass",
+      archived: true,
+      items: [
+        ["Static mockups", true],
+        ["Click-through", false],
+      ],
+    },
+  ],
+  "card-10": [
+    {
+      name: "Tokens",
+      items: [
+        ["Dark tokens", true],
+        ["Dark shadows", true],
+      ],
+    },
+    {
+      name: "Ship",
+      items: [
+        ["Theme switcher", true],
+        ["Contrast pass", true],
+      ],
+    },
+  ],
+  "card-12": [
+    {
+      name: "Tints",
+      items: [
+        ["Light tints", true],
+        ["Dark tints", true],
+        ["Swatch edges", true],
+      ],
+    },
+    {
+      name: "Where they show",
+      items: [
+        ["List counts", false],
+        ["Cover rings", false],
+        ["Label picker swatches", false],
+      ],
+    },
+    {
+      name: "Empty for now",
+      items: [],
+    },
+  ],
+}
+
+export const FIXTURE_CHECKLISTS: Record<string, ChecklistData[]> = Object.fromEntries(
+  Object.entries(CHECKLISTS).map(([cardId, checklists]) => [
+    cardId,
+    checklists.map(({ name, archived = false, items }, listIndex) => {
+      const id = `${cardId}-checklist-${listIndex + 1}`
+      return {
+        id,
+        name,
+        archived,
+        items: items.map(([itemName, checked], index) => ({ id: `${id}-item-${index + 1}`, name: itemName, checked })),
+      }
+    }),
+  ]),
+)
+
+function checklist(card: BoardCardData) {
+  return withCheckItemCounts(card, FIXTURE_CHECKLISTS[card.id] ?? [])
 }
 
 export const FIXTURE_LISTS: BoardListData[] = [
@@ -39,13 +120,7 @@ export const FIXTURE_LISTS: BoardListData[] = [
       },
       { id: "card-3", title: "Decide on the invite flow", hasDescription: true },
       { id: "card-4", title: "Pick the toast duration" },
-      checklist({ id: "card-5", title: "List the keyboard shortcuts" }, [
-        ["Board navigation", true],
-        ["Card detail", true],
-        ["Moving cards", false],
-        ["Command palette", false],
-        ["Members panel", false],
-      ]),
+      checklist({ id: "card-5", title: "List the keyboard shortcuts" }),
       { id: "card-6", title: "Draft the observer note strip" },
       {
         id: "card-7",
@@ -66,12 +141,7 @@ export const FIXTURE_LISTS: BoardListData[] = [
         title: "Ship the dark theme",
         cover: { kind: "color", color: "yellow" },
         labels: [LABELS.yellow, LABELS.black],
-      }, [
-        ["Dark tokens", true],
-        ["Dark shadows", true],
-        ["Theme switcher", true],
-        ["Contrast pass", true],
-      ]),
+      }),
       {
         id: "card-11",
         title: "Pick a cover photo for the launch post",
@@ -91,14 +161,7 @@ export const FIXTURE_LISTS: BoardListData[] = [
         cover: { kind: "color", color: "black" },
         labels: [LABELS.accessibility, LABELS.red],
         due: { date: "2026-12-02" },
-      }, [
-        ["Light tints", true],
-        ["Dark tints", true],
-        ["Swatch edges", true],
-        ["List counts", false],
-        ["Cover rings", false],
-        ["Label picker swatches", false],
-      ]),
+      }),
     ],
   },
   {
@@ -134,9 +197,23 @@ export const FIXTURE_BOARDS: SidebarBoard[] = [
   { id: "board-research", name: "User research", href: "/specimen/board" },
 ]
 
-export const FIXTURE_VIEWER_ID = "user-amara"
+const FIXTURE_VIEWER_ID = "user-amara"
 
-export const FIXTURE_OBSERVER_ID = "user-mei"
+const FIXTURE_OBSERVER_ID = "user-mei"
+
+export const FIXTURE_ADMIN: Viewer = {
+  userId: FIXTURE_VIEWER_ID,
+  role: "admin",
+  commenting: "members",
+  addingMembers: "admins",
+}
+
+export const FIXTURE_OBSERVER: Viewer = {
+  userId: FIXTURE_OBSERVER_ID,
+  role: "observer",
+  commenting: "observers",
+  addingMembers: "admins",
+}
 
 export const FIXTURE_MEMBERS: BoardMember[] = [
   {

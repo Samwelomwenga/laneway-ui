@@ -3,7 +3,6 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useState } from "react"
 import { FormProvider, useForm } from "react-hook-form"
-import { z } from "zod"
 import { FooterButton, FooterLink } from "@/components/auth/footer-link"
 import { FailedNotice, TooManyRequestsNotice } from "@/components/auth/form-notices"
 import { Notice } from "@/components/auth/notice"
@@ -11,11 +10,9 @@ import { TextField } from "@/components/auth/text-field"
 import { Button } from "@/components/ui/button"
 import { FieldGroup } from "@/components/ui/field"
 import { useForgotPassword } from "@/hooks/use-auth"
+import { forgotPasswordSchema } from "@/lib/auth-schemas"
 import { accountFreeCopy } from "@/lib/auth/error-copy"
-import { emailField } from "@/lib/auth/form-fields"
 import { emailLinkFailure } from "@/lib/auth/form-state"
-
-const FORGOT_FIELDS = z.object({ email: emailField })
 
 export function ForgotPasswordForm() {
   const [round, setRound] = useState(0)
@@ -25,7 +22,7 @@ export function ForgotPasswordForm() {
 function ForgotPassword({ onTryAgain }: Readonly<{ onTryAgain: () => void }>) {
   const request = useForgotPassword()
   const form = useForm({
-    resolver: zodResolver(FORGOT_FIELDS),
+    resolver: zodResolver(forgotPasswordSchema),
     defaultValues: { email: "" },
   })
 

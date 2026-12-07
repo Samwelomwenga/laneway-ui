@@ -1,0 +1,6 @@
+/** `boardOnly` marks a workspace the user only reaches through a board they sit on. */
+export type WorkspaceItem = {
+  id: string
+  name: string
+  boardOnly: boolean
+}

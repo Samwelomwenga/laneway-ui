@@ -1,14 +1,14 @@
 "use client"
 
 import type { UseQueryResult } from "@tanstack/react-query"
-import type { SignUpValues } from "@/app/(public)/sign-up/sign-up-form"
+import type { SignUpValues } from "@/lib/auth-schemas"
 import { useQuery } from "@tanstack/react-query"
 import { Controller, useFormContext, useWatch } from "react-hook-form"
-import { isUsername, normalizeUsername, USERNAME_COPY } from "@/app/(public)/sign-up/username-copy"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { usernameQueries } from "@/hooks/use-username"
 import { accountFreeCopy } from "@/lib/auth/error-copy"
+import { isUsername, normalizeUsername, USERNAME_COPY } from "@/lib/auth/username"
 
 type UsernameStatus = "idle" | "invalid" | "checking" | "available" | "taken" | "unchecked"
 

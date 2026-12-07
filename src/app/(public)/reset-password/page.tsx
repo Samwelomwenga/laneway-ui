@@ -2,7 +2,6 @@
 
 import type { LinkToken } from "@/types/email-link"
 import { FormProvider } from "react-hook-form"
-import { z } from "zod"
 import { PasswordField } from "@/components/auth/password-field"
 import { LinkButton, LinkButtons } from "@/components/email-link/link-actions"
 import { FORGOT_PASSWORD, NEW_PASSWORD, SIGN_IN } from "@/components/email-link/link-copy"
@@ -12,9 +11,7 @@ import { useLinkForm } from "@/components/email-link/use-link-form"
 import { linkTokenKey, useLinkToken } from "@/components/email-link/use-link-token"
 import { FieldGroup } from "@/components/ui/field"
 import { useResetPassword } from "@/hooks/use-auth"
-import { newPasswordField } from "@/lib/auth/form-fields"
-
-const RESET_FIELDS = z.object({ newPassword: newPasswordField })
+import { resetPasswordSchema } from "@/lib/auth-schemas"
 
 export default function ResetPasswordPage() {
   const token = useLinkToken()
@@ -25,7 +22,7 @@ function ResetPassword({ token }: Readonly<{ token: LinkToken }>) {
   const reset = useResetPassword()
   const { form, phase, focus, formError, onSubmit } = useLinkForm({
     token,
-    schema: RESET_FIELDS,
+    schema: resetPasswordSchema,
     defaultValues: { newPassword: "" },
     mutation: reset,
   })

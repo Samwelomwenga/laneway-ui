@@ -1,6 +1,6 @@
 "use client"
 
-import type { BoardLabel } from "@/components/label-chip"
+import type { BoardLabel } from "@/types/board"
 import { useId } from "react"
 import {
   Combobox,
@@ -15,12 +15,8 @@ import {
   useComboboxAnchor,
 } from "@/components/ui/combobox"
 import { FieldLabel } from "@/components/ui/field"
-import { LABEL_COLOR_NAMES } from "@/lib/label-colors"
+import { LABEL_COLOR_NAMES, labelName } from "@/lib/label-colors"
 import { cn } from "@/lib/utils"
-
-function labelName(label: BoardLabel) {
-  return label.name ?? LABEL_COLOR_NAMES[label.color]
-}
 
 function colorName(label: BoardLabel) {
   return label.color && LABEL_COLOR_NAMES[label.color]
@@ -33,11 +29,13 @@ function sameLabel(item: BoardLabel, value: BoardLabel) {
 export function LabelPicker({
   labels,
   picked,
-  onChange,
+  onToggle,
+  action,
 }: Readonly<{
   labels: BoardLabel[]
   picked: BoardLabel[]
-  onChange: (labels: BoardLabel[]) => void
+  onToggle: (label: BoardLabel, on: boolean) => void
+  action?: React.ReactNode
 }>) {
   const inputId = useId()
   const anchor = useComboboxAnchor()
@@ -54,12 +52,18 @@ export function LabelPicker({
             details.allowPropagation()
             return
           }
-          onChange(value)
+          for (const label of value.filter(next => !picked.some(item => sameLabel(item, next))))
+            onToggle(label, true)
+          for (const label of picked.filter(item => !value.some(next => sameLabel(item, next))))
+            onToggle(label, false)
         }}
         itemToStringLabel={labelName}
         isItemEqualToValue={sameLabel}
       >
-        <FieldLabel htmlFor={inputId} className="text-heading">Labels</FieldLabel>
+        <div className="flex items-center justify-between gap-3">
+          <FieldLabel htmlFor={inputId} className="text-heading">Labels</FieldLabel>
+          {action}
+        </div>
         <ComboboxChips ref={anchor}>
           <ComboboxValue>
             {(value: BoardLabel[]) => (
@@ -76,7 +80,7 @@ export function LabelPicker({
                         : "bg-secondary text-secondary-foreground",
                     )}
                   >
-                    {label.name === undefined && <Swatch label={label} className="me-1.5" />}
+                    {label.name === undefined && <LabelSwatch label={label} className="me-1.5" />}
                     {labelName(label)}
                   </ComboboxChip>
                 ))}
@@ -98,7 +102,7 @@ export function LabelPicker({
           <ComboboxList>
             {(label: BoardLabel) => (
               <ComboboxItem key={label.id} value={label}>
-                <Swatch label={label} />
+                <LabelSwatch label={label} />
                 <span className="min-w-0 truncate">{labelName(label)}</span>
                 {label.name !== undefined && label.color && (
                   <span className="ms-auto shrink-0 text-meta text-muted-foreground">{colorName(label)}</span>
@@ -112,7 +116,7 @@ export function LabelPicker({
   )
 }
 
-function Swatch({ label, className }: Readonly<{ label: BoardLabel, className?: string }>) {
+export function LabelSwatch({ label, className }: Readonly<{ label: BoardLabel, className?: string }>) {
   return (
     <span
       aria-hidden

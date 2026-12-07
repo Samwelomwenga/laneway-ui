@@ -78,13 +78,13 @@ function makeQueryClient(): QueryClient {
 
   function leaveForSignIn(description: string | undefined): void {
     handleSessionEnded(description, (signIn) => {
-      client.clear()
       if (router === null) {
         location.assign(signIn)
       }
       else {
         router.replace(signIn)
       }
+      client.clear()
     })
   }
 

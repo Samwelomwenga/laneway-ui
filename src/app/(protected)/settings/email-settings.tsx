@@ -4,7 +4,6 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { CheckmarkCircle02Icon, Clock01Icon } from "@hugeicons/core-free-icons"
 import { useState } from "react"
 import { FormProvider, useForm, useFormState, useWatch } from "react-hook-form"
-import { z } from "zod"
 import { FormOutcome } from "@/app/(protected)/settings/form-outcome"
 import { usePasswordChecked } from "@/app/(protected)/settings/use-password-checked"
 import { Notice } from "@/components/auth/notice"
@@ -15,20 +14,8 @@ import { Button } from "@/components/ui/button"
 import { FieldGroup, FieldSet } from "@/components/ui/field"
 import { useChangeEmail } from "@/hooks/use-auth"
 import { useUnsaved } from "@/hooks/use-unsaved"
+import { changeEmailSchema, pendingEmailSchema } from "@/lib/auth-schemas"
 import { cn } from "@/lib/utils"
-
-const passwordField = z.string().min(1, { error: "Enter your password." })
-
-const CHANGE_FIELDS = z.object({
-  newEmail: z.email({
-    error: issue => issue.input === ""
-      ? "Enter the new email."
-      : "Enter an email address like sam@example.com.",
-  }),
-  password: passwordField,
-})
-
-const PENDING_FIELDS = z.object({ pendingPassword: passwordField })
 
 type PendingChange = { address: string, expiresAt: string }
 
@@ -77,7 +64,7 @@ type PendingStepsProps = Readonly<{
 function PendingSteps({ email, pending, onDone }: PendingStepsProps) {
   const changeEmail = useChangeEmail()
   const form = useForm({
-    resolver: zodResolver(PENDING_FIELDS),
+    resolver: zodResolver(pendingEmailSchema),
     defaultValues: { pendingPassword: "" },
   })
   const check = usePasswordChecked(form, { password: "pendingPassword" }, changeEmail)
@@ -152,7 +139,7 @@ function PendingSteps({ email, pending, onDone }: PendingStepsProps) {
 function ChangeEmailForm({ onSubmitStart }: Readonly<{ onSubmitStart: () => void }>) {
   const changeEmail = useChangeEmail()
   const form = useForm({
-    resolver: zodResolver(CHANGE_FIELDS),
+    resolver: zodResolver(changeEmailSchema),
     defaultValues: { newEmail: "", password: "" },
   })
   const check = usePasswordChecked(form, { newEmail: "newEmail", password: "password" }, changeEmail)
