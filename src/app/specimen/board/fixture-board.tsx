@@ -66,6 +66,7 @@ export function FixtureBoard({ viewer, initialLists = FIXTURE_LISTS }: Readonly<
   const [members, setMembers] = useState(FIXTURE_MEMBERS)
   const [openCardId, setOpenCardId] = useState<string>()
   const [detailOpen, setDetailOpen] = useState(false)
+  const [panel, setPanel] = useState<string | null>(null)
   const editable = mayEditBoard(viewer)
 
   const located = openCardId === undefined
@@ -208,6 +209,8 @@ export function FixtureBoard({ viewer, initialLists = FIXTURE_LISTS }: Readonly<
         viewer={viewer}
         members={members}
         memberEdits={memberEdits}
+        panel={panel}
+        onPanelChange={setPanel}
         {...writes}
       />
       {openCardId !== undefined && (

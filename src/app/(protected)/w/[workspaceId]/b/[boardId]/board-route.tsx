@@ -16,6 +16,7 @@ import { useBoard } from "@/hooks/use-boards"
 import { useArchiveCard, useCreateCard, useMoveCard } from "@/hooks/use-cards"
 import { rememberWorkspace } from "@/hooks/use-last-workspace"
 import { useArchiveList, useCreateList, useMoveList, useRenameList } from "@/hooks/use-lists"
+import { usePanelParam } from "@/hooks/use-panel-param"
 import { isMissingOrHidden, SessionEndedError } from "@/lib/api/errors"
 import { mayEditBoard } from "@/lib/members"
 import { boardHref, cardHref } from "@/lib/routes"
@@ -37,6 +38,7 @@ function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string
   const members = useBoardMembers(boardId)
   const writesFor = useBoardWrites(boardId)
   const memberEditsFor = useMemberWrites(workspaceId, boardId)
+  const { panel, setPanel } = usePanelParam()
   if (isMissingOrHidden(error)) {
     return (
       <SidebarInset>
@@ -75,6 +77,8 @@ function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string
         members={members.data}
         allMembersLoaded={!members.hasNextPage}
         memberEdits={memberEditsFor(board)}
+        panel={panel}
+        onPanelChange={setPanel}
         membersNotice={failed(members.error) && (
           <p role="alert" className="text-meta text-destructive">
             Couldn't load the members.

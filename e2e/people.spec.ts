@@ -1,22 +1,78 @@
-import type { Page } from "@playwright/test"
+import type { BrowserContext, Page } from "@playwright/test"
 import { apiFailure, seedAs, seedAsNewUser } from "./api"
 import { newUser, signedInUser } from "./auth"
 import { expect, test } from "./fixtures"
 
+function peopleView(page: Page) {
+  return page.getByRole("dialog", { name: "People" })
+}
+
 async function openMembers(page: Page) {
   await page.getByRole("button", { name: /^Board members/ }).click()
-  return page.getByRole("dialog", { name: "Members" })
+  return peopleView(page)
 }
 
 function memberRow(page: Page, username: string) {
-  return page.getByRole("dialog", { name: "Members" }).getByRole("listitem").filter({ hasText: `@${username}` })
+  return peopleView(page).getByRole("listitem").filter({ hasText: `@${username}` })
 }
 
 function roleGroup(page: Page, groupName: string) {
-  return page.getByRole("dialog", { name: "Members" }).getByRole("region", {
+  return peopleView(page).getByRole("region", {
     name: new RegExp(`^${groupName}`),
   })
 }
+
+async function seedBoard(page: Page, context: BrowserContext, clientIp: string) {
+  const user = await signedInUser(page)
+  const seed = await seedAs(context, clientIp)
+  const workspaceId = await seed.workspace("Product")
+  const boardId = await seed.board(workspaceId, "Roadmap")
+  return { user, boardId, workspaceId }
+}
+
+test("the board menu drills into People, and Back returns", async ({ page, context, clientIp }) => {
+  const { user, workspaceId, boardId } = await seedBoard(page, context, clientIp)
+
+  await page.goto(`/w/${workspaceId}/b/${boardId}`)
+  await page.getByRole("button", { name: "Board menu" }).click()
+  const menu = page.getByRole("dialog", { name: "Board menu" })
+  await expect(page).toHaveURL(/[?&]panel=menu/)
+  await menu.getByRole("button", { name: "People" }).click()
+
+  await expect(peopleView(page).getByText(`@${user.username}`)).toBeVisible()
+  await expect(page).toHaveURL(/[?&]panel=people/)
+  await peopleView(page).getByRole("button", { name: "Back to the board menu" }).click()
+  await expect(menu.getByRole("button", { name: "People" })).toBeVisible()
+  await expect(page).toHaveURL(/[?&]panel=menu/)
+})
+
+test("Share and the member stack open People directly", async ({ page, context, clientIp }) => {
+  const { user, workspaceId, boardId } = await seedBoard(page, context, clientIp)
+
+  await page.goto(`/w/${workspaceId}/b/${boardId}`)
+  await page.getByRole("button", { name: "Share" }).click()
+  await expect(peopleView(page).getByText(`@${user.username}`)).toBeVisible()
+  await peopleView(page).getByRole("button", { name: "Close" }).click()
+  await expect(peopleView(page)).toHaveCount(0)
+  await expect(page).not.toHaveURL(/panel=/)
+
+  await openMembers(page)
+  await expect(peopleView(page).getByText(`@${user.username}`)).toBeVisible()
+})
+
+test("a reload with ?panel=people reopens the panel, and Escape closes it", async ({ page, context, clientIp }) => {
+  const { user, workspaceId, boardId } = await seedBoard(page, context, clientIp)
+
+  await page.goto(`/w/${workspaceId}/b/${boardId}`)
+  await page.getByRole("button", { name: "Share" }).click()
+  await expect(page).toHaveURL(/[?&]panel=people/)
+  await page.reload()
+  await expect(peopleView(page).getByText(`@${user.username}`)).toBeVisible()
+
+  await page.keyboard.press("Escape")
+  await expect(peopleView(page)).toHaveCount(0)
+  await expect(page).not.toHaveURL(/panel=/)
+})
 
 test("an admin changes a member's role and removes another", async ({ page, context, clientIp }) => {
   await signedInUser(page)

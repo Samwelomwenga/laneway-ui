@@ -67,7 +67,7 @@ test("the member stack shows the board's members", async ({ page, context, clien
   await page.goto(`/w/${workspaceId}/b/${boardId}`)
   await page.getByRole("button", { name: "Board members, 2" }).click()
 
-  const panel = page.getByRole("dialog", { name: "Members" })
+  const panel = page.getByRole("dialog", { name: "People" })
   await expect(panel.getByText(`@${user.username}`)).toBeVisible()
   await expect(panel.getByText(`@${other.username}`)).toBeVisible()
 })

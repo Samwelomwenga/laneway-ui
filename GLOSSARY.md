@@ -50,6 +50,10 @@ _Avoid_: Highlight, flash
 The sticky row of list names above the phone board. Tapping a name scrolls to that list.
 _Avoid_: Tabs, dots, list nav
 
-**Members panel**:
-The side panel that lists a board's members by role. An admin changes roles and removes members there, and a member leaves the board from their own row.
-_Avoid_: Share dialog, people page
+**Side panel**:
+The one panel beside the board that ⋯ and Share open, holding the board menu and the views it drills into.
+_Avoid_: Drawer, sheet, members panel
+
+**Board menu**:
+The side panel's first view, one row per board action, each opening its own view with a Back button.
+_Avoid_: Dropdown, kebab menu, board settings
