@@ -53,3 +53,7 @@ _Avoid_: Tabs, dots, list nav
 **Members panel**:
 The side panel that lists a board's members by role. An admin changes roles and removes members there, and a member leaves the board from their own row.
 _Avoid_: Share dialog, people page
+
+**Conversation**:
+The column of a card's comments, with its activity entries mixed in when All is on.
+_Avoid_: Chat, thread, feed

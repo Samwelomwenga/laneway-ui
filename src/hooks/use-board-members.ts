@@ -20,7 +20,7 @@ type RoleChange = MemberRef & { role: BoardRole }
 
 const LAST_ADMIN = "lastAdmin"
 
-const boardMemberQueries = {
+export const boardMemberQueries = {
   listByBoard: (boardId: string) => infiniteQueryOptions({
     queryKey: boardMemberKeys.infinite({ boardId }),
     queryFn: async ({ pageParam, signal }) => listBoardMembers(boardId, pageParam, signal),

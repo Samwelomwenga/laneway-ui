@@ -2,13 +2,16 @@
 
 import type { Placement } from "@/lib/board/placement"
 import type { BoardCardData, BoardData, CardEdits, ChecklistEdits, DescriptionState, LabelEdits } from "@/types/board"
+import type { ConversationState } from "@/types/conversation"
 import { useQuery } from "@tanstack/react-query"
 import { useParams, useRouter } from "next/navigation"
 import { useState } from "react"
 import { useCardHistory } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/card-history"
 import { cardOpenButton } from "@/components/board/move-motion"
 import { CardDetail } from "@/components/card-detail/card-detail"
+import { ConversationColumn } from "@/components/conversation/conversation-column"
 import { useToastManager } from "@/components/ui/toast"
+import { useCardComments } from "@/hooks/use-activity"
 import { useBoard } from "@/hooks/use-boards"
 import { useCardBody, useMoveCard, useToggleCardLabel, useUpdateCard } from "@/hooks/use-cards"
 import { useCreateCheckItem, useCreateChecklist, useDeleteCheckItem, useDeleteChecklist, useMoveCheckItem, useMoveChecklist, useRenameCheckItem, useRenameChecklist, useSetChecklistArchived, useToggleCheckItem } from "@/hooks/use-checklists"
@@ -38,6 +41,33 @@ function descriptionState(body: ReturnType<typeof useCardBody>): DescriptionStat
   return { status: "loading" }
 }
 
+function conversationState(comments: ReturnType<typeof useCardComments>): ConversationState {
+  if (comments.data !== undefined) {
+    return {
+      status: "loaded",
+      comments: comments.data,
+      ...(comments.hasNextPage && {
+        loadEarlier: () => void comments.fetchNextPage(),
+      }),
+      loadingEarlier: comments.isFetchingNextPage,
+    }
+  }
+  if (comments.error !== null && !(comments.error instanceof SessionEndedError)) {
+    return {
+      status: "failed",
+      retry: () => void comments.refetch(),
+    }
+  }
+  return { status: "loading" }
+}
+
+function useTimeZone() {
+  return useQuery({
+    ...profileQueries.me(),
+    select: profile => profile.timeZone,
+  }).data ?? "UTC"
+}
+
 function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId: string, boardId: string, cardId: string }>) {
   const router = useRouter()
   const cardHistory = useCardHistory()
@@ -47,6 +77,8 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
   const located = board && locateCard(board.lists, cardId)
   const body = useCardBody(cardId, located !== undefined)
   const writesFor = useCardWrites(boardId, cardId)
+  const comments = useCardComments(boardId, cardId)
+  const timeZone = useTimeZone()
 
   if (!board)
     return null
@@ -64,6 +96,7 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
       placement={located?.placement}
       lists={moveListsOf(board.lists)}
       boardLabels={board.labels}
+      conversation={<ConversationColumn state={conversationState(comments)} timeZone={timeZone} now={new Date(comments.dataUpdatedAt)} />}
       {...(located && !missing && writesFor(board, located.card))}
       onOpenChange={setOpen}
       onClosed={() => {
@@ -91,10 +124,7 @@ async function labelWrite(write: Promise<unknown>) {
 }
 
 function useCardWrites(boardId: string, cardId: string) {
-  const timeZone = useQuery({
-    ...profileQueries.me(),
-    select: profile => profile.timeZone,
-  }).data ?? "UTC"
+  const timeZone = useTimeZone()
   const updateCard = useUpdateCard(boardId, cardId)
   const toggleLabel = useToggleCardLabel(boardId, cardId)
   const moveCard = useMoveCard(boardId)

@@ -17,6 +17,7 @@ import { BoardsGroup } from "@/components/app-shell/boards-group"
 import { BoardScreen } from "@/components/board/board-screen"
 import { cardOpenButton } from "@/components/board/move-motion"
 import { CardDetail } from "@/components/card-detail/card-detail"
+import { ConversationColumn } from "@/components/conversation/conversation-column"
 import { SidebarProvider } from "@/components/ui/sidebar"
 import { locateCard, moveListsOf } from "@/lib/board/card-lookup"
 import { moveItem } from "@/lib/board/placement"
@@ -219,6 +220,7 @@ export function FixtureBoard({ viewer, initialLists = FIXTURE_LISTS }: Readonly<
           placement={located?.placement}
           lists={moveListsOf(lists)}
           boardLabels={labels}
+          conversation={<ConversationColumn state={{ status: "loaded", comments: [], loadingEarlier: false }} timeZone="UTC" now={new Date(0)} />}
           {...(editable && cardEdits(openCardId))}
           onOpenChange={setDetailOpen}
           onClosed={() => setOpenCardId(undefined)}
