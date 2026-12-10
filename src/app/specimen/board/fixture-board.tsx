@@ -1,8 +1,9 @@
 "use client"
 
+import type { FixtureViewer } from "@/app/specimen/board/fixture"
 import type { LabelColor } from "@/lib/label-colors"
 import type { BoardRole } from "@/lib/members"
-import type { BoardCardData, BoardLabel, BoardListData, BoardMember, CardEdits, ChecklistData, ChecklistEdits, MemberEdits, Viewer } from "@/types/board"
+import type { BoardCardData, BoardLabel, BoardListData, BoardMember, CardEdits, ChecklistData, ChecklistEdits, MemberEdits } from "@/types/board"
 import { useState } from "react"
 import {
   FIXTURE_BOARD_ID,
@@ -18,10 +19,10 @@ import { BoardScreen } from "@/components/board/board-screen"
 import { cardOpenButton } from "@/components/board/move-motion"
 import { CardDetail } from "@/components/card-detail/card-detail"
 import { SidebarProvider } from "@/components/ui/sidebar"
+import { toAbility } from "@/lib/abilities"
 import { locateCard, moveListsOf } from "@/lib/board/card-lookup"
 import { moveItem } from "@/lib/board/placement"
 import { toCalendarDay, withCheckItemCounts, withDueComplete, withDueDate } from "@/lib/card-fields"
-import { mayEditBoard } from "@/lib/members"
 
 type CardsByList = Record<string, BoardCardData[]>
 
@@ -58,7 +59,7 @@ function newLabel(name: string, color: LabelColor | undefined): BoardLabel {
   return { id, color }
 }
 
-export function FixtureBoard({ viewer, initialLists = FIXTURE_LISTS }: Readonly<{ viewer: Viewer, initialLists?: BoardListData[] }>) {
+export function FixtureBoard({ viewer, initialLists = FIXTURE_LISTS }: Readonly<{ viewer: FixtureViewer, initialLists?: BoardListData[] }>) {
   const [lists, setLists] = useState(initialLists)
   const [labels, setLabels] = useState(FIXTURE_LABELS)
   const [checklists, setChecklists] = useState(FIXTURE_CHECKLISTS)
@@ -67,7 +68,8 @@ export function FixtureBoard({ viewer, initialLists = FIXTURE_LISTS }: Readonly<
   const [openCardId, setOpenCardId] = useState<string>()
   const [detailOpen, setDetailOpen] = useState(false)
   const [panel, setPanel] = useState<string | null>(null)
-  const editable = mayEditBoard(viewer)
+  const ability = toAbility(viewer.rules)
+  const editable = ability.can("update", "Card")
 
   const located = openCardId === undefined
     ? undefined
@@ -146,7 +148,7 @@ export function FixtureBoard({ viewer, initialLists = FIXTURE_LISTS }: Readonly<
     }
   }
 
-  const memberEdits: MemberEdits | undefined = viewer.role === "admin"
+  const memberEdits: MemberEdits | undefined = ability.can("update", "BoardMember")
     ? {
         onChangeRole: async ({ id }: BoardMember, role: BoardRole) => {
           setMembers(current => current.map(member => member.id === id
@@ -207,6 +209,9 @@ export function FixtureBoard({ viewer, initialLists = FIXTURE_LISTS }: Readonly<
           setDetailOpen(true)
         }}
         viewer={viewer}
+        observerNote={viewer.role === "None" || viewer.role === "Observer"
+          ? ability.relevantRuleFor("update", "Card")?.reason
+          : undefined}
         members={members}
         memberEdits={memberEdits}
         panel={panel}

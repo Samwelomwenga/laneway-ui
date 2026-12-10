@@ -1,4 +1,4 @@
-import type { BoardMember, Viewer } from "@/types/board"
+import type { BoardMember } from "@/types/board"
 
 export const BOARD_ROLES = ["admin", "normal", "observer"] as const
 
@@ -67,22 +67,4 @@ export function groupByRole(members: readonly BoardMember[]) {
 
 export function isLastAdmin(members: readonly BoardMember[], member: BoardMember) {
   return member.role === "admin" && members.filter(other => other.role === "admin").length === 1
-}
-
-export function mayAddMembers({ role, addingMembers }: Viewer) {
-  return role === "admin" || (role === "normal" && addingMembers === "members")
-}
-
-export function mayEditBoard({ role }: Viewer) {
-  return role === "admin" || role === "normal"
-}
-
-const COMMENTING_FOR_OBSERVERS = new Set<Viewer["commenting"]>(["observers", "workspace", "public"])
-
-export function observersMayComment({ commenting }: Viewer) {
-  return COMMENTING_FOR_OBSERVERS.has(commenting)
-}
-
-export function boardAdmins(members: readonly BoardMember[]) {
-  return members.filter(member => member.role === "admin")
 }

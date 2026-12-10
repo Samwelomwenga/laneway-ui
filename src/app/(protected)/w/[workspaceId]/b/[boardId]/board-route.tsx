@@ -1,7 +1,12 @@
 "use client"
 
 import type { BoardCallbacks } from "@/components/board/board"
-import type { BoardData, MemberEdits, MemberWrite } from "@/types/board"
+import type { InviteListProps } from "@/components/members/invite-list"
+import type { AppAbility } from "@/lib/abilities"
+import type { BoardRole } from "@/lib/members"
+import type { BoardData, BoardMember, MemberEdits, MemberWrite, Viewer } from "@/types/board"
+import type { Adding, AddTarget } from "@/types/people"
+import { subject } from "@casl/ability"
 import { redirect, useParams, usePathname, useRouter } from "next/navigation"
 import { useEffect } from "react"
 import { useCardHistory } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/card-history"
@@ -11,14 +16,16 @@ import { BoardScreen } from "@/components/board/board-screen"
 import { Button } from "@/components/ui/button"
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { Skeleton } from "@/components/ui/skeleton"
-import { lastAdminRefusal, useBoardMembers, useChangeMemberRole, useLeaveBoard, useRemoveBoardMember } from "@/hooks/use-board-members"
+import { useBoardAbility } from "@/hooks/use-abilities"
+import { lastAdminRefusal, useAddBoardMember, useBoardMembers, useChangeMemberRole, useJoinBoard, useLeaveBoard, useRemoveBoardMember } from "@/hooks/use-board-members"
 import { useBoard } from "@/hooks/use-boards"
 import { useArchiveCard, useCreateCard, useMoveCard } from "@/hooks/use-cards"
+import { useBoardInvites, useRevokeInvite } from "@/hooks/use-invites"
 import { rememberWorkspace } from "@/hooks/use-last-workspace"
 import { useArchiveList, useCreateList, useMoveList, useRenameList } from "@/hooks/use-lists"
 import { usePanelParam } from "@/hooks/use-panel-param"
 import { isMissingOrHidden, SessionEndedError } from "@/lib/api/errors"
-import { mayEditBoard } from "@/lib/members"
+import { BOARD_ROLES } from "@/lib/members"
 import { boardHref, cardHref } from "@/lib/routes"
 
 export function BoardRoute() {
@@ -30,15 +37,28 @@ function failed(error: unknown) {
   return error !== null && !(error instanceof SessionEndedError)
 }
 
+function memberSubject(userId: string) {
+  return subject("BoardMember", {
+    user: { id: userId },
+  })
+}
+
+const READ_ONLY_ROLES = new Set<Viewer["role"]>(["None", "Observer"])
+
 function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string, boardId: string }>) {
   const pathname = usePathname()
   const router = useRouter()
   const cardHistory = useCardHistory()
-  const { board, error, refetch } = useBoard(boardId)
+  const { board, userId, error: boardError, refetch } = useBoard(boardId)
+  const { ability, role, error: abilityError, refetch: refetchAbility } = useBoardAbility(boardId)
   const members = useBoardMembers(boardId)
+  const invites = useBoardInvites(boardId, ability?.can("read", "Invite") ?? false)
   const writesFor = useBoardWrites(boardId)
   const memberEditsFor = useMemberWrites(workspaceId, boardId)
+  const peopleFor = usePeopleWrites(boardId)
+  const join = useJoinBoard(boardId)
   const { panel, setPanel } = usePanelParam()
+  const error = boardError ?? abilityError
   if (isMissingOrHidden(error)) {
     return (
       <SidebarInset>
@@ -50,17 +70,27 @@ function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string
     return (
       <SidebarInset>
         <BoardHeader name="" />
-        <ApiErrorNotice state={error} onRetry={() => void refetch()} className="mx-list-gap" />
+        <ApiErrorNotice
+          state={error}
+          onRetry={() => void Promise.all([
+            refetch(),
+            refetchAbility(),
+          ])}
+          className="mx-list-gap"
+        />
       </SidebarInset>
     )
   }
-  if (board === undefined) {
+  if (board === undefined || userId === undefined || ability === undefined || role === undefined) {
     return <BoardSkeleton />
   }
   if (board.workspaceId !== workspaceId) {
     const rest = pathname.slice(boardHref(workspaceId, boardId).length)
     redirect(boardHref(board.workspaceId, boardId) + rest)
   }
+
+  const viewer: Viewer = { userId, role }
+  const people = peopleFor(ability)
 
   return (
     <>
@@ -72,11 +102,28 @@ function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string
           cardHistory.markOpenedFromBoard(cardId)
           router.push(cardHref(workspaceId, boardId, cardId))
         }}
-        viewer={board.viewer}
-        {...writesFor(board)}
+        viewer={viewer}
+        observerNote={READ_ONLY_ROLES.has(role)
+          ? ability.relevantRuleFor("update", "Card")?.reason
+          : undefined}
+        {...writesFor(board, ability)}
         members={members.data}
         allMembersLoaded={!members.hasNextPage}
-        memberEdits={memberEditsFor(board)}
+        memberEdits={memberEditsFor(viewer, ability, members.data ?? [])}
+        adding={people.adding}
+        invites={invites.data !== undefined && ability.can("read", "Invite")
+          ? {
+            invites: invites.data,
+            hasNextPage: invites.hasNextPage,
+            isFetchingNextPage: invites.isFetchingNextPage,
+            onLoadMore: () => void invites.fetchNextPage(),
+            onRevoke: people.onRevoke,
+          } satisfies InviteListProps
+          : undefined}
+        {...(ability.can("join", "Board") && {
+          onJoin: () => join.mutate(userId),
+          joining: join.isPending,
+        })}
         panel={panel}
         onPanelChange={setPanel}
         membersNotice={failed(members.error) && (
@@ -100,39 +147,51 @@ function useBoardWrites(boardId: string) {
   const moveCard = useMoveCard(boardId)
   const moveList = useMoveList(boardId)
 
-  return (board: BoardData): BoardCallbacks => {
-    if (!mayEditBoard(board.viewer))
-      return {}
+  return (board: BoardData, ability: AppAbility): BoardCallbacks => {
     const listName = (listId: string) => board.lists.find(list => list.id === listId)?.name ?? ""
     const cardTitle = (cardId: string) => board.lists.flatMap(list => list.cards).find(card => card.id === cardId)?.title ?? ""
     return {
-      onAddList: name => createList({ name }),
-      onAddCard: (listId, title) => createCard(listId, { title }),
-      onRenameList: (listId, name) => renameList({
-        listId,
-        from: listName(listId),
-        name,
+      ...(ability.can("create", "List") && {
+        onAddList: (name: string) => createList({ name }),
       }),
-      onArchiveList: listId => archiveList({
-        listId,
-        name: listName(listId),
+      ...(ability.can("create", "Card") && {
+        onAddCard: (listId: string, title: string) => createCard(listId, { title }),
       }),
-      onArchiveCard: cardId => archiveCard({
-        cardId,
-        title: cardTitle(cardId),
+      ...(ability.can("update", "List") && {
+        onRenameList: (listId: string, name: string) => renameList({
+          listId,
+          from: listName(listId),
+          name,
+        }),
       }),
-      onMoveCard: (cardId, { listId, index }, onRollback) => moveCard({
-        cardId,
-        title: cardTitle(cardId),
-        listId,
-        listName: listName(listId),
-        index,
-        onRollback,
+      ...(ability.can("archive", "List") && {
+        onArchiveList: (listId: string) => archiveList({
+          listId,
+          name: listName(listId),
+        }),
       }),
-      onMoveList: (listId, index) => moveList({
-        listId,
-        name: listName(listId),
-        index,
+      ...(ability.can("archive", "Card") && {
+        onArchiveCard: (cardId: string) => archiveCard({
+          cardId,
+          title: cardTitle(cardId),
+        }),
+      }),
+      ...(ability.can("move", "Card") && {
+        onMoveCard: ((cardId, { listId, index }, onRollback) => moveCard({
+          cardId,
+          title: cardTitle(cardId),
+          listId,
+          listName: listName(listId),
+          index,
+          onRollback,
+        })) satisfies BoardCallbacks["onMoveCard"],
+      }),
+      ...(ability.can("move", "List") && {
+        onMoveList: (listId: string, index: number) => moveList({
+          listId,
+          name: listName(listId),
+          index,
+        }),
       }),
     }
   }
@@ -156,23 +215,41 @@ function useMemberWrites(workspaceId: string, boardId: string) {
   const remove = useRemoveBoardMember(boardId)
   const leave = useLeaveBoard(workspaceId, boardId)
 
-  return ({ viewer }: BoardData): MemberEdits => {
+  return (viewer: Viewer, ability: AppAbility, members: readonly BoardMember[]): MemberEdits => {
     const ref = ({ id, fullName }: { id: string, fullName: string }) => ({ memberId: id, fullName })
-    const onLeave: MemberEdits["onLeave"] = async () => memberWrite(leave.mutateAsync(viewer.userId))
-    if (viewer.role === "admin") {
-      return {
-        onChangeRole: async (member, role) => memberWrite(changeRole.mutateAsync({
+    const removesOthers = members.some(member => member.id !== viewer.userId && ability.can("delete", memberSubject(member.id)))
+    return {
+      ...(ability.can("update", "BoardMember") && {
+        onChangeRole: async (member: BoardMember, role: BoardRole) => memberWrite(changeRole.mutateAsync({
           ...ref(member),
           role,
         })),
-        onRemove: async member => memberWrite(remove.mutateAsync(ref(member))),
-        onLeave,
-      }
+      }),
+      ...(removesOthers && {
+        onRemove: async (member: BoardMember) => memberWrite(remove.mutateAsync(ref(member))),
+      }),
+      ...(ability.can("delete", memberSubject(viewer.userId)) && {
+        onLeave: async () => memberWrite(leave.mutateAsync(viewer.userId)),
+      }),
     }
-    return viewer.role === "normal"
-      ? { onLeave }
-      : {}
   }
+}
+
+function usePeopleWrites(boardId: string) {
+  const add = useAddBoardMember(boardId)
+  const revoke = useRevokeInvite(boardId)
+
+  return (ability: AppAbility) => ({
+    adding: ability.can("create", "BoardMember")
+      ? {
+        roles: BOARD_ROLES.filter(role => role !== "admin" || ability.can("create", subject("BoardMember", { role: "Admin" }))),
+        onAdd: async (target: AddTarget, role: BoardRole) => add({ target, role }),
+      } satisfies Adding
+      : undefined,
+    onRevoke: ability.can("delete", "Invite")
+      ? ({ id }: { id: string }) => revoke({ inviteId: id })
+      : undefined,
+  })
 }
 
 function RememberWorkspace({ workspaceId }: Readonly<{ workspaceId: string }>) {

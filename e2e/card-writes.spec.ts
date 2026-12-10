@@ -143,8 +143,8 @@ test("a refused write drops a demoted member to the read-only board", async ({ p
   await title.fill("Fix login")
   await title.press("Enter")
 
-  await expect(page.getByText(refusal)).toBeVisible()
-  await expect(page.getByRole("note")).toContainText("You're an observer.")
+  await expect(page.locator("[data-slot=toast]").filter({ hasText: refusal })).toBeVisible()
+  await expect(page.getByRole("note")).toContainText(refusal)
   await expect(page.getByRole("button", { name: /Add a/ })).toHaveCount(0)
   await expect(cards(page, "To do")).toHaveCount(0)
 })

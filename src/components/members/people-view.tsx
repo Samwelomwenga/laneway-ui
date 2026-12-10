@@ -1,8 +1,12 @@
 "use client"
 
+import type { InviteListProps } from "@/components/members/invite-list"
 import type { BoardRole } from "@/lib/members"
 import type { BoardMember, MemberEdits, MemberWrite, Viewer } from "@/types/board"
+import type { Adding } from "@/types/people"
 import { useId, useRef, useState } from "react"
+import { AddForm } from "@/components/members/add-form"
+import { InviteList } from "@/components/members/invite-list"
 import { MemberAvatar } from "@/components/members/member-avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -13,17 +17,19 @@ type PeopleViewProps = Readonly<MemberEdits & {
   members: BoardMember[]
   allMembersLoaded: boolean
   viewer: Viewer
+  adding?: Adding
+  invites?: InviteListProps
 }>
 
 type Refusal = { memberId: string, message: string }
 
-export function PeopleView({ members, allMembersLoaded, viewer, onChangeRole, onRemove, onLeave }: PeopleViewProps) {
+export function PeopleView({ members, allMembersLoaded, viewer, adding, invites, onChangeRole, onRemove, onLeave }: PeopleViewProps) {
   const rootRef = useRef<HTMLDivElement>(null)
   const refocusRef = useRef<string>(undefined)
   const [expandedId, setExpandedId] = useState<string>()
   const [status, setStatus] = useState("")
   const [refusal, setRefusal] = useState<Refusal>()
-  const canChangeRole = viewer.role === "admin" && onChangeRole !== undefined
+  const canChangeRole = onChangeRole !== undefined
 
   async function write(member: BoardMember, run: () => MemberWrite, saved: string) {
     setRefusal(undefined)
@@ -75,6 +81,8 @@ export function PeopleView({ members, allMembersLoaded, viewer, onChangeRole, on
     <div ref={rootRef} tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none">
       <p role="status" className="sr-only">{status}</p>
       <div className="flex min-h-0 flex-1 flex-col gap-section-gap overflow-y-auto px-6 pt-2 pb-6">
+        {adding && <AddForm {...adding} />}
+        {invites && <InviteList {...invites} />}
         {groupByRole(members).map(group => (
           <RoleGroup key={group.role} role={group.role} count={group.members.length}>
             {group.members.map((member) => {

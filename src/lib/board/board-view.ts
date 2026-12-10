@@ -3,13 +3,12 @@ import type { LabelColor } from "@/lib/label-colors"
 import type { CardCover } from "@/types/api/card"
 import type { Color } from "@/types/api/color"
 import type { Label } from "@/types/api/label"
-import type { BoardCardData, BoardData, BoardLabel, BoardListData, CachedBoardView, CachedCard, CachedList, CardFaceData, Viewer } from "@/types/board"
+import type { BoardCardData, BoardData, BoardLabel, BoardListData, CachedBoardView, CachedCard, CachedList, CardFaceData } from "@/types/board"
 import { TZDate } from "@date-fns/tz"
 import { inOrder } from "@/lib/board/placement"
 import { calendarDayIn } from "@/lib/dates"
 
 type Context = {
-  userId: string
   timeZone: string
   now: Date
 }
@@ -26,7 +25,6 @@ export function toBoardData(view: CachedBoardView, context: Context): BoardData 
     labels: [
       ...labels.values(),
     ],
-    viewer: toViewer(view.viewer, context.userId),
   }
 }
 
@@ -117,13 +115,4 @@ function toLabelColor(color: Color) {
 
 export function toWireColor(color: LabelColor): Color {
   return `${color.charAt(0).toUpperCase()}${color.slice(1)}` as Color
-}
-
-function toViewer(viewer: CachedBoardView["viewer"], userId: string): Viewer {
-  return {
-    userId,
-    role: viewer.role.toLowerCase() as Viewer["role"],
-    commenting: viewer.commenting.toLowerCase() as Viewer["commenting"],
-    addingMembers: viewer.addingMembers.toLowerCase() as Viewer["addingMembers"],
-  }
 }

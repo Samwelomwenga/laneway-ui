@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from "@playwright/test"
+import type { Browser, BrowserContext, Page } from "@playwright/test"
 import { apiFailure, seedAs, seedAsNewUser } from "./api"
 import { newUser, signedInUser } from "./auth"
 import { inviteUnsubscribeToken } from "./database"
@@ -181,7 +181,7 @@ test("a refused demotion with more members to load rolls back and shows the reas
   await boardRefetch
 })
 
-test("an observer sees a read-only panel", async ({ page, clientIp }) => {
+test("an observer sees no role menu or Remove, and may leave", async ({ page, clientIp }) => {
   const user = await signedInUser(page)
   const owner = await seedAsNewUser(newUser(), clientIp)
   const workspaceId = await owner.workspace("Partner")
@@ -193,7 +193,142 @@ test("an observer sees a read-only panel", async ({ page, clientIp }) => {
 
   await expect(panel.getByText(`@${user.username}`)).toBeVisible()
   await expect(panel.getByRole("button", { name: /^Change role/ })).toHaveCount(0)
-  await expect(panel.getByRole("button", { name: /Leave board|Remove from board/ })).toHaveCount(0)
+  await expect(panel.getByRole("button", { name: /^Remove from board/ })).toHaveCount(0)
+  await expect(panel.getByRole("button", { name: "Leave board" })).toBeVisible()
+})
+
+function addForm(page: Page) {
+  return peopleView(page).getByRole("form", { name: "Add people" })
+}
+
+async function addPerson(page: Page, value: string) {
+  const form = addForm(page)
+  await form.getByLabel("Username or email").fill(value)
+  await form.getByRole("button", { name: "Add" }).click()
+  return form
+}
+
+async function memberOnBoard(browser: Browser, clientIp: string, prepare: (username: string) => Promise<void>) {
+  const memberContext = await browser.newContext({
+    extraHTTPHeaders: { "x-forwarded-for": clientIp },
+  })
+  const memberPage = await memberContext.newPage()
+  const member = await signedInUser(memberPage)
+  await prepare(member.username)
+  return { memberContext, memberPage, member }
+}
+
+test("adding a workspace member says they joined, and an outsider joins as a guest", async ({ page, context, clientIp }) => {
+  const { workspaceId, boardId } = await seedBoard(page, context, clientIp)
+  const colleague = newUser()
+  const outsider = newUser()
+  await seedAsNewUser(colleague, clientIp)
+  await seedAsNewUser(outsider, clientIp)
+  const seed = await seedAs(context, clientIp)
+  await seed.workspaceMember(workspaceId, colleague.username)
+
+  await page.goto(`/w/${workspaceId}/b/${boardId}`)
+  await page.getByRole("button", { name: "Share" }).click()
+  const form = await addPerson(page, colleague.username)
+
+  await expect(form.getByRole("status")).toHaveText(`${colleague.firstName} ${colleague.lastName} joined the board.`)
+  await expect(form.getByLabel("Username or email")).toHaveValue("")
+  await expect(memberRow(page, colleague.username)).toBeVisible()
+
+  await addPerson(page, `@${outsider.username}`)
+  await expect(form.getByRole("status")).toHaveText(`${outsider.firstName} ${outsider.lastName} joined the board as a guest.`)
+  await expect(memberRow(page, outsider.username).getByText("Guest")).toBeVisible()
+})
+
+test("adding an unknown email shows the invite, and Revoke removes it for good", async ({ page, context, clientIp }) => {
+  const { user, workspaceId, boardId } = await seedBoard(page, context, clientIp)
+  const email = newUser().email
+
+  await page.goto(`/w/${workspaceId}/b/${boardId}`)
+  await page.getByRole("button", { name: "Share" }).click()
+  const form = await addPerson(page, email)
+
+  await expect(form.getByRole("status")).toHaveText(`We emailed an invite to ${email}. It lasts 30 days.`)
+  const invites = peopleView(page).getByRole("region", { name: /^Invites/ })
+  await expect(invites.getByText(email, { exact: true })).toBeVisible()
+  await expect(invites).toContainText("Ends in 30 days")
+
+  const revoked = page.waitForResponse(response => response.request().method() === "DELETE" && response.url().includes("/invites/"))
+  await invites.getByRole("button", { name: `Revoke the invite for ${email}` }).click()
+  expect((await revoked).ok()).toBe(true)
+  await expect(invites).toHaveCount(0)
+
+  await page.reload()
+  await expect(memberRow(page, user.username)).toBeVisible()
+  await expect(peopleView(page).getByText(email)).toHaveCount(0)
+})
+
+test("a normal member sees no add form when only admins add people", async ({ page, context, browser, clientIp }) => {
+  const { workspaceId, boardId } = await seedBoard(page, context, clientIp)
+  const seed = await seedAs(context, clientIp)
+  const { memberContext, memberPage, member } = await memberOnBoard(browser, clientIp, async (username) => {
+    await seed.workspaceMember(workspaceId, username)
+    await seed.boardMember(boardId, username, "Normal")
+  })
+
+  await memberPage.goto(`/w/${workspaceId}/b/${boardId}`)
+  await openMembers(memberPage)
+
+  await expect(memberRow(memberPage, member.username)).toBeVisible()
+  await expect(addForm(memberPage)).toHaveCount(0)
+  await expect(memberPage.getByRole("button", { name: "Share" })).toHaveCount(0)
+  await memberContext.close()
+})
+
+test("a normal member adds people when members may, but can't pick Admin", async ({ page, context, browser, clientIp }) => {
+  const { workspaceId, boardId } = await seedBoard(page, context, clientIp)
+  const seed = await seedAs(context, clientIp)
+  await seed.boardSettings(boardId, { addingMembers: "Members" })
+  const { memberContext, memberPage } = await memberOnBoard(browser, clientIp, async (username) => {
+    await seed.workspaceMember(workspaceId, username)
+    await seed.boardMember(boardId, username, "Normal")
+  })
+
+  await memberPage.goto(`/w/${workspaceId}/b/${boardId}`)
+  await memberPage.getByRole("button", { name: "Share" }).click()
+  await addForm(memberPage).getByRole("combobox", { name: "Role" }).click()
+
+  await expect(memberPage.getByRole("option", { name: "Normal" })).toBeVisible()
+  await expect(memberPage.getByRole("option", { name: "Observer" })).toBeVisible()
+  await expect(memberPage.getByRole("option", { name: "Admin" })).toHaveCount(0)
+  await memberContext.close()
+})
+
+test("a rate-limited add shows the API's message in the result line", async ({ page, context, clientIp }) => {
+  const { workspaceId, boardId } = await seedBoard(page, context, clientIp)
+  const message = "Too many invites. Try again in an hour."
+  await page.route(`**/api/v1/boards/${boardId}/members`, async route => route.request().method() === "POST"
+    ? route.fulfill(apiFailure(429, message, "tooManyRequests"))
+    : route.fallback())
+
+  await page.goto(`/w/${workspaceId}/b/${boardId}`)
+  await page.getByRole("button", { name: "Share" }).click()
+  const form = await addPerson(page, "someone@example.com")
+
+  await expect(form.getByRole("alert")).toHaveText(message)
+  await expect(form.getByLabel("Username or email")).toHaveValue("someone@example.com")
+})
+
+test("a workspace member off the board joins it with Join board", async ({ page, context, browser, clientIp }) => {
+  const { workspaceId, boardId } = await seedBoard(page, context, clientIp)
+  const seed = await seedAs(context, clientIp)
+  const { memberContext, memberPage, member } = await memberOnBoard(browser, clientIp, async (username) => {
+    await seed.workspaceMember(workspaceId, username)
+  })
+
+  await memberPage.goto(`/w/${workspaceId}/b/${boardId}`)
+  await memberPage.getByRole("button", { name: "Join board" }).click()
+
+  await expect(memberPage.getByText("You joined the board.")).toBeVisible()
+  await expect(memberPage.getByRole("button", { name: "Join board" })).toHaveCount(0)
+  await openMembers(memberPage)
+  await expect(roleGroup(memberPage, "Normals").getByText(`@${member.username}`)).toBeVisible()
+  await memberContext.close()
 })
 
 test("an invite email's unsubscribe link stops invite emails", async ({ page, context, clientIp }) => {
