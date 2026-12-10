@@ -14,7 +14,7 @@ import { useSignUp } from "@/hooks/use-auth"
 import { signUpSchema } from "@/lib/auth-schemas"
 import { accountFreeCopy } from "@/lib/auth/error-copy"
 
-export function SignUpForm() {
+export function SignUpForm({ email = "" }: Readonly<{ email?: string }>) {
   const signUp = useSignUp()
   const form = useForm({
     resolver: zodResolver(signUpSchema),
@@ -22,7 +22,7 @@ export function SignUpForm() {
       firstName: "",
       lastName: "",
       username: "",
-      email: "",
+      email,
       password: "",
     },
   })

@@ -28,3 +28,19 @@ export async function emailToken(address: string, type: EmailType): Promise<stri
   }, { message: `no pending ${type} email to ${address}` }).not.toBe("")
   return token
 }
+
+// An invitee has no user row, so this matches the delivery's own address instead of joining "Users".
+export async function inviteUnsubscribeToken(address: string): Promise<string> {
+  let token = ""
+  await expect.poll(async () => {
+    const { rows } = await pool.query<{ Secret: string }>(
+      `SELECT "Secret" FROM "Deliveries"
+       WHERE "Address" = $1 AND "Type" = 'InviteSent' AND "Status" = 'Pending' AND "Secret" IS NOT NULL
+       ORDER BY "CreatedAt" DESC LIMIT 1`,
+      [address],
+    )
+    token = rows[0]?.Secret ?? ""
+    return token
+  }, { message: `no pending invite email to ${address}` }).not.toBe("")
+  return token
+}

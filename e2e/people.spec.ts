@@ -1,6 +1,7 @@
 import type { BrowserContext, Page } from "@playwright/test"
 import { apiFailure, seedAs, seedAsNewUser } from "./api"
 import { newUser, signedInUser } from "./auth"
+import { inviteUnsubscribeToken } from "./database"
 import { expect, test } from "./fixtures"
 
 function peopleView(page: Page) {
@@ -193,4 +194,33 @@ test("an observer sees a read-only panel", async ({ page, clientIp }) => {
   await expect(panel.getByText(`@${user.username}`)).toBeVisible()
   await expect(panel.getByRole("button", { name: /^Change role/ })).toHaveCount(0)
   await expect(panel.getByRole("button", { name: /Leave board|Remove from board/ })).toHaveCount(0)
+})
+
+test("an invite email's unsubscribe link stops invite emails", async ({ page, context, clientIp }) => {
+  const { boardId } = await seedBoard(page, context, clientIp)
+  const invitee = newUser()
+  const seed = await seedAs(context, clientIp)
+  await seed.inviteToBoard(boardId, invitee.email)
+  const token = await inviteUnsubscribeToken(invitee.email)
+  await context.clearCookies()
+
+  await page.goto(`/unsubscribe-invites#token=${token}`)
+  await page.getByRole("button", { name: "Stop invite emails" }).click()
+
+  await expect(page.getByRole("heading", { name: "Invite emails stopped" })).toBeVisible()
+  await expect(page.getByText("You won't get invite emails from Laneway anymore. Invites already sent still work.")).toBeVisible()
+  await expect(page.getByRole("button", { name: "Sign in" })).toHaveAttribute("href", "/sign-in")
+})
+
+test("an unsubscribe link with a bad token shows the API's message", async ({ page }) => {
+  await page.goto("/unsubscribe-invites#token=bad")
+  await page.getByRole("button", { name: "Stop invite emails" }).click()
+
+  await expect(page.getByText("This link is invalid.")).toBeVisible()
+})
+
+test("the unsubscribe page without its fragment asks for the email link again", async ({ page }) => {
+  await page.goto("/unsubscribe-invites")
+
+  await expect(page.getByRole("heading", { name: "Open the link from your email again" })).toBeVisible()
 })

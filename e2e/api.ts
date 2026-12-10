@@ -91,6 +91,7 @@ export type Seeder = Readonly<{
   boardMember: (boardId: string, username: string, role: BoardRole) => Promise<{ userId: string }>
   boardRole: (boardId: string, userId: string, role: BoardRole) => Promise<void>
   workspaceMember: (workspaceId: string, username: string) => Promise<{ userId: string }>
+  inviteToBoard: (boardId: string, email: string) => Promise<void>
   removeWorkspaceMember: (workspaceId: string, userId: string) => Promise<void>
 }>
 
@@ -162,6 +163,14 @@ function seeder(cookie: string, clientIp: string): Seeder {
       expect(response.ok, `adding ${username} to the workspace failed`).toBe(true)
       const { data } = await response.json() as { data: { user: { id: string } } }
       return { userId: data.user.id }
+    },
+    inviteToBoard: async (boardId, email) => {
+      const response = await callAsProxy(`/api/v1/boards/${boardId}/members`, {
+        clientIp,
+        cookie,
+        body: { email, role: "Normal" },
+      })
+      expect(response.status, `inviting ${email} to the board failed`).toBe(201)
     },
     removeWorkspaceMember: async (workspaceId, userId) => {
       const response = await callAsProxy(`/api/v1/workspaces/${workspaceId}/members/${userId}`, {

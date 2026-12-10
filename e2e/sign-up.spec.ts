@@ -28,3 +28,10 @@ test("a used verify link says it doesn't work anymore", async ({ page, context }
 
   await expect(page.getByRole("heading", { name: "This link doesn't work anymore" })).toBeVisible()
 })
+
+test("an invite's sign-up link prefills the email and says why", async ({ page }) => {
+  await page.goto("/sign-up#email=a%40b.test")
+
+  await expect(page.getByLabel("Email")).toHaveValue("a@b.test")
+  await expect(page.getByText("Sign up with this email to join the boards you were invited to.")).toBeVisible()
+})
