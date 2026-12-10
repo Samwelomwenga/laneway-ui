@@ -13,7 +13,7 @@ export function toWireRole(role: BoardRole): WireBoardRole {
   return WIRE_ROLES[role]
 }
 
-export function fromWireRole(role: WireBoardRole): BoardRole {
+function fromWireRole(role: WireBoardRole): BoardRole {
   return role.toLowerCase() as BoardRole
 }
 

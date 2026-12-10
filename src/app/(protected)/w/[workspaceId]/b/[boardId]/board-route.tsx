@@ -20,12 +20,12 @@ import { useBoardAbility } from "@/hooks/use-abilities"
 import { lastAdminRefusal, useAddBoardMember, useBoardMembers, useChangeMemberRole, useJoinBoard, useLeaveBoard, useRemoveBoardMember } from "@/hooks/use-board-members"
 import { useBoard } from "@/hooks/use-boards"
 import { useArchiveCard, useCreateCard, useMoveCard } from "@/hooks/use-cards"
-import { useBoardInvites, useRevokeInvite } from "@/hooks/use-invites"
+import { useInvites, useRevokeInvite } from "@/hooks/use-invites"
 import { rememberWorkspace } from "@/hooks/use-last-workspace"
 import { useArchiveList, useCreateList, useMoveList, useRenameList } from "@/hooks/use-lists"
 import { usePanelParam } from "@/hooks/use-panel-param"
 import { isMissingOrHidden, SessionEndedError } from "@/lib/api/errors"
-import { BOARD_ROLES } from "@/lib/members"
+import { BOARD_ROLES, ROLES } from "@/lib/members"
 import { boardHref, cardHref } from "@/lib/routes"
 
 export function BoardRoute() {
@@ -52,7 +52,7 @@ function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string
   const { board, userId, error: boardError, refetch } = useBoard(boardId)
   const { ability, role, error: abilityError, refetch: refetchAbility } = useBoardAbility(boardId)
   const members = useBoardMembers(boardId)
-  const invites = useBoardInvites(boardId, ability?.can("read", "Invite") ?? false)
+  const invites = useInvites({ boardId }, ability?.can("read", "Invite") ?? false)
   const writesFor = useBoardWrites(boardId)
   const memberEditsFor = useMemberWrites(workspaceId, boardId)
   const peopleFor = usePeopleWrites(boardId)
@@ -237,12 +237,16 @@ function useMemberWrites(workspaceId: string, boardId: string) {
 
 function usePeopleWrites(boardId: string) {
   const add = useAddBoardMember(boardId)
-  const revoke = useRevokeInvite(boardId)
+  const revoke = useRevokeInvite({ boardId })
 
   return (ability: AppAbility) => ({
     adding: ability.can("create", "BoardMember")
       ? {
-        roles: BOARD_ROLES.filter(role => role !== "admin" || ability.can("create", subject("BoardMember", { role: "Admin" }))),
+        place: "board",
+        roles: BOARD_ROLES
+          .filter(role => role !== "admin" || ability.can("create", subject("BoardMember", { role: "Admin" })))
+          .map(role => ({ value: role, label: ROLES[role].name })),
+        defaultRole: "normal",
         onAdd: async (target: AddTarget, role: BoardRole) => add({ target, role }),
       } satisfies Adding
       : undefined,

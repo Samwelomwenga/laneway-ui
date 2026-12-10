@@ -1,13 +1,21 @@
 import type { QueryClient } from "@tanstack/react-query"
-import { queryOptions, useQuery } from "@tanstack/react-query"
+import type { Abilities } from "@/types/api/membership"
+import { queryOptions, skipToken, useQuery } from "@tanstack/react-query"
 import { toAbility } from "@/lib/abilities"
-import { getBoardAbilities } from "@/lib/api/abilities"
-import { boardAbilityKeys } from "@/lib/queries/keys"
+import { getBoardAbilities, getWorkspaceAbilities } from "@/lib/api/abilities"
+import { boardAbilityKeys, workspaceAbilityKeys } from "@/lib/queries/keys"
 
 const boardAbilityQueries = {
   detail: (boardId: string) => queryOptions({
     queryKey: boardAbilityKeys.detail(boardId),
     queryFn: async ({ signal }) => getBoardAbilities(boardId, signal),
+  }),
+}
+
+const workspaceAbilityQueries = {
+  detail: (workspaceId: string) => queryOptions({
+    queryKey: workspaceAbilityKeys.detail(workspaceId),
+    queryFn: async ({ signal }) => getWorkspaceAbilities(workspaceId, signal),
   }),
 }
 
@@ -17,13 +25,44 @@ export function invalidateBoardAbilities(queryClient: QueryClient, boardId: stri
   })
 }
 
+export function invalidateWorkspaceAbilities(queryClient: QueryClient, workspaceId: string): void {
+  void queryClient.invalidateQueries({
+    queryKey: workspaceAbilityQueries.detail(workspaceId).queryKey,
+  })
+}
+
+export function dropWorkspaceAbilities(queryClient: QueryClient, workspaceId: string): void {
+  queryClient.removeQueries({
+    queryKey: workspaceAbilityQueries.detail(workspaceId).queryKey,
+  })
+}
+
+function toAbilityState(data: Abilities | undefined) {
+  return {
+    ability: data && toAbility(data.rules),
+    role: data?.role,
+  }
+}
+
 export function useBoardAbility(boardId: string) {
   const abilities = useQuery(boardAbilityQueries.detail(boardId))
-  const rules = abilities.data?.rules
-  const ability = rules && toAbility(rules)
   return {
-    ability,
-    role: abilities.data?.role,
+    ...toAbilityState(abilities.data),
+    error: abilities.error,
+    refetch: abilities.refetch,
+  }
+}
+
+export function useWorkspaceAbility(workspaceId: string | undefined) {
+  const options = workspaceAbilityQueries.detail(workspaceId ?? "")
+  const abilities = useQuery({
+    ...options,
+    queryFn: workspaceId === undefined
+      ? skipToken
+      : options.queryFn,
+  })
+  return {
+    ...toAbilityState(abilities.data),
     error: abilities.error,
     refetch: abilities.refetch,
   }

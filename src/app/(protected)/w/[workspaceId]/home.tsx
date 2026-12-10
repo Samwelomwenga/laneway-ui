@@ -7,6 +7,7 @@ import { BoardGrid, EmptyWorkspace, HomeHeader, HomeSkeleton, NotFound, NoWorksp
 import { ApiErrorNotice } from "@/components/api-error-notice"
 import { MemberStack } from "@/components/members/member-stack"
 import { Skeleton } from "@/components/ui/skeleton"
+import { useWorkspaceAbility } from "@/hooks/use-abilities"
 import { useBoardFilters } from "@/hooks/use-board-filters"
 import { useBoards } from "@/hooks/use-boards"
 import { useCreateParam } from "@/hooks/use-create-param"
@@ -27,7 +28,9 @@ function WorkspaceHome({ workspaceId }: Readonly<{ workspaceId: string }>) {
   const workspaces = useWorkspaces()
   const { open: openCreate } = useCreateParam()
   const boards = useBoards({ workspaceId, ...search })
-  const members = useWorkspaceMembers(workspaceId)
+  const { ability } = useWorkspaceAbility(workspaceId)
+  const mayReadMembers = ability?.can("read", "WorkspaceMember") ?? false
+  const members = useWorkspaceMembers(mayReadMembers ? workspaceId : undefined)
   const loaded = boards.isSuccess
   const lastWorkspace = useLastWorkspace()
   const refused = isMissingOrHidden(boards.error)
@@ -68,7 +71,7 @@ function WorkspaceHome({ workspaceId }: Readonly<{ workspaceId: string }>) {
         count={boards.data?.totalCount}
         filtered={filtered}
         onCreate={onCreate}
-        actions={members.isSuccess && (
+        actions={mayReadMembers && members.isSuccess && (
           <MemberStack
             members={members.data.members}
             totalCount={members.data.totalCount}

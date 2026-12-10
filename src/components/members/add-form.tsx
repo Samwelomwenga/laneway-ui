@@ -1,6 +1,5 @@
 "use client"
 
-import type { BoardRole } from "@/lib/members"
 import type { Adding, AddResult } from "@/types/people"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { AlertCircleIcon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons"
@@ -11,27 +10,26 @@ import { TextField } from "@/components/auth/text-field"
 import { Icon } from "@/components/icon"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select"
-import { BOARD_ROLES, ROLES } from "@/lib/members"
 import { addTargetField, toAddTarget } from "@/lib/people/add-target"
 import { cn } from "@/lib/utils"
 
-type AddFormProps = Readonly<Adding>
+type AddFormProps<Role extends string> = Readonly<Adding<Role>>
 
 type ResultLine = { tone: "ok" | "error", text: string }
 
 const addSchema = z.object({
   usernameOrEmail: addTargetField,
-  role: z.enum(BOARD_ROLES),
+  role: z.string(),
 })
 
-function resultLine(result: AddResult): ResultLine | undefined {
+function resultLine(result: AddResult, place: Adding["place"]): ResultLine | undefined {
   switch (result.status) {
     case "joined":
       return {
         tone: "ok",
         text: result.guest
-          ? `${result.fullName} joined the board as a guest.`
-          : `${result.fullName} joined the board.`,
+          ? `${result.fullName} joined the ${place} as a guest.`
+          : `${result.fullName} joined the ${place}.`,
       }
     case "invited":
       return { tone: "ok", text: `We emailed an invite to ${result.email}. It lasts 30 days.` }
@@ -44,23 +42,25 @@ function resultLine(result: AddResult): ResultLine | undefined {
   }
 }
 
-export function AddForm({ roles, onAdd }: AddFormProps) {
+export function AddForm<Role extends string>({ place, roles, defaultRole, onAdd }: AddFormProps<Role>) {
   const [result, setResult] = useState<ResultLine>()
   const form = useForm({
     resolver: zodResolver(addSchema),
-    defaultValues: { usernameOrEmail: "", role: "normal" as BoardRole },
+    defaultValues: { usernameOrEmail: "", role: defaultRole },
   })
   const pending = form.formState.isSubmitting
-  const roleItems = BOARD_ROLES.filter(role => roles.includes(role)).map(role => ({ value: role, label: ROLES[role].name }))
 
   async function add({ usernameOrEmail, role }: z.infer<typeof addSchema>) {
+    const picked = roles.find(item => item.value === role)
+    if (picked === undefined)
+      return
     setResult(undefined)
-    const added = await onAdd(toAddTarget(usernameOrEmail), role)
+    const added = await onAdd(toAddTarget(usernameOrEmail), picked.value)
     if (added.status === "invalid")
       form.setError("usernameOrEmail", { type: "server", message: added.message })
     else if (added.status === "joined" || added.status === "invited")
       form.resetField("usernameOrEmail")
-    setResult(resultLine(added))
+    setResult(resultLine(added, place))
     form.setFocus("usernameOrEmail")
   }
 
@@ -81,10 +81,10 @@ export function AddForm({ roles, onAdd }: AddFormProps) {
             name="role"
             render={({ field }) => (
               <div className="w-32 pt-6">
-                <Select items={roleItems} value={field.value} onValueChange={role => role !== null && field.onChange(role)}>
+                <Select items={roles} value={field.value} onValueChange={role => role !== null && field.onChange(role)}>
                   <SelectTrigger aria-label="Role" className="w-full" />
                   <SelectContent>
-                    {roleItems.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+                    {roles.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>

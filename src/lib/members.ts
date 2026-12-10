@@ -1,3 +1,4 @@
+import type { WorkspaceRole } from "@/types/api/membership"
 import type { BoardMember } from "@/types/board"
 
 export const BOARD_ROLES = ["admin", "normal", "observer"] as const
@@ -24,6 +25,11 @@ export const ROLES: Record<BoardRole, { name: string, groupName: string, descrip
     phrase: "an observer",
   },
 }
+
+export const WORKSPACE_ROLE_ITEMS = [
+  { value: "Admin", label: "Admin" },
+  { value: "Normal", label: "Normal" },
+] as const satisfies { value: WorkspaceRole, label: string }[]
 
 export type AvatarStep = 1 | 2 | 3 | 4
 

@@ -1,5 +1,9 @@
+import type { InfiniteData } from "@tanstack/react-query"
 import type { BoardRole } from "@/lib/members"
-import type { WorkspaceRole } from "@/types/api/membership"
+import type { WorkspaceMember as WireWorkspaceMember, WorkspaceRole } from "@/types/api/membership"
+import type { PagedResponse } from "@/types/api/paging"
+
+export type WorkspaceMemberPages = InfiniteData<PagedResponse<WireWorkspaceMember>>
 
 export type WorkspaceMember = {
   id: string
@@ -13,10 +17,10 @@ export type WorkspaceMembers = {
   totalCount: number
 }
 
-export type BoardInvite = {
+export type Invite = {
   id: string
   email: string
-  role: BoardRole
+  roleName: string
   invitedBy: string | undefined
   expiresAt: string
 }
@@ -30,7 +34,23 @@ export type AddResult
     | { status: "refused", message: string }
     | { status: "failed" }
 
-export type Adding = {
-  roles: readonly BoardRole[]
-  onAdd: (target: AddTarget, role: BoardRole) => Promise<AddResult>
+type RoleItem<Role extends string> = { value: Role, label: string }
+
+export type Adding<Role extends string = BoardRole> = {
+  place: "board" | "workspace"
+  roles: readonly RoleItem<Role>[]
+  defaultRole: Role
+  onAdd: (target: AddTarget, role: Role) => Promise<AddResult>
+}
+
+export type WorkspaceMemberWrite = Promise<
+  | { status: "saved" }
+  | { status: "refused", messages: string[] }
+  | { status: "failed" }
+>
+
+export type WorkspaceMemberEdits = {
+  onChangeRole?: (member: WorkspaceMember, role: WorkspaceRole) => WorkspaceMemberWrite
+  onRemove?: (member: WorkspaceMember) => WorkspaceMemberWrite
+  onLeave?: () => WorkspaceMemberWrite
 }

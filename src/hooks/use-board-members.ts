@@ -14,6 +14,7 @@ import { fullName } from "@/lib/api/profile"
 import { toBoardMembers, toWireRole, withMemberRole, withoutMember } from "@/lib/board/board-members"
 import { refetchBoard, toastWriteFailure } from "@/lib/board/board-writes"
 import { ROLES } from "@/lib/members"
+import { addFailure } from "@/lib/people/add-failure"
 import { boardMemberKeys, inviteKeys } from "@/lib/queries/keys"
 import { FIRST_PAGE, nextPageNumber } from "@/lib/queries/paging"
 import { workspaceHref } from "@/lib/routes"
@@ -25,8 +26,6 @@ type RoleChange = MemberRef & { role: BoardRole }
 type NewMember = { target: AddTarget, role: BoardRole }
 
 const LAST_ADMIN = "lastAdmin"
-
-const FIELD_CODES = new Set(["required", "mutuallyExclusive", "notFound"])
 
 const boardMemberQueries = {
   listByBoard: (boardId: string) => infiniteQueryOptions({
@@ -140,18 +139,6 @@ function addedResult(added: AddedBoardMember): AddResult {
         guest: added.isGuest,
       }
     : { status: "invited", email: added.email }
-}
-
-function addFailure(error: unknown): AddResult {
-  if (!(error instanceof ApiError))
-    return { status: "failed" }
-  const [first] = error.errors
-  const message = first?.message ?? error.message
-  if (error.status === 400 && first !== undefined && FIELD_CODES.has(first.code))
-    return { status: "invalid", message }
-  return [403, 409, 429].includes(error.status)
-    ? { status: "refused", message }
-    : { status: "failed" }
 }
 
 export function useAddBoardMember(boardId: string) {

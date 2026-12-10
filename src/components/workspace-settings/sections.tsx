@@ -1,11 +1,8 @@
 import type { WorkspaceVisibility } from "@/types/api/workspace"
-import type { WorkspaceMember } from "@/types/people"
 import { Globe02Icon, LockIcon } from "@hugeicons/core-free-icons"
 import Link from "next/link"
 import { Icon } from "@/components/icon"
 import { Mascot } from "@/components/mascot"
-import { MemberAvatar } from "@/components/members/member-avatar"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 
@@ -53,41 +50,6 @@ export function GeneralDetails({ name, description, visibility }: GeneralProps) 
         </dd>
       </div>
     </dl>
-  )
-}
-
-type MemberListProps = Readonly<{
-  members: WorkspaceMember[]
-  viewerId: string | undefined
-  hasNextPage: boolean
-  isFetchingNextPage: boolean
-  onLoadMore: () => void
-}>
-
-export function WorkspaceMemberList({ members, viewerId, hasNextPage, isFetchingNextPage, onLoadMore }: MemberListProps) {
-  return (
-    <>
-      <ul aria-label="Workspace members" className="divide-y">
-        {members.map(member => (
-          <li key={member.id} className="flex items-center gap-3 py-2.5">
-            <MemberAvatar member={member} />
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-card-title">
-                {member.fullName}
-                {member.id === viewerId && <span className="text-meta text-muted-foreground"> (you)</span>}
-              </span>
-              <span className="truncate text-meta text-muted-foreground">{`@${member.username}`}</span>
-            </span>
-            <Badge variant="secondary">{member.role}</Badge>
-          </li>
-        ))}
-      </ul>
-      {hasNextPage && (
-        <Button variant="secondary" className="mt-4" disabled={isFetchingNextPage} onClick={onLoadMore}>
-          {isFetchingNextPage ? "Loading…" : "Load more"}
-        </Button>
-      )}
-    </>
   )
 }
 

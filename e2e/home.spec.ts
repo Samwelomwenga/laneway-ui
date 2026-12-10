@@ -153,7 +153,7 @@ test("an unknown workspace id shows the not-found message", async ({ page }) => 
   await expect(page.getByRole("button", { name: "Go to your boards" })).toHaveAttribute("href", "/")
 })
 
-test("home makes one request each for workspaces, boards, and members on load", async ({ page, context, clientIp }) => {
+test("home makes one request each for workspaces, boards, abilities, and members on load", async ({ page, context, clientIp }) => {
   await signedInUser(page)
   const seed = await seedAs(context, clientIp)
   const workspaceId = await seed.workspace("Product")
@@ -173,6 +173,7 @@ test("home makes one request each for workspaces, boards, and members on load", 
   await expect(tiles(home)).toHaveText([/Roadmap/])
   expect(requests.toSorted((a, b) => a.localeCompare(b))).toEqual([
     "/api/v1/workspaces",
+    `/api/v1/workspaces/${workspaceId}/abilities`,
     `/api/v1/workspaces/${workspaceId}/boards`,
     `/api/v1/workspaces/${workspaceId}/members`,
   ])
