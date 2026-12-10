@@ -67,7 +67,7 @@ export function BoardScreen({ name, viewer, members, membersNotice, memberEdits,
         <SidebarTrigger label="Workspace and boards" />
         <h1 className="min-w-0 flex-1 truncate text-title">{name}</h1>
         {membersNotice}
-        {members && <MemberStack members={members} expanded={panel === PEOPLE} onOpen={() => onPanelChange(PEOPLE)} />}
+        {members && <MemberStack members={members} label="Board members" aria-expanded={panel === PEOPLE} onClick={() => onPanelChange(PEOPLE)} />}
         {members && mayAddMembers(viewer) && (
           <Button variant="secondary" className="max-sm:w-control max-sm:px-0" onClick={() => onPanelChange(PEOPLE)}>
             <Icon icon={Share08Icon} />

@@ -47,12 +47,12 @@ export function initials(fullName: string) {
 
 const STACK_FACES = 3
 
-export function stackFaces(members: readonly BoardMember[]) {
-  if (members.length <= STACK_FACES + 1)
+export function stackFaces<Member>(members: readonly Member[], count = members.length) {
+  if (count <= STACK_FACES + 1)
     return { faces: members, overflow: 0 }
   return {
     faces: members.slice(0, STACK_FACES),
-    overflow: members.length - STACK_FACES,
+    overflow: count - STACK_FACES,
   }
 }
 

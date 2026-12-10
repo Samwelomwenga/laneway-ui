@@ -1,17 +1,20 @@
 "use client"
 
+import Link from "next/link"
 import { redirect, useParams } from "next/navigation"
 import { useEffect, useState } from "react"
 import { BoardGrid, EmptyWorkspace, HomeHeader, HomeSkeleton, NotFound, NoWorkspace } from "@/app/(protected)/w/[workspaceId]/home-screen"
 import { ApiErrorNotice } from "@/components/api-error-notice"
+import { MemberStack } from "@/components/members/member-stack"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useBoardFilters } from "@/hooks/use-board-filters"
 import { useBoards } from "@/hooks/use-boards"
 import { useCreateParam } from "@/hooks/use-create-param"
 import { rememberWorkspace, useLastWorkspace } from "@/hooks/use-last-workspace"
+import { useWorkspaceMembers } from "@/hooks/use-workspace-members"
 import { useWorkspaces } from "@/hooks/use-workspaces"
 import { isMissingOrHidden } from "@/lib/api/errors"
-import { workspaceHref } from "@/lib/routes"
+import { workspaceHref, workspaceSettingsHref } from "@/lib/routes"
 
 export function Home() {
   const { workspaceId } = useParams<{ workspaceId: string }>()
@@ -24,6 +27,7 @@ function WorkspaceHome({ workspaceId }: Readonly<{ workspaceId: string }>) {
   const workspaces = useWorkspaces()
   const { open: openCreate } = useCreateParam()
   const boards = useBoards({ workspaceId, ...search })
+  const members = useWorkspaceMembers(workspaceId)
   const loaded = boards.isSuccess
   const lastWorkspace = useLastWorkspace()
   const refused = isMissingOrHidden(boards.error)
@@ -64,6 +68,16 @@ function WorkspaceHome({ workspaceId }: Readonly<{ workspaceId: string }>) {
         count={boards.data?.totalCount}
         filtered={filtered}
         onCreate={onCreate}
+        actions={members.isSuccess && (
+          <MemberStack
+            members={members.data.members}
+            totalCount={members.data.totalCount}
+            label="Workspace members"
+            className="self-center"
+            nativeButton={false}
+            render={<Link href={workspaceSettingsHref(workspaceId, "members")} />}
+          />
+        )}
       />
       <ApiErrorNotice state={boards.error} onRetry={() => void boards.refetch()} className="mx-list-gap mb-4" />
       {!boards.isError && (

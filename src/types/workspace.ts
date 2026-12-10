@@ -4,3 +4,5 @@ export type WorkspaceItem = {
   name: string
   boardOnly: boolean
 }
+
+export type WorkspaceSection = "general" | "members"

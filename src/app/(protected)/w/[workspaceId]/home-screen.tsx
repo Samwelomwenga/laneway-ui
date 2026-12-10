@@ -37,9 +37,10 @@ type HomeHeaderProps = Readonly<{
   filtered: boolean
   /** Leave it out to hide "New board". */
   onCreate?: () => void
+  actions?: React.ReactNode
 }>
 
-export function HomeHeader({ name, count, filtered, onCreate }: HomeHeaderProps) {
+export function HomeHeader({ name, count, filtered, onCreate, actions }: HomeHeaderProps) {
   return (
     <header className="flex flex-wrap items-end gap-x-3 gap-y-2 px-list-gap pt-3 pb-4">
       <SidebarTrigger label="Workspace and boards" className="self-center" />
@@ -47,6 +48,7 @@ export function HomeHeader({ name, count, filtered, onCreate }: HomeHeaderProps)
         <h1 className="truncate text-title">{name}</h1>
         <p className="text-meta text-muted-foreground">{count !== undefined && boardCount(count, filtered)}</p>
       </div>
+      {actions}
       {onCreate && (
         <Button onClick={onCreate}>
           <Icon icon={Add01Icon} />
