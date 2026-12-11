@@ -175,12 +175,13 @@ export function ActivityPane() {
   const { workspaceId } = useParams<{ workspaceId: string }>()
   const { ability } = useWorkspaceAbility(workspaceId)
   const mayRead = ability?.can("read", "Activity") ?? false
+  const denial = ability?.relevantRuleFor("read", "Activity")?.reason
   return (
     <>
       <SectionHeading title="Activity" description="Everything that happened in this workspace and the boards you can see." />
       {ability === undefined && <Loading />}
-      {ability !== undefined && !mayRead && (
-        <p className="text-body text-muted-foreground">{ability.relevantRuleFor("read", "Activity")?.reason ?? "You can't see this workspace's activity."}</p>
+      {ability !== undefined && !mayRead && denial !== undefined && (
+        <p className="text-body text-muted-foreground">{denial}</p>
       )}
       {mayRead && <WorkspaceActivity workspaceId={workspaceId} />}
     </>

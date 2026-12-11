@@ -67,7 +67,7 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
   const [view, setView] = useState<ConversationView>("comments")
   const conversation = useCardConversation(boardId, cardId, view)
   const postComment = useCreateComment(boardId, cardId)
-  const editComment = useEditComment(boardId, cardId)
+  const editComment = useEditComment(cardId)
   const deleteComment = useDeleteComment(boardId, cardId)
   const timeZone = useTimeZone()
 
@@ -99,7 +99,7 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
           composer={missing
             ? { kind: "none" }
             : composerSlot(ability, postComment)}
-          commentEdits={commentEdits}
+          {...(!missing && { commentEdits })}
           timeZone={timeZone}
           now={new Date(conversation.dataUpdatedAt)}
         />

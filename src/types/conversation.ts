@@ -48,6 +48,8 @@ export type ConversationEntry = ConversationComment | ConversationActivity
 
 export type ConversationView = "comments" | "all"
 
+export type FeedCopy = Readonly<{ list: string, empty: string }>
+
 /** `restore` puts the text back where the reader typed it, so they can try again. */
 export type CommentWriteOutcome = "done" | "restore"
 
@@ -56,7 +58,6 @@ export type CommentEdits = {
   onDelete: (commentId: string) => void
 }
 
-/** What sits under the conversation: a composer, or laneway-api's reason the viewer can't comment. */
 export type ComposerSlot
   = | { kind: "composer", onPost: (text: string) => Promise<CommentWriteOutcome> }
     | { kind: "refused", reason: string }

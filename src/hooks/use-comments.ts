@@ -9,7 +9,7 @@ import { cardFeedsKey } from "@/hooks/use-activity"
 import { pendingCommentId } from "@/lib/activity/conversation"
 import { createComment, deleteComment, editComment } from "@/lib/api/comments"
 import { ApiError } from "@/lib/api/errors"
-import { findCard, shiftCommentCount } from "@/lib/board/board-cache"
+import { shiftCommentCount } from "@/lib/board/board-cache"
 import { patchBoard, readBoard, restoreBoard, toastWriteFailure } from "@/lib/board/board-writes"
 import { profileKeys } from "@/lib/queries/keys"
 import { runScopedAsync } from "@/lib/queries/scoped-mutation"
@@ -52,22 +52,25 @@ function dropComment(queryClient: QueryClient, cardId: string, commentId: string
   })
 }
 
-function outcome(error: unknown): CommentWriteOutcome {
-  const fromApi = error instanceof ApiError && [403, 404, 409].includes(error.status)
-  return fromApi
+function restoreUnlessRefused(error: unknown, refusals: readonly number[]): CommentWriteOutcome {
+  return error instanceof ApiError && refusals.includes(error.status)
     ? "done"
     : "restore"
 }
 
-function isGone(error: Error): boolean {
-  return error instanceof ApiError && error.status === 404
+function dropIfGone(queryClient: QueryClient, cardId: string, commentId: string, error: Error): boolean {
+  if (!(error instanceof ApiError && error.status === 404))
+    return false
+  dropComment(queryClient, cardId, commentId)
+  toastManager.add({ title: ALREADY_DELETED, type: "error" })
+  return true
 }
 
 function pendingEntry(queryClient: QueryClient, boardId: string, cardId: string, id: string, text: string): ActivityEntry | undefined {
   const profile = queryClient.getQueryData<Profile>(profileKeys.me())
   const board = readBoard(queryClient, boardId)
   const list = board?.lists.find(item => item.cards.some(card => card.id === cardId))
-  const card = findCard(board, cardId)
+  const card = list?.cards.find(item => item.id === cardId)
   if (!profile || !board || !list || !card)
     return undefined
   return {
@@ -135,14 +138,14 @@ export function useCreateComment(boardId: string, cardId: string) {
       return "done"
     }
     catch (error) {
-      return outcome(error)
+      return restoreUnlessRefused(error, [403, 409])
     }
   }
 }
 
 type CommentEdit = { commentId: string, text: string }
 
-export function useEditComment(boardId: string, cardId: string) {
+export function useEditComment(cardId: string) {
   const queryClient = useQueryClient()
   return async (variables: CommentEdit): Promise<CommentWriteOutcome> => {
     try {
@@ -165,18 +168,14 @@ export function useEditComment(boardId: string, cardId: string) {
         },
         onError: (error, { commentId }, feeds) => {
           restoreFeeds(queryClient, feeds)
-          if (isGone(error)) {
-            dropComment(queryClient, cardId, commentId)
-            toastManager.add({ title: ALREADY_DELETED, type: "error" })
-            return
-          }
-          toastWriteFailure(error, "Couldn't save your edit.")
+          if (!dropIfGone(queryClient, cardId, commentId, error))
+            toastWriteFailure(error, "Couldn't save your edit.")
         },
       }, variables)
       return "done"
     }
     catch (error) {
-      return outcome(error)
+      return restoreUnlessRefused(error, [403, 404, 409])
     }
   }
 }
@@ -195,11 +194,8 @@ export function useDeleteComment(boardId: string, cardId: string) {
         return { ...board, feeds }
       },
       onError: (error, id, snapshot) => {
-        if (isGone(error)) {
-          dropComment(queryClient, cardId, id)
-          toastManager.add({ title: ALREADY_DELETED, type: "error" })
+        if (dropIfGone(queryClient, cardId, id, error))
           return
-        }
         restoreFeeds(queryClient, snapshot?.feeds)
         restoreBoard(queryClient, boardId, snapshot)
         toastWriteFailure(error, "Couldn't delete the comment.")

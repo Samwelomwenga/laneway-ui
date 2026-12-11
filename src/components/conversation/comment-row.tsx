@@ -1,6 +1,6 @@
 "use client"
 
-import type { CommentEdits, ConversationComment } from "@/types/conversation"
+import type { CommentWriteOutcome, ConversationComment } from "@/types/conversation"
 import { useState } from "react"
 import { MemberAvatar } from "@/components/members/member-avatar"
 import { Button } from "@/components/ui/button"
@@ -13,7 +13,8 @@ type RowProps = Readonly<{
   comment: ConversationComment
   timeZone: string
   now: Date
-  edits?: CommentEdits
+  onEdit?: (text: string) => Promise<CommentWriteOutcome>
+  onDelete?: () => void
 }>
 
 type Mode = { kind: "reading" } | { kind: "editing", draft: string } | { kind: "confirming" }
@@ -26,18 +27,16 @@ function revealOnMount(node: HTMLElement | null) {
   node?.scrollIntoView({ block: "nearest" })
 }
 
-export function CommentRow({ comment, timeZone, now, edits }: RowProps) {
+export function CommentRow({ comment, timeZone, now, onEdit, onDelete }: RowProps) {
   const { id, author, createdAt, text, edited, pending } = comment
   const [mode, setMode] = useState<Mode>({ kind: "reading" })
-  const canEdit = edits !== undefined && comment.editable
-  const canDelete = edits !== undefined && comment.deletable
 
   async function save(draft: string) {
     const trimmed = draft.trim()
     setMode({ kind: "reading" })
-    if (trimmed === text || !edits)
+    if (trimmed === text || !onEdit)
       return
-    if (await edits.onEdit(id, trimmed) === "restore")
+    if (await onEdit(trimmed) === "restore")
       setMode({ kind: "editing", draft: trimmed })
   }
 
@@ -84,17 +83,17 @@ export function CommentRow({ comment, timeZone, now, edits }: RowProps) {
           : (
               <p className={cn("rounded-card bg-card px-3 py-2 text-body wrap-break-word whitespace-pre-wrap shadow-card", pending && "opacity-60")}>{text}</p>
             )}
-        {mode.kind === "confirming" && (
+        {mode.kind === "confirming" && onDelete && (
           <div ref={revealOnMount} role="group" aria-label="Delete this comment?" className="flex flex-wrap items-center gap-2 rounded-control bg-destructive/10 px-3 py-2">
             <span className="text-meta">Delete this comment?</span>
-            <Button variant="destructive" onClick={() => edits?.onDelete(id)}>Delete</Button>
+            <Button variant="destructive" onClick={onDelete}>Delete</Button>
             <Button variant="ghost" onClick={() => setMode({ kind: "reading" })}>Cancel</Button>
           </div>
         )}
-        {mode.kind === "reading" && (canEdit || canDelete) && (
+        {mode.kind === "reading" && (onEdit ?? onDelete) && (
           <div className="flex gap-3">
-            {canEdit && <Button variant="link" size="inline" className="text-meta text-muted-foreground" onClick={() => setMode({ kind: "editing", draft: text })}>Edit</Button>}
-            {canDelete && <Button variant="link" size="inline" className="text-meta text-muted-foreground" onClick={() => setMode({ kind: "confirming" })}>Delete</Button>}
+            {onEdit && <Button variant="link" size="inline" className="text-meta text-muted-foreground" onClick={() => setMode({ kind: "editing", draft: text })}>Edit</Button>}
+            {onDelete && <Button variant="link" size="inline" className="text-meta text-muted-foreground" onClick={() => setMode({ kind: "confirming" })}>Delete</Button>}
           </div>
         )}
       </div>

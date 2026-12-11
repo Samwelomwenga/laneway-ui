@@ -3,14 +3,12 @@
 import type { CommentEdits, ComposerSlot, ConversationState, ConversationView } from "@/types/conversation"
 import { Comment01Icon } from "@hugeicons/core-free-icons"
 import { useId } from "react"
-import { ActivityLine } from "@/components/conversation/activity-line"
-import { CommentRow } from "@/components/conversation/comment-row"
 import { Composer } from "@/components/conversation/composer"
+import { EntriesFailed, EntriesLoading, EntryItem } from "@/components/conversation/entry-list"
 import { isView, VIEWS, ViewTabsList } from "@/components/conversation/view-tabs"
 import { Icon } from "@/components/icon"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { useConversationScroll } from "@/hooks/use-conversation-scroll"
 
@@ -79,23 +77,10 @@ function ComposerArea({ composer }: Readonly<{ composer: ComposerSlot }>) {
 }
 
 function ConversationBody({ state, view, timeZone, now, commentEdits }: BodyProps) {
-  if (state.status === "loading") {
-    return (
-      <div className="flex flex-col gap-3" aria-hidden>
-        <Skeleton className="h-14 w-full" />
-        <Skeleton className="h-14 w-full" />
-      </div>
-    )
-  }
-  if (state.status === "failed") {
-    return (
-      <p role="alert" className="text-meta text-destructive">
-        Couldn't load the conversation.
-        {" "}
-        <Button variant="link" size="inline" onClick={state.retry}>Retry</Button>
-      </p>
-    )
-  }
+  if (state.status === "loading")
+    return <EntriesLoading />
+  if (state.status === "failed")
+    return <EntriesFailed what="the conversation" retry={state.retry} />
   if (state.entries.length === 0) {
     return (
       <p className="text-meta text-muted-foreground">{VIEW_COPY[view].empty}</p>
@@ -125,9 +110,7 @@ function EntryList({ entries, loadEarlier, loadingEarlier, view, timeZone, now, 
         aria-label={VIEW_COPY[view].list}
         className="flex flex-col gap-4"
       >
-        {entries.map(entry => entry.kind === "comment"
-          ? <CommentRow key={entry.id} comment={entry} timeZone={timeZone} now={now} {...(commentEdits && { edits: commentEdits })} />
-          : <ActivityLine key={entry.id} activity={entry} timeZone={timeZone} now={now} />)}
+        {entries.map(entry => <EntryItem key={entry.id} entry={entry} timeZone={timeZone} now={now} {...(commentEdits && { commentEdits })} />)}
       </ol>
     </>
   )

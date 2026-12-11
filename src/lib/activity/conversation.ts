@@ -30,9 +30,9 @@ function toAuthor(actor: ActivityActor, pictures: Pictures): ConversationAuthor 
   }
 }
 
-type Reading = { pictures: Pictures, scope: SentenceScope, ability?: AppAbility }
+type EntryMapping = { pictures: Pictures, scope: SentenceScope, ability?: AppAbility }
 
-function toEntry(entry: ActivityEntry, { pictures, scope, ability }: Reading): ConversationEntry {
+function toEntry(entry: ActivityEntry, { pictures, scope, ability }: EntryMapping): ConversationEntry {
   const { id, data, createdAt, text, updatedAt } = entry
   const author = toAuthor(data.actor, pictures)
   if (text === null || scope === "workspace") {
@@ -60,26 +60,24 @@ function toEntry(entry: ActivityEntry, { pictures, scope, ability }: Reading): C
   }
 }
 
-/** A card's conversation reads oldest first, with Edit and Delete where the board's ability allows. */
 export function toConversation({ pages }: ActivityPages, members: readonly BoardMember[], ability: AppAbility | undefined): ConversationEntry[] {
-  const reading: Reading = {
+  const mapping: EntryMapping = {
     pictures: picturesOf(members),
     scope: "card",
     ...(ability && { ability }),
   }
   return pages
     .flatMap(page => page.data)
-    .map(entry => toEntry(entry, reading))
+    .map(entry => toEntry(entry, mapping))
     .toReversed()
 }
 
-/** Board and workspace feeds read newest first, and their comments stay read-only. */
 export function toFeed({ pages }: ActivityPages, members: readonly BoardMember[], scope: Exclude<SentenceScope, "card">): ConversationEntry[] {
-  const reading: Reading = {
+  const mapping: EntryMapping = {
     pictures: picturesOf(members),
     scope,
   }
   return pages
     .flatMap(page => page.data)
-    .map(entry => toEntry(entry, reading))
+    .map(entry => toEntry(entry, mapping))
 }
