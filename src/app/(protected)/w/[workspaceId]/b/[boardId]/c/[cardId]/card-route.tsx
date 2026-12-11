@@ -3,7 +3,10 @@
 import type { AppAbility } from "@/lib/abilities"
 import type { Placement } from "@/lib/board/placement"
 import type { CalendarDay } from "@/lib/card-fields"
+import type { Attachment } from "@/types/api/attachment"
+import type { AttachmentTile } from "@/types/attachments"
 import type { BoardCardData, BoardData, BoardLabel, CardEdits, ChecklistEdits, DescriptionState, LabelEdits } from "@/types/board"
+import { subject } from "@casl/ability"
 import { useQuery } from "@tanstack/react-query"
 import { useParams, useRouter } from "next/navigation"
 import { useState } from "react"
@@ -12,9 +15,9 @@ import { cardOpenButton } from "@/components/board/move-motion"
 import { CardDetail } from "@/components/card-detail/card-detail"
 import { useToastManager } from "@/components/ui/toast"
 import { useBoardAbility } from "@/hooks/use-abilities"
-import { useOpenAttachment } from "@/hooks/use-attachments"
+import { useAddLink, useDeleteAttachment, useOpenAttachment, useRenameAttachment, useUploadAttachment, useUploads } from "@/hooks/use-attachments"
 import { useBoard } from "@/hooks/use-boards"
-import { useCardBody, useMoveCard, useToggleCardLabel, useUpdateCard } from "@/hooks/use-cards"
+import { useCardAttachments, useCardBody, useMoveCard, useToggleCardLabel, useUpdateCard } from "@/hooks/use-cards"
 import { useCreateCheckItem, useCreateChecklist, useDeleteCheckItem, useDeleteChecklist, useMoveCheckItem, useMoveChecklist, useRenameCheckItem, useRenameChecklist, useSetChecklistArchived, useToggleCheckItem } from "@/hooks/use-checklists"
 import { duplicateLabelRefusal, useCreateLabel, useDeleteLabel, useRenameLabel } from "@/hooks/use-labels"
 import { profileQueries } from "@/hooks/use-profile"
@@ -52,6 +55,10 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
   const body = useCardBody(cardId, located !== undefined)
   const writesFor = useCardWrites(boardId, cardId)
   const openAttachment = useOpenAttachment(cardId)
+  const wireAttachments = useCardAttachments(cardId, located !== undefined)
+  const uploads = useUploads(cardId)
+  const upload = useUploadAttachment(boardId, cardId)
+  const attachmentWritesFor = useAttachmentWrites(boardId, cardId)
 
   if (!board)
     return null
@@ -67,11 +74,15 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
       description={descriptionState(body)}
       checklists={body.data?.checklists ?? []}
       attachments={body.data?.attachments ?? []}
+      uploads={{ tiles: uploads, onRetry: upload.retry, onDismiss: upload.dismiss }}
       onOpenFile={tile => void openAttachment(tile)}
       placement={located?.placement}
       lists={moveListsOf(board.lists)}
       boardLabels={board.labels}
-      {...(located && !missing && ability && writesFor(board, located.card, ability))}
+      {...(located && !missing && ability && {
+        ...writesFor(board, located.card, ability),
+        ...attachmentWritesFor(ability, wireAttachments ?? [], upload.upload),
+      })}
       onOpenChange={setOpen}
       onClosed={() => {
         if (openedFromBoard)
@@ -208,6 +219,32 @@ function useCardWrites(boardId: string, cardId: string) {
       }),
     }
   }
+}
+
+function useAttachmentWrites(boardId: string, cardId: string) {
+  const addLink = useAddLink(boardId, cardId)
+  const rename = useRenameAttachment(boardId, cardId)
+  const remove = useDeleteAttachment(boardId, cardId)
+
+  return (ability: AppAbility, attachments: readonly Attachment[], onUpload: (files: File[]) => void): Pick<CardEdits, "attachmentEdits" | "tileEdits"> => ({
+    ...(ability.can("create", "Attachment") && {
+      attachmentEdits: { onUpload, onAddLink: addLink },
+    }),
+    tileEdits: (tile: AttachmentTile) => {
+      const attachment = attachments.find(item => item.id === tile.id)
+      if (!attachment)
+        return {}
+      const ref = { attachmentId: tile.id, name: tile.name }
+      return {
+        ...(ability.can("update", subject("Attachment", attachment)) && {
+          onRename: async (name: string) => rename(ref, name),
+        }),
+        ...(ability.can("delete", subject("Attachment", attachment)) && {
+          onDelete: () => remove(ref),
+        }),
+      }
+    },
+  })
 }
 
 function useChecklistEdits(boardId: string, cardId: string): ChecklistEdits {

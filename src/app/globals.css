@@ -106,6 +106,16 @@
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
 
   --animate-lift: lift var(--duration-fast) var(--ease-enter);
+  --animate-indeterminate: indeterminate 1.2s var(--ease-enter) infinite;
+
+  @keyframes indeterminate {
+    from {
+      translate: -100% 0;
+    }
+    to {
+      translate: 300% 0;
+    }
+  }
 
   @keyframes lift {
     from {

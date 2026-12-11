@@ -100,6 +100,20 @@ describe("apiClient requests", () => {
     expect(init.body).toBe("{\"currentPassword\":\"a\",\"newPassword\":\"b\"}")
   })
 
+  it("sends a FormData body untouched, with the CSRF header and no content type", async () => {
+    replies(envelope(201))
+    const form = new FormData()
+    form.append("file", new File(["hi"], "notes.txt"))
+
+    await apiClient.post("/cards/c1/attachments", form)
+
+    const { init } = sent(0)
+    const headers = new Headers(init.headers)
+    expect(init.body).toBe(form)
+    expect(headers.has("content-type")).toBe(false)
+    expect(headers.get("x-laneway-csrf")).toBe("1")
+  })
+
   it("passes the signal through", async () => {
     replies(envelope(200))
     const controller = new AbortController()
@@ -197,6 +211,17 @@ describe("apiClient 401 path", () => {
     expect(sent(2).init.body).toBe(sent(0).init.body)
     expect(sent(2).init.body).toBe("{\"newEmail\":\"a@b.c\"}")
     expect(localStorage.getItem("lnw:refreshed-at")).toBe("1000")
+  })
+
+  it("resends the same FormData after a refresh", async () => {
+    replies(expired(), envelope(200, { accessTokenExpiresAt: "x", sessionExpiresAt: "y" }), envelope(201, { ok: 1 }))
+    const form = new FormData()
+    form.append("file", new File(["hi"], "notes.txt"))
+
+    await expect(apiClient.post("/cards/c1/attachments", form)).resolves.toEqual({ ok: 1 })
+
+    expect(sent(2).init.body).toBe(form)
+    expect(new Headers(sent(2).init.headers).has("content-type")).toBe(false)
   })
 
   it("shares one refresh POST between two 401s in one tab", async () => {

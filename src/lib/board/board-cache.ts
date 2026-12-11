@@ -1,7 +1,7 @@
 import type { Card } from "@/types/api/card"
 import type { Label } from "@/types/api/label"
 import type { List } from "@/types/api/list"
-import type { CachedBoardView, CachedCard, CachedList } from "@/types/board"
+import type { CachedBoardView, CachedCard, CachedList, CardFields } from "@/types/board"
 import { estimatePosition, inOrder, POSITION_GAP } from "@/lib/board/placement"
 
 function bottomPosition(items: readonly { position: number }[]): number {
@@ -217,8 +217,6 @@ export function placeList(view: CachedBoardView, listId: string, position: numbe
     ? { ...list, position }
     : list)
 }
-
-type CardFields = Partial<Pick<CachedCard, "title" | "hasDescription" | "dueDate" | "isDueComplete" | "cover" | "checkItemCount" | "checkedItemCount">>
 
 function mapCard(view: CachedBoardView, cardId: string, change: (card: CachedCard) => CachedCard): CachedBoardView {
   return mapLists(view, list => list.cards.some(card => card.id === cardId)

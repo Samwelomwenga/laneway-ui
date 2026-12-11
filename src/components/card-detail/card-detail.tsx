@@ -2,7 +2,7 @@
 
 import type { MoveDestination, MoveList } from "@/components/board/move-card-panel"
 import type { Placement } from "@/lib/board/placement"
-import type { AttachmentTile } from "@/types/attachments"
+import type { AttachmentTile, Uploads } from "@/types/attachments"
 import type { BoardCardData, BoardLabel, CardEdits, ChecklistData, DescriptionState } from "@/types/board"
 import { useRef, useState } from "react"
 import { ApiImage } from "@/components/api-image"
@@ -26,6 +26,7 @@ type CardDetailProps = Readonly<CardEdits & {
   description: DescriptionState
   checklists: ChecklistData[]
   attachments: AttachmentTile[]
+  uploads?: Uploads
   onOpenFile?: (tile: AttachmentTile) => void
   placement: Placement | undefined
   lists: MoveList[]
@@ -95,6 +96,9 @@ function CardSections({
   description,
   checklists,
   attachments,
+  uploads,
+  attachmentEdits,
+  tileEdits,
   onOpenFile,
   placement,
   lists,
@@ -167,7 +171,13 @@ function CardSections({
       {checklistEdits
         ? <Checklists checklists={checklists} edits={checklistEdits} onDraggingChange={onChecklistDraggingChange} />
         : <ReadOnlyChecklists checklists={checklists} />}
-      <AttachmentsSection attachments={attachments} onOpenFile={onOpenFile} />
+      <AttachmentsSection
+        attachments={attachments}
+        uploads={uploads}
+        edits={attachmentEdits}
+        tileEdits={tileEdits}
+        onOpenFile={onOpenFile}
+      />
     </>
   )
 }

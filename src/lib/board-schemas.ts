@@ -72,3 +72,21 @@ export const checklistNameSchema = nameField(NAME_MAX_LENGTH)
 export const createCheckItemSchema = z.object({
   name: nameField(CHECK_ITEM_NAME_MAX_LENGTH),
 })
+
+export const ATTACHMENT_NAME_MAX_LENGTH = 256
+
+export const LINK_URL_MAX_LENGTH = 2048
+
+export const attachmentNameSchema = nameField(ATTACHMENT_NAME_MAX_LENGTH)
+
+function isWebAddress(value: string) {
+  return URL.canParse(value) && ["http:", "https:"].includes(new URL(value).protocol)
+}
+
+export const linkSchema = z.object({
+  url: textField(LINK_URL_MAX_LENGTH, "Enter a link.")
+    .refine(isWebAddress, { error: "Enter a link that starts with http:// or https://." }),
+  name: z.string().trim().max(ATTACHMENT_NAME_MAX_LENGTH, {
+    error: nameCopy.tooLong(ATTACHMENT_NAME_MAX_LENGTH),
+  }),
+})

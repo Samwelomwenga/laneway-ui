@@ -24,6 +24,14 @@ export function useCardBody(cardId: string, enabled: boolean) {
   })
 }
 
+export function useCardAttachments(cardId: string, enabled: boolean) {
+  return useQuery({
+    ...cardQueries.detail(cardId),
+    enabled,
+    select: view => view.attachments,
+  }).data
+}
+
 type CardEdit = Partial<Pick<CardChange, "title" | "description" | "dueDate" | "isDueComplete">>
 
 type CardEditRequest = { edit: CardEdit, cardTitle: string }

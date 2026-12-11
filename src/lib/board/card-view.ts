@@ -1,6 +1,5 @@
-import type { Attachment } from "@/types/api/attachment"
 import type { AttachmentTile } from "@/types/attachments"
-import type { CachedCardView, CachedChecklist, ChecklistData } from "@/types/board"
+import type { CachedAttachment, CachedCardView, CachedChecklist, ChecklistData } from "@/types/board"
 import { IMAGE_TYPES } from "@/lib/attachments"
 import { inOrder } from "@/lib/board/placement"
 
@@ -19,20 +18,23 @@ function toChecklist(checklist: CachedChecklist): ChecklistData {
   }
 }
 
-function toAttachmentTile(attachment: Attachment): AttachmentTile {
+function toAttachmentTile(attachment: CachedAttachment): AttachmentTile {
   const { id, name } = attachment
+  const pending = attachment.pending && { pending: true as const }
   if (attachment.kind === "Link") {
     return {
       kind: "link",
       id,
       name,
       url: attachment.url,
+      ...pending,
     }
   }
   return {
     kind: "file",
     id,
     name,
+    ...pending,
     fileName: attachment.fileName,
     bytes: attachment.bytes,
     image: IMAGE_TYPES.has(attachment.mimeType),
