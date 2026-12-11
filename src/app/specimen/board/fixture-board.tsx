@@ -3,6 +3,7 @@
 import type { LabelColor } from "@/lib/label-colors"
 import type { BoardRole } from "@/lib/members"
 import type { BoardCardData, BoardLabel, BoardListData, BoardMember, CardEdits, ChecklistData, ChecklistEdits, MemberEdits, Viewer } from "@/types/board"
+import type { ConversationView } from "@/types/conversation"
 import { useState } from "react"
 import {
   FIXTURE_BOARD_ID,
@@ -67,6 +68,7 @@ export function FixtureBoard({ viewer, initialLists = FIXTURE_LISTS }: Readonly<
   const [members, setMembers] = useState(FIXTURE_MEMBERS)
   const [openCardId, setOpenCardId] = useState<string>()
   const [detailOpen, setDetailOpen] = useState(false)
+  const [conversationView, setConversationView] = useState<ConversationView>("comments")
   const editable = mayEditBoard(viewer)
 
   const located = openCardId === undefined
@@ -220,7 +222,7 @@ export function FixtureBoard({ viewer, initialLists = FIXTURE_LISTS }: Readonly<
           placement={located?.placement}
           lists={moveListsOf(lists)}
           boardLabels={labels}
-          conversation={<ConversationColumn state={{ status: "loaded", comments: [], loadingEarlier: false }} timeZone="UTC" now={new Date(0)} />}
+          conversation={<ConversationColumn state={{ status: "loaded", entries: [], loadingEarlier: false }} view={conversationView} onViewChange={setConversationView} timeZone="UTC" now={new Date(0)} />}
           {...(editable && cardEdits(openCardId))}
           onOpenChange={setDetailOpen}
           onClosed={() => setOpenCardId(undefined)}

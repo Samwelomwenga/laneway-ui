@@ -2,7 +2,7 @@
 
 import type { Placement } from "@/lib/board/placement"
 import type { BoardCardData, BoardData, CardEdits, ChecklistEdits, DescriptionState, LabelEdits } from "@/types/board"
-import type { ConversationState } from "@/types/conversation"
+import type { ConversationState, ConversationView } from "@/types/conversation"
 import { useQuery } from "@tanstack/react-query"
 import { useParams, useRouter } from "next/navigation"
 import { useState } from "react"
@@ -11,7 +11,7 @@ import { cardOpenButton } from "@/components/board/move-motion"
 import { CardDetail } from "@/components/card-detail/card-detail"
 import { ConversationColumn } from "@/components/conversation/conversation-column"
 import { useToastManager } from "@/components/ui/toast"
-import { useCardComments } from "@/hooks/use-activity"
+import { useCardConversation } from "@/hooks/use-activity"
 import { useBoard } from "@/hooks/use-boards"
 import { useCardBody, useMoveCard, useToggleCardLabel, useUpdateCard } from "@/hooks/use-cards"
 import { useCreateCheckItem, useCreateChecklist, useDeleteCheckItem, useDeleteChecklist, useMoveCheckItem, useMoveChecklist, useRenameCheckItem, useRenameChecklist, useSetChecklistArchived, useToggleCheckItem } from "@/hooks/use-checklists"
@@ -41,21 +41,21 @@ function descriptionState(body: ReturnType<typeof useCardBody>): DescriptionStat
   return { status: "loading" }
 }
 
-function conversationState(comments: ReturnType<typeof useCardComments>): ConversationState {
-  if (comments.data !== undefined) {
+function conversationState(conversation: ReturnType<typeof useCardConversation>): ConversationState {
+  if (conversation.data !== undefined) {
     return {
       status: "loaded",
-      comments: comments.data,
-      ...(comments.hasNextPage && {
-        loadEarlier: () => void comments.fetchNextPage(),
+      entries: conversation.data,
+      ...(conversation.hasNextPage && {
+        loadEarlier: () => void conversation.fetchNextPage(),
       }),
-      loadingEarlier: comments.isFetchingNextPage,
+      loadingEarlier: conversation.isFetchingNextPage,
     }
   }
-  if (comments.error !== null && !(comments.error instanceof SessionEndedError)) {
+  if (conversation.error !== null && !(conversation.error instanceof SessionEndedError)) {
     return {
       status: "failed",
-      retry: () => void comments.refetch(),
+      retry: () => void conversation.refetch(),
     }
   }
   return { status: "loading" }
@@ -77,7 +77,8 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
   const located = board && locateCard(board.lists, cardId)
   const body = useCardBody(cardId, located !== undefined)
   const writesFor = useCardWrites(boardId, cardId)
-  const comments = useCardComments(boardId, cardId)
+  const [view, setView] = useState<ConversationView>("comments")
+  const conversation = useCardConversation(boardId, cardId, view)
   const timeZone = useTimeZone()
 
   if (!board)
@@ -96,7 +97,7 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
       placement={located?.placement}
       lists={moveListsOf(board.lists)}
       boardLabels={board.labels}
-      conversation={<ConversationColumn state={conversationState(comments)} timeZone={timeZone} now={new Date(comments.dataUpdatedAt)} />}
+      conversation={<ConversationColumn state={conversationState(conversation)} view={view} onViewChange={setView} timeZone={timeZone} now={new Date(conversation.dataUpdatedAt)} />}
       {...(located && !missing && writesFor(board, located.card))}
       onOpenChange={setOpen}
       onClosed={() => {

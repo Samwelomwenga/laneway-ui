@@ -1,11 +1,7 @@
-import type { ActivityActor } from "@/types/api/activity"
+import type { ActivityActor, ActivityEntry } from "@/types/api/activity"
 import type { BoardMember } from "@/types/api/membership"
-import type { ActivityPages, ConversationAuthor, ConversationComment } from "@/types/conversation"
-import { fullName } from "@/lib/api/profile"
-
-function actorName(actor: ActivityActor): string {
-  return fullName(actor) || actor.username
-}
+import type { ActivityPages, ConversationAuthor, ConversationEntry } from "@/types/conversation"
+import { actorName, sentence } from "@/lib/activity/sentence"
 
 function toAuthor(actor: ActivityActor, pictures: ReadonlyMap<string, string>): ConversationAuthor {
   const pictureUrl = pictures.get(actor.id)
@@ -16,7 +12,29 @@ function toAuthor(actor: ActivityActor, pictures: ReadonlyMap<string, string>): 
   }
 }
 
-export function toComments({ pages: newestFirst }: ActivityPages, members: readonly BoardMember[]): ConversationComment[] {
+function toEntry(entry: ActivityEntry, pictures: ReadonlyMap<string, string>): ConversationEntry {
+  const { id, data, createdAt, text, updatedAt } = entry
+  const author = toAuthor(data.actor, pictures)
+  if (text !== null) {
+    return {
+      kind: "comment",
+      id,
+      author,
+      createdAt,
+      text,
+      edited: updatedAt !== null,
+    }
+  }
+  return {
+    kind: "activity",
+    id,
+    author,
+    createdAt,
+    lines: sentence(entry, "card").lines,
+  }
+}
+
+export function toConversation({ pages: newestFirst }: ActivityPages, members: readonly BoardMember[]): ConversationEntry[] {
   const pictures = new Map(members.flatMap(({ user }) => user.profilePictureUrl === null
     ? []
     : [
@@ -24,16 +42,6 @@ export function toComments({ pages: newestFirst }: ActivityPages, members: reado
       ]))
   return newestFirst
     .flatMap(page => page.data)
-    .flatMap(({ id, data, createdAt, text, updatedAt }) => text === null
-      ? []
-      : [
-          {
-            id,
-            author: toAuthor(data.actor, pictures),
-            createdAt,
-            text,
-            edited: updatedAt !== null,
-          },
-        ])
+    .map(entry => toEntry(entry, pictures))
     .toReversed()
 }

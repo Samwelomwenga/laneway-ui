@@ -1,9 +1,9 @@
 import type { ActivityEntry, ActivityFilters, ActivityPage, ActivityType } from "@/types/api/activity"
 import type { PagedResponse } from "@/types/api/paging"
-import type { ActivityPages } from "@/types/conversation"
+import type { ActivityPages, ConversationView } from "@/types/conversation"
 import { infiniteQueryOptions, useInfiniteQuery } from "@tanstack/react-query"
 import { boardMemberQueries } from "@/hooks/use-board-members"
-import { toComments } from "@/lib/activity/conversation"
+import { toConversation } from "@/lib/activity/conversation"
 import { listActivity } from "@/lib/api/activity"
 import { activityKeys } from "@/lib/queries/keys"
 import { FIRST_PAGE } from "@/lib/queries/paging"
@@ -35,13 +35,15 @@ const activityQueries = {
     : { cardId, type }),
 }
 
-export function useCardComments(boardId: string, cardId: string) {
+export function useCardConversation(boardId: string, cardId: string, view: ConversationView) {
   const members = useInfiniteQuery({
     ...boardMemberQueries.listByBoard(boardId),
     select: ({ pages }) => pages.flatMap(page => page.data),
   }).data
   return useInfiniteQuery({
-    ...activityQueries.forCard(cardId, "Comment"),
-    select: (pages: ActivityPages) => toComments(pages, members ?? []),
+    ...activityQueries.forCard(cardId, view === "comments"
+      ? "Comment"
+      : undefined),
+    select: (pages: ActivityPages) => toConversation(pages, members ?? []),
   })
 }

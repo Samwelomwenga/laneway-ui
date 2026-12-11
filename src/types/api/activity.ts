@@ -99,7 +99,7 @@ type OnCheckItem = OnChecklist & { checkItem: NamedRef }
 type OnMember = InWorkspace & { board?: NamedRef, member: ActivityActor }
 
 /** Each `old` key is present only when that field changed. */
-type ActivityData = {
+export type ActivityData = {
   CreateWorkspace: InWorkspace
   UpdateWorkspace: InWorkspace & { old: { name?: string, description?: string | null, visibility?: WorkspaceVisibility } }
   DeleteWorkspace: InWorkspace

@@ -10,20 +10,46 @@ export type ConversationAuthor = {
   pictureUrl?: string
 }
 
-export type ConversationComment = {
+export type SentenceScope = "card" | "board" | "workspace"
+
+type NameAsRecorded = { name: string }
+
+export type SentencePart = string | NameAsRecorded
+
+export type SentenceLine = SentencePart[]
+
+export type Sentence = {
+  actor: string
+  lines: SentenceLine[]
+}
+
+type EntryBase = {
   id: string
   author: ConversationAuthor
   createdAt: string
+}
+
+export type ConversationComment = EntryBase & {
+  kind: "comment"
   text: string
   edited: boolean
 }
+
+export type ConversationActivity = EntryBase & {
+  kind: "activity"
+  lines: SentenceLine[]
+}
+
+export type ConversationEntry = ConversationComment | ConversationActivity
+
+export type ConversationView = "comments" | "all"
 
 export type ConversationState
   = | { status: "loading" }
     | { status: "failed", retry: () => void }
     | {
       status: "loaded"
-      comments: ConversationComment[]
+      entries: ConversationEntry[]
       loadEarlier?: () => void
       loadingEarlier: boolean
     }
