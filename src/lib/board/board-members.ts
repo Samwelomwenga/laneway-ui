@@ -13,12 +13,16 @@ export function toWireRole(role: BoardRole): WireBoardRole {
   return WIRE_ROLES[role]
 }
 
+function fromWireRole(role: WireBoardRole): BoardRole {
+  return role.toLowerCase() as BoardRole
+}
+
 export function toBoardMembers({ pages }: MemberPages): BoardMember[] {
   return pages.flatMap(page => page.data.map(({ user, role, isGuest }) => ({
     id: user.id,
     fullName: fullName(user),
     username: user.username,
-    role: role.toLowerCase() as BoardRole,
+    role: fromWireRole(role),
     ...(isGuest && { guest: true }),
   })))
 }

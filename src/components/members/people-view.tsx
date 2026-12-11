@@ -1,39 +1,35 @@
 "use client"
 
+import type { InviteListProps } from "@/components/members/invite-list"
 import type { BoardRole } from "@/lib/members"
 import type { BoardMember, MemberEdits, MemberWrite, Viewer } from "@/types/board"
-import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
-import { Cancel01Icon } from "@hugeicons/core-free-icons"
+import type { Adding } from "@/types/people"
 import { useId, useRef, useState } from "react"
-import { Icon } from "@/components/icon"
+import { AddForm } from "@/components/members/add-form"
+import { InviteList } from "@/components/members/invite-list"
 import { MemberAvatar } from "@/components/members/member-avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { DialogTitle } from "@/components/ui/dialog"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { useIsMobile } from "@/hooks/use-mobile"
 import { BOARD_ROLES, groupByRole, isLastAdmin, ROLES } from "@/lib/members"
-import { cn } from "@/lib/utils"
 
-type MembersPanelProps = Readonly<MemberEdits & {
-  open: boolean
+type PeopleViewProps = Readonly<MemberEdits & {
   members: BoardMember[]
   allMembersLoaded: boolean
   viewer: Viewer
-  panelSlot: React.RefObject<HTMLDivElement | null>
-  onOpenChange: (open: boolean) => void
+  adding?: Adding
+  invites?: InviteListProps
 }>
 
 type Refusal = { memberId: string, message: string }
 
-export function MembersPanel({ open, members, allMembersLoaded, viewer, panelSlot, onOpenChange, onChangeRole, onRemove, onLeave }: MembersPanelProps) {
-  const isMobile = useIsMobile()
-  const popupRef = useRef<HTMLDivElement>(null)
+export function PeopleView({ members, allMembersLoaded, viewer, adding, invites, onChangeRole, onRemove, onLeave }: PeopleViewProps) {
+  const rootRef = useRef<HTMLDivElement>(null)
   const refocusRef = useRef<string>(undefined)
   const [expandedId, setExpandedId] = useState<string>()
   const [status, setStatus] = useState("")
   const [refusal, setRefusal] = useState<Refusal>()
-  const canChangeRole = viewer.role === "admin" && onChangeRole !== undefined
+  const canChangeRole = onChangeRole !== undefined
 
   async function write(member: BoardMember, run: () => MemberWrite, saved: string) {
     setRefusal(undefined)
@@ -52,7 +48,7 @@ export function MembersPanel({ open, members, allMembersLoaded, viewer, panelSlo
       return
     if (member.id === viewer.userId && role !== "admin") {
       setExpandedId(undefined)
-      popupRef.current?.focus()
+      rootRef.current?.focus()
     }
     else {
       refocusRef.current = member.id
@@ -64,7 +60,7 @@ export function MembersPanel({ open, members, allMembersLoaded, viewer, panelSlo
     if (!onRemove)
       return
     setExpandedId(undefined)
-    popupRef.current?.focus()
+    rootRef.current?.focus()
     void write(member, async () => onRemove(member), `${member.fullName} is off the board.`)
   }
 
@@ -82,75 +78,44 @@ export function MembersPanel({ open, members, allMembersLoaded, viewer, panelSlo
   }
 
   return (
-    <DialogPrimitive.Root
-      open={open}
-      onOpenChange={onOpenChange}
-      modal={isMobile}
-      disablePointerDismissal={!isMobile}
-      onOpenChangeComplete={(next) => {
-        if (!next) {
-          setExpandedId(undefined)
-          setStatus("")
-        }
-      }}
-    >
-      <DialogPrimitive.Portal container={isMobile ? undefined : panelSlot}>
-        <DialogPrimitive.Backdrop
-          className="fixed inset-0 z-50 bg-foreground/20 transition-opacity duration-(--duration-base) ease-linear data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:opacity-0 motion-reduce:duration-(--duration-fast) motion-reduce:data-ending-style:duration-(--duration-fast) lg:hidden"
-        />
-        <DialogPrimitive.Popup
-          ref={popupRef}
-          data-slot="members-panel"
-          className={cn(
-            "fixed inset-0 z-50 flex flex-col bg-popover text-popover-foreground shadow-popover outline-none sm:start-auto sm:w-90 sm:rounded-s-popover lg:static lg:z-auto lg:h-full",
-            "transition-[opacity,translate] duration-(--duration-base) ease-enter data-ending-style:translate-x-full data-ending-style:opacity-0 data-ending-style:duration-150 data-ending-style:ease-exit data-starting-style:translate-x-full data-starting-style:opacity-0",
-            "motion-reduce:duration-(--duration-fast) motion-reduce:data-ending-style:translate-x-0 motion-reduce:data-ending-style:duration-(--duration-fast) motion-reduce:data-starting-style:translate-x-0 lg:data-ending-style:translate-x-0 lg:data-starting-style:translate-x-0",
-          )}
-        >
-          <header className="flex items-center justify-between gap-2 py-3 ps-6 pe-3">
-            <DialogTitle>Members</DialogTitle>
-            <DialogPrimitive.Close render={<Button variant="ghost" size="icon" />}>
-              <Icon icon={Cancel01Icon} />
-              <span className="sr-only">Close</span>
-            </DialogPrimitive.Close>
-          </header>
-          <p role="status" className="sr-only">{status}</p>
-          <div className="flex min-h-0 flex-1 flex-col gap-section-gap overflow-y-auto px-6 pt-2 pb-6">
-            {groupByRole(members).map(group => (
-              <RoleGroup key={group.role} role={group.role} count={group.members.length}>
-                {group.members.map((member) => {
-                  const isViewer = member.id === viewer.userId
-                  return (
-                    <MemberRow
-                      key={member.id}
-                      member={member}
-                      isViewer={isViewer}
-                      expanded={canChangeRole && expandedId === member.id}
-                      canChangeRole={canChangeRole}
-                      lastAdmin={allMembersLoaded && isLastAdmin(members, member)}
-                      refusal={refusal?.memberId === member.id
-                        ? refusal.message
-                        : undefined}
-                      onToggle={() => setExpandedId(expandedId === member.id
-                        ? undefined
-                        : member.id)}
-                      onChangeRole={role => changeRole(member, role)}
-                      onRemove={!isViewer && onRemove
-                        ? () => remove(member)
-                        : undefined}
-                      onLeave={isViewer && onLeave
-                        ? () => leave(member)
-                        : undefined}
-                      radioGroupRef={group => refocusChecked(group, member.id)}
-                    />
-                  )
-                })}
-              </RoleGroup>
-            ))}
-          </div>
-        </DialogPrimitive.Popup>
-      </DialogPrimitive.Portal>
-    </DialogPrimitive.Root>
+    <div ref={rootRef} tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none">
+      <p role="status" className="sr-only">{status}</p>
+      <div className="flex min-h-0 flex-1 flex-col gap-section-gap overflow-y-auto px-6 pt-2 pb-6">
+        {adding && <AddForm {...adding} />}
+        {invites && <InviteList {...invites} />}
+        {groupByRole(members).map(group => (
+          <RoleGroup key={group.role} role={group.role} count={group.members.length}>
+            {group.members.map((member) => {
+              const isViewer = member.id === viewer.userId
+              return (
+                <MemberRow
+                  key={member.id}
+                  member={member}
+                  isViewer={isViewer}
+                  expanded={canChangeRole && expandedId === member.id}
+                  canChangeRole={canChangeRole}
+                  lastAdmin={allMembersLoaded && isLastAdmin(members, member)}
+                  refusal={refusal?.memberId === member.id
+                    ? refusal.message
+                    : undefined}
+                  onToggle={() => setExpandedId(expandedId === member.id
+                    ? undefined
+                    : member.id)}
+                  onChangeRole={role => changeRole(member, role)}
+                  onRemove={!isViewer && onRemove
+                    ? () => remove(member)
+                    : undefined}
+                  onLeave={isViewer && onLeave
+                    ? () => leave(member)
+                    : undefined}
+                  radioGroupRef={group => refocusChecked(group, member.id)}
+                />
+              )
+            })}
+          </RoleGroup>
+        ))}
+      </div>
+    </div>
   )
 }
 

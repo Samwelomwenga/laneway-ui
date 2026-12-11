@@ -12,7 +12,7 @@ afterEach(() => {
 })
 
 describe("isPublicPath", () => {
-  it.each(["/sign-in", "/left"])("lets %s through", async (pathname) => {
+  it.each(["/sign-in", "/left", "/unsubscribe-invites"])("lets %s through", async (pathname) => {
     expect(await isPublicPathIn("production", pathname)).toBe(true)
   })
 

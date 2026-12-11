@@ -79,6 +79,7 @@ export function useBoard(boardId: string) {
   })
   return {
     board: board.data,
+    userId: context?.userId,
     error: board.error ?? profile.error,
     refetch: async () => Promise.all([
       profile.refetch(),

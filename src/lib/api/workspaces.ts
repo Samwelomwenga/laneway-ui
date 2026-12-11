@@ -12,3 +12,7 @@ export async function listWorkspaces(pageNumber: number, signal?: AbortSignal): 
     signal,
   })
 }
+
+export async function getWorkspace(workspaceId: string, signal?: AbortSignal): Promise<Workspace | WorkspaceSummary> {
+  return apiClient.get(`/workspaces/${encodeURIComponent(workspaceId)}`, { signal })
+}

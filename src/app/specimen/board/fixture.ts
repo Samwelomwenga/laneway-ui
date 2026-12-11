@@ -1,4 +1,5 @@
 import type { SidebarBoard } from "@/components/app-shell/boards-group"
+import type { AbilityRule } from "@/types/api/membership"
 import type { BoardCardData, BoardLabel, BoardListData, BoardMember, ChecklistData, Viewer } from "@/types/board"
 import { withCheckItemCounts } from "@/lib/card-fields"
 
@@ -201,18 +202,143 @@ const FIXTURE_VIEWER_ID = "user-amara"
 
 const FIXTURE_OBSERVER_ID = "user-mei"
 
-export const FIXTURE_ADMIN: Viewer = {
-  userId: FIXTURE_VIEWER_ID,
-  role: "admin",
-  commenting: "members",
-  addingMembers: "admins",
+export type FixtureViewer = Viewer & { rules: AbilityRule[] }
+
+const READ_ALL: AbilityRule = {
+  action: ["read"],
+  subject: [
+    "Board",
+    "List",
+    "Card",
+    "Label",
+    "Checklist",
+    "Attachment",
+    "Comment",
+    "Activity",
+    "BoardMember",
+  ],
 }
 
-export const FIXTURE_OBSERVER: Viewer = {
+const ADMIN_ONLY = "Only a board admin can do this. Ask one to do it for you."
+
+const READ_ONLY_ROLE = "Observers only read this board. Ask a board admin to make you a normal member."
+
+export const FIXTURE_ADMIN: FixtureViewer = {
+  userId: FIXTURE_VIEWER_ID,
+  role: "Admin",
+  rules: [
+    READ_ALL,
+    {
+      action: [
+        "create",
+        "update",
+        "delete",
+        "move",
+        "archive",
+      ],
+      subject: ["List", "Card", "Checklist"],
+    },
+    {
+      action: ["create", "update", "delete"],
+      subject: [
+        "Label",
+        "Attachment",
+        "Comment",
+        "BoardMember",
+      ],
+    },
+    {
+      action: ["update", "delete", "move", "archive"],
+      subject: ["Board"],
+    },
+    {
+      action: ["update"],
+      subject: ["BoardSettings"],
+    },
+    {
+      action: ["read", "delete"],
+      subject: ["Invite"],
+    },
+    {
+      action: ["join"],
+      subject: ["Board"],
+      inverted: true,
+      reason: ADMIN_ONLY,
+    },
+  ],
+}
+
+export const FIXTURE_OBSERVER: FixtureViewer = {
   userId: FIXTURE_OBSERVER_ID,
-  role: "observer",
-  commenting: "observers",
-  addingMembers: "admins",
+  role: "Observer",
+  rules: [
+    READ_ALL,
+    {
+      action: ["create"],
+      subject: ["Comment"],
+    },
+    {
+      action: ["update", "delete"],
+      subject: ["Comment"],
+      conditions: { createdBy: FIXTURE_OBSERVER_ID },
+    },
+    {
+      action: ["delete"],
+      subject: ["BoardMember"],
+      conditions: { "user.id": FIXTURE_OBSERVER_ID },
+    },
+    {
+      action: [
+        "create",
+        "update",
+        "delete",
+        "move",
+        "archive",
+      ],
+      subject: ["List", "Card", "Checklist"],
+      inverted: true,
+      reason: READ_ONLY_ROLE,
+    },
+    {
+      action: ["create", "update", "delete"],
+      subject: ["Label", "Attachment"],
+      inverted: true,
+      reason: READ_ONLY_ROLE,
+    },
+    {
+      action: ["create", "update"],
+      subject: ["BoardMember"],
+      inverted: true,
+      reason: READ_ONLY_ROLE,
+    },
+    {
+      action: ["delete"],
+      subject: ["BoardMember"],
+      conditions: {
+        "user.id": { $ne: FIXTURE_OBSERVER_ID },
+      },
+      inverted: true,
+      reason: READ_ONLY_ROLE,
+    },
+    {
+      action: ["read", "delete"],
+      subject: ["Invite"],
+      inverted: true,
+      reason: READ_ONLY_ROLE,
+    },
+    {
+      action: ["update"],
+      subject: ["Board"],
+      inverted: true,
+      reason: READ_ONLY_ROLE,
+    },
+    {
+      action: ["delete", "move", "archive", "join"],
+      subject: ["Board"],
+      inverted: true,
+      reason: ADMIN_ONLY,
+    },
+  ],
 }
 
 export const FIXTURE_MEMBERS: BoardMember[] = [

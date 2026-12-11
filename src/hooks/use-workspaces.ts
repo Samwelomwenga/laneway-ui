@@ -1,7 +1,7 @@
 import type { NewWorkspace } from "@/types/api/workspace"
-import { infiniteQueryOptions, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { infiniteQueryOptions, queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
-import { createWorkspace, listWorkspaces } from "@/lib/api/workspaces"
+import { createWorkspace, getWorkspace, listWorkspaces } from "@/lib/api/workspaces"
 import { workspaceKeys } from "@/lib/queries/keys"
 import { FIRST_PAGE, nextPageNumber } from "@/lib/queries/paging"
 import { workspaceHref } from "@/lib/routes"
@@ -14,6 +14,10 @@ const workspaceQueries = {
     initialPageParam: FIRST_PAGE,
     getNextPageParam: nextPageNumber,
   }),
+  detail: (workspaceId: string) => queryOptions({
+    queryKey: workspaceKeys.detail(workspaceId),
+    queryFn: async ({ signal }) => getWorkspace(workspaceId, signal),
+  }),
 }
 
 export function useWorkspaces() {
@@ -21,6 +25,10 @@ export function useWorkspaces() {
     ...workspaceQueries.infinite(),
     select: toWorkspaceItems,
   })
+}
+
+export function useWorkspace(workspaceId: string) {
+  return useQuery(workspaceQueries.detail(workspaceId))
 }
 
 export function useCreateWorkspace() {

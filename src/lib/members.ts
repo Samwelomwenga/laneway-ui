@@ -1,4 +1,5 @@
-import type { BoardMember, Viewer } from "@/types/board"
+import type { WorkspaceRole } from "@/types/api/membership"
+import type { BoardMember } from "@/types/board"
 
 export const BOARD_ROLES = ["admin", "normal", "observer"] as const
 
@@ -25,6 +26,11 @@ export const ROLES: Record<BoardRole, { name: string, groupName: string, descrip
   },
 }
 
+export const WORKSPACE_ROLE_ITEMS = [
+  { value: "Admin", label: "Admin" },
+  { value: "Normal", label: "Normal" },
+] as const satisfies { value: WorkspaceRole, label: string }[]
+
 export type AvatarStep = 1 | 2 | 3 | 4
 
 export function avatarStep(userId: string): AvatarStep {
@@ -47,12 +53,12 @@ export function initials(fullName: string) {
 
 const STACK_FACES = 3
 
-export function stackFaces(members: readonly BoardMember[]) {
-  if (members.length <= STACK_FACES + 1)
+export function stackFaces<Member>(members: readonly Member[], count = members.length) {
+  if (count <= STACK_FACES + 1)
     return { faces: members, overflow: 0 }
   return {
     faces: members.slice(0, STACK_FACES),
-    overflow: members.length - STACK_FACES,
+    overflow: count - STACK_FACES,
   }
 }
 
@@ -67,22 +73,4 @@ export function groupByRole(members: readonly BoardMember[]) {
 
 export function isLastAdmin(members: readonly BoardMember[], member: BoardMember) {
   return member.role === "admin" && members.filter(other => other.role === "admin").length === 1
-}
-
-export function mayAddMembers({ role, addingMembers }: Viewer) {
-  return role === "admin" || (role === "normal" && addingMembers === "members")
-}
-
-export function mayEditBoard({ role }: Viewer) {
-  return role === "admin" || role === "normal"
-}
-
-const COMMENTING_FOR_OBSERVERS = new Set<Viewer["commenting"]>(["observers", "workspace", "public"])
-
-export function observersMayComment({ commenting }: Viewer) {
-  return COMMENTING_FOR_OBSERVERS.has(commenting)
-}
-
-export function boardAdmins(members: readonly BoardMember[]) {
-  return members.filter(member => member.role === "admin")
 }

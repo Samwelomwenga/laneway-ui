@@ -1,7 +1,9 @@
 "use client"
 
+import type { AppAbility } from "@/lib/abilities"
 import type { Placement } from "@/lib/board/placement"
-import type { BoardCardData, BoardData, CardEdits, ChecklistEdits, DescriptionState, LabelEdits } from "@/types/board"
+import type { CalendarDay } from "@/lib/card-fields"
+import type { BoardCardData, BoardData, BoardLabel, CardEdits, ChecklistEdits, DescriptionState, LabelEdits } from "@/types/board"
 import { useQuery } from "@tanstack/react-query"
 import { useParams, useRouter } from "next/navigation"
 import { useState } from "react"
@@ -9,6 +11,7 @@ import { useCardHistory } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/ca
 import { cardOpenButton } from "@/components/board/move-motion"
 import { CardDetail } from "@/components/card-detail/card-detail"
 import { useToastManager } from "@/components/ui/toast"
+import { useBoardAbility } from "@/hooks/use-abilities"
 import { useBoard } from "@/hooks/use-boards"
 import { useCardBody, useMoveCard, useToggleCardLabel, useUpdateCard } from "@/hooks/use-cards"
 import { useCreateCheckItem, useCreateChecklist, useDeleteCheckItem, useDeleteChecklist, useMoveCheckItem, useMoveChecklist, useRenameCheckItem, useRenameChecklist, useSetChecklistArchived, useToggleCheckItem } from "@/hooks/use-checklists"
@@ -18,7 +21,6 @@ import { isMissingOrHidden, SessionEndedError } from "@/lib/api/errors"
 import { toWireColor, toWireDueDate } from "@/lib/board/board-view"
 import { locateCard, moveListsOf } from "@/lib/board/card-lookup"
 import { labelName } from "@/lib/label-colors"
-import { mayEditBoard } from "@/lib/members"
 import { boardHref } from "@/lib/routes"
 
 export function CardRoute() {
@@ -44,6 +46,7 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
   const [openedFromBoard] = useState(() => cardHistory.openedFromBoard(cardId))
   const [open, setOpen] = useState(true)
   const { board } = useBoard(boardId)
+  const { ability } = useBoardAbility(boardId)
   const located = board && locateCard(board.lists, cardId)
   const body = useCardBody(cardId, located !== undefined)
   const writesFor = useCardWrites(boardId, cardId)
@@ -64,7 +67,7 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
       placement={located?.placement}
       lists={moveListsOf(board.lists)}
       boardLabels={board.labels}
-      {...(located && !missing && writesFor(board, located.card))}
+      {...(located && !missing && ability && writesFor(board, located.card, ability))}
       onOpenChange={setOpen}
       onClosed={() => {
         if (openedFromBoard)
@@ -104,9 +107,7 @@ function useCardWrites(boardId: string, cardId: string) {
   const checklistEdits = useChecklistEdits(boardId, cardId)
   const toastManager = useToastManager()
 
-  return (board: BoardData, card: BoardCardData): CardEdits => {
-    if (!mayEditBoard(board.viewer))
-      return {}
+  return (board: BoardData, card: BoardCardData, ability: AppAbility): CardEdits => {
     const cardTitle = card.title
     const listName = (listId: string) => board.lists.find(list => list.id === listId)?.name ?? ""
     const describe = ({ listId, index, total }: Placement) => `${listName(listId)}, position ${index + 1} of ${total}`
@@ -147,52 +148,60 @@ function useCardWrites(boardId: string, cardId: string) {
       },
     }
 
+    const editsCard = ability.can("update", "Card")
+    const editsLabels = (["create", "update", "delete"] as const).every(action => ability.can(action, "Label"))
+    const editsChecklists = (["create", "update", "delete", "move"] as const).every(action => ability.can(action, "Checklist"))
+
     return {
-      onRename: title => updateCard({
-        edit: { title },
-        cardTitle,
-      }),
-      onDescriptionChange: description => updateCard({
-        edit: { description },
-        cardTitle,
-      }),
-      onDueChange: date => updateCard({
-        edit: {
-          dueDate: date === undefined
-            ? null
-            : toWireDueDate(date, timeZone),
-        },
-        cardTitle,
-      }),
-      onDueCompleteChange: isDueComplete => updateCard({
-        edit: { isDueComplete },
-        cardTitle,
-      }),
-      onToggleLabel: (label, on) => toggleLabel({
-        labelId: label.id,
-        labelName: labelName(label),
-        on,
-        cardTitle,
-      }),
-      labelEdits,
-      checklistEdits,
-      onMove: (_card, from, to) => {
-        const total = to.listId === from.listId
-          ? from.total
-          : (board.lists.find(list => list.id === to.listId)?.cards.length ?? 0) + 1
-        move(to.listId, to.index)
-        const toastId = toastManager.add({
-          title: `Moved ${cardTitle} to ${describe({ ...to, total })}.`,
-          actionProps: {
-            children: "Undo",
-            onClick() {
-              toastManager.close(toastId)
-              move(from.listId, from.index)
-              document.querySelector<HTMLElement>("[data-slot=dialog-content]")?.focus()
-            },
+      ...(editsCard && {
+        onRename: (title: string) => updateCard({
+          edit: { title },
+          cardTitle,
+        }),
+        onDescriptionChange: (description: string) => updateCard({
+          edit: { description },
+          cardTitle,
+        }),
+        onDueChange: (date: CalendarDay | undefined) => updateCard({
+          edit: {
+            dueDate: date === undefined
+              ? null
+              : toWireDueDate(date, timeZone),
           },
-        })
-      },
+          cardTitle,
+        }),
+        onDueCompleteChange: (isDueComplete: boolean) => updateCard({
+          edit: { isDueComplete },
+          cardTitle,
+        }),
+        onToggleLabel: (label: BoardLabel, on: boolean) => toggleLabel({
+          labelId: label.id,
+          labelName: labelName(label),
+          on,
+          cardTitle,
+        }),
+        ...(editsLabels && { labelEdits }),
+      }),
+      ...(editsChecklists && { checklistEdits }),
+      ...(ability.can("move", "Card") && {
+        onMove: ((_card, from, to) => {
+          const total = to.listId === from.listId
+            ? from.total
+            : (board.lists.find(list => list.id === to.listId)?.cards.length ?? 0) + 1
+          move(to.listId, to.index)
+          const toastId = toastManager.add({
+            title: `Moved ${cardTitle} to ${describe({ ...to, total })}.`,
+            actionProps: {
+              children: "Undo",
+              onClick() {
+                toastManager.close(toastId)
+                move(from.listId, from.index)
+                document.querySelector<HTMLElement>("[data-slot=dialog-content]")?.focus()
+              },
+            },
+          })
+        }) satisfies CardEdits["onMove"],
+      }),
     }
   }
 }

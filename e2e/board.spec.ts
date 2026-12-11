@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test"
 import { randomUUID } from "node:crypto"
-import { seedAs, seedAsNewUser } from "./api"
+import { apiFailure, seedAs, seedAsNewUser } from "./api"
 import { newUser, signedInUser } from "./auth"
 import { expect, test } from "./fixtures"
 
@@ -67,15 +67,14 @@ test("the member stack shows the board's members", async ({ page, context, clien
   await page.goto(`/w/${workspaceId}/b/${boardId}`)
   await page.getByRole("button", { name: "Board members, 2" }).click()
 
-  const panel = page.getByRole("dialog", { name: "Members" })
+  const panel = page.getByRole("dialog", { name: "People" })
   await expect(panel.getByText(`@${user.username}`)).toBeVisible()
   await expect(panel.getByText(`@${other.username}`)).toBeVisible()
 })
 
 test("an observer sees the observer note and no add controls", async ({ page, clientIp }) => {
   const user = await signedInUser(page)
-  const ownerUser = newUser()
-  const owner = await seedAsNewUser(ownerUser, clientIp)
+  const owner = await seedAsNewUser(newUser(), clientIp)
   const workspaceId = await owner.workspace("Partner")
   const boardId = await owner.board(workspaceId, "Shared board", "Private")
   await owner.list(boardId, "To do")
@@ -83,8 +82,7 @@ test("an observer sees the observer note and no add controls", async ({ page, cl
 
   await page.goto(`/w/${workspaceId}/b/${boardId}`)
 
-  await expect(page.getByRole("note")).toContainText("You're an observer.")
-  await expect(page.getByRole("note")).toContainText(`${ownerUser.firstName} ${ownerUser.lastName}`)
+  await expect(page.getByRole("note")).toContainText("Observers only read this board. Ask a board admin to make you a normal member.")
   await expect(list(page, "To do")).toBeVisible()
   await expect(page.getByRole("button", { name: /Add a/ })).toHaveCount(0)
 })
@@ -98,7 +96,7 @@ test("a non-member on a public board reads it with its own note", async ({ page,
 
   await page.goto(`/w/${workspaceId}/b/${boardId}`)
 
-  await expect(page.getByRole("note")).toContainText("You're reading a public board.")
+  await expect(page.getByRole("note")).toContainText("Join this board to change it.")
   await expect(list(page, "Ideas")).toBeVisible()
   await expect(page.getByRole("button", { name: /Add a/ })).toHaveCount(0)
 })
@@ -154,4 +152,55 @@ test("a members failure leaves the board up with an error in the header", async 
   await expect(page.locator("main header").getByRole("alert")).toContainText("Couldn't load the members.")
   await expect(list(page, "To do")).toBeVisible()
   await expect(page.getByRole("button", { name: /Board members/ })).toHaveCount(0)
+})
+
+test("a 403 on a card write refetches the abilities, and Observer rules hide the add controls", async ({ page, context, clientIp }) => {
+  await signedInUser(page)
+  const seed = await seedAs(context, clientIp)
+  const workspaceId = await seed.workspace("Product")
+  const boardId = await seed.board(workspaceId, "Roadmap")
+  const listId = await seed.list(boardId, "To do")
+  const refusal = "Observers only read this board. Ask a board admin to make you a normal member."
+  await page.goto(`/w/${workspaceId}/b/${boardId}`)
+  await list(page, "To do").getByRole("button", { name: "Add a card" }).click()
+  await page.route(`**/api/v1/lists/${listId}/cards`, async route => route.fulfill(apiFailure(403, refusal, "readOnlyRole")))
+  await page.route(`**/api/v1/boards/${boardId}/abilities`, async route => route.fulfill({
+    contentType: "application/json",
+    body: JSON.stringify({
+      success: true,
+      message: "Abilities retrieved successfully",
+      statusCode: 200,
+      errors: null,
+      data: {
+        role: "Observer",
+        rules: [
+          {
+            action: ["read"],
+            subject: ["Board", "List", "Card", "BoardMember"],
+          },
+          {
+            action: [
+              "create",
+              "update",
+              "delete",
+              "move",
+              "archive",
+            ],
+            subject: ["List", "Card"],
+            inverted: true,
+            reason: refusal,
+          },
+        ],
+      },
+    }),
+  }))
+  const refetch = page.waitForResponse(response => response.url().endsWith(`/boards/${boardId}/abilities`))
+
+  const title = page.getByRole("textbox", { name: "New card title for To do" })
+  await title.fill("Fix login")
+  await title.press("Enter")
+
+  await refetch
+  await expect(page.getByRole("button", { name: /Add a/ })).toHaveCount(0)
+  await expect(page.getByRole("note")).toContainText(refusal)
 })

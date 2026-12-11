@@ -8,7 +8,7 @@ const EMAIL_REQUEST_CAP = 50
 
 type Call = {
   clientIp: string
-  method?: "POST" | "PUT" | "DELETE"
+  method?: "GET" | "POST" | "PUT" | "DELETE"
   body?: object
   cookie?: string
 }
@@ -83,6 +83,7 @@ export type Seeder = Readonly<{
   workspace: (name: string) => Promise<string>
   board: (workspaceId: string, name: string, visibility?: BoardVisibility) => Promise<string>
   archiveBoard: (boardId: string) => Promise<void>
+  boardSettings: (boardId: string, settings: { addingMembers?: "Admins" | "Members", selfJoin?: boolean }) => Promise<void>
   list: (boardId: string, name: string) => Promise<string>
   card: (listId: string, card: NewCard) => Promise<string>
   label: (boardId: string, label: { name?: string, color?: LabelColor }) => Promise<string>
@@ -91,6 +92,7 @@ export type Seeder = Readonly<{
   boardMember: (boardId: string, username: string, role: BoardRole) => Promise<{ userId: string }>
   boardRole: (boardId: string, userId: string, role: BoardRole) => Promise<void>
   workspaceMember: (workspaceId: string, username: string) => Promise<{ userId: string }>
+  inviteToBoard: (boardId: string, email: string) => Promise<void>
   removeWorkspaceMember: (workspaceId: string, userId: string) => Promise<void>
 }>
 
@@ -134,6 +136,21 @@ function seeder(cookie: string, clientIp: string): Seeder {
       })
       expect(response.ok, "archiving the board failed").toBe(true)
     },
+    boardSettings: async (boardId, settings) => {
+      const current = await callAsProxy(`/api/v1/boards/${boardId}/settings`, { clientIp, cookie, method: "GET" })
+      expect(current.ok, "reading the board settings failed").toBe(true)
+      const { data } = await current.json() as { data: object }
+      const response = await callAsProxy(`/api/v1/boards/${boardId}/settings`, {
+        clientIp,
+        cookie,
+        method: "PUT",
+        body: {
+          ...data,
+          ...settings,
+        },
+      })
+      expect(response.ok, "changing the board settings failed").toBe(true)
+    },
     boardMember: async (boardId, username, role) => {
       const response = await callAsProxy(`/api/v1/boards/${boardId}/members`, {
         clientIp,
@@ -162,6 +179,14 @@ function seeder(cookie: string, clientIp: string): Seeder {
       expect(response.ok, `adding ${username} to the workspace failed`).toBe(true)
       const { data } = await response.json() as { data: { user: { id: string } } }
       return { userId: data.user.id }
+    },
+    inviteToBoard: async (boardId, email) => {
+      const response = await callAsProxy(`/api/v1/boards/${boardId}/members`, {
+        clientIp,
+        cookie,
+        body: { email, role: "Normal" },
+      })
+      expect(response.status, `inviting ${email} to the board failed`).toBe(201)
     },
     removeWorkspaceMember: async (workspaceId, userId) => {
       const response = await callAsProxy(`/api/v1/workspaces/${workspaceId}/members/${userId}`, {
