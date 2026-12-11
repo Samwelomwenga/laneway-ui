@@ -4,6 +4,7 @@ import type { FixtureViewer } from "@/app/specimen/board/fixture"
 import type { LabelColor } from "@/lib/label-colors"
 import type { BoardRole } from "@/lib/members"
 import type { BoardCardData, BoardLabel, BoardListData, BoardMember, CardEdits, ChecklistData, ChecklistEdits, MemberEdits } from "@/types/board"
+import type { ConversationView } from "@/types/conversation"
 import { useState } from "react"
 import {
   FIXTURE_BOARD_ID,
@@ -18,6 +19,7 @@ import { BoardsGroup } from "@/components/app-shell/boards-group"
 import { BoardScreen } from "@/components/board/board-screen"
 import { cardOpenButton } from "@/components/board/move-motion"
 import { CardDetail } from "@/components/card-detail/card-detail"
+import { ConversationColumn } from "@/components/conversation/conversation-column"
 import { SidebarProvider } from "@/components/ui/sidebar"
 import { toAbility } from "@/lib/abilities"
 import { locateCard, moveListsOf } from "@/lib/board/card-lookup"
@@ -67,6 +69,7 @@ export function FixtureBoard({ viewer, initialLists = FIXTURE_LISTS }: Readonly<
   const [members, setMembers] = useState(FIXTURE_MEMBERS)
   const [openCardId, setOpenCardId] = useState<string>()
   const [detailOpen, setDetailOpen] = useState(false)
+  const [conversationView, setConversationView] = useState<ConversationView>("comments")
   const [panel, setPanel] = useState<string | null>(null)
   const ability = toAbility(viewer.rules)
   const editable = ability.can("update", "Card")
@@ -227,6 +230,7 @@ export function FixtureBoard({ viewer, initialLists = FIXTURE_LISTS }: Readonly<
           placement={located?.placement}
           lists={moveListsOf(lists)}
           boardLabels={labels}
+          conversation={<ConversationColumn state={{ status: "loaded", entries: [], loadingEarlier: false }} view={conversationView} onViewChange={setConversationView} composer={{ kind: "none" }} timeZone="UTC" now={new Date(0)} />}
           {...(editable && cardEdits(openCardId))}
           onOpenChange={setDetailOpen}
           onClosed={() => setOpenCardId(undefined)}

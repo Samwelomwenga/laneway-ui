@@ -4,7 +4,7 @@ import { toastManager } from "@/components/ui/toast"
 import { apiErrorCopy } from "@/hooks/use-api-error"
 import { ApiError, NetworkError, SessionEndedError } from "@/lib/api/errors"
 import { handleSessionEnded } from "@/lib/auth/session-ended"
-import { boardAbilityKeys, workspaceAbilityKeys } from "@/lib/queries/keys"
+import { activityKeys, boardAbilityKeys, workspaceAbilityKeys } from "@/lib/queries/keys"
 
 type Router = { replace: (href: string) => void }
 
@@ -46,6 +46,7 @@ function makeQueryClient(): QueryClient {
     }),
     mutationCache: new MutationCache({
       onSuccess: (_data, _variables, _context, mutation) => {
+        void client.invalidateQueries({ queryKey: activityKeys.root })
         const title = mutation.meta?.successToast
         if (title !== undefined) {
           toastManager.add({

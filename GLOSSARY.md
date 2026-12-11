@@ -57,3 +57,7 @@ _Avoid_: Drawer, sheet, members panel
 **Board menu**:
 The side panel's first view, one row per board action, each opening its own view with a Back button.
 _Avoid_: Dropdown, kebab menu, board settings
+
+**Conversation**:
+The column of a card's comments, with its activity entries mixed in when All is on.
+_Avoid_: Chat, thread, feed

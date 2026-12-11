@@ -81,6 +81,7 @@ type NewCard = Readonly<{
 
 export type Seeder = Readonly<{
   workspace: (name: string) => Promise<string>
+  renameWorkspace: (workspaceId: string, name: string) => Promise<void>
   board: (workspaceId: string, name: string, visibility?: BoardVisibility) => Promise<string>
   archiveBoard: (boardId: string) => Promise<void>
   boardSettings: (boardId: string, settings: { addingMembers?: "Admins" | "Members", selfJoin?: boolean }) => Promise<void>
@@ -89,6 +90,7 @@ export type Seeder = Readonly<{
   label: (boardId: string, label: { name?: string, color?: LabelColor }) => Promise<string>
   checklist: (cardId: string, name: string, items: [name: string, checked: boolean][]) => Promise<string>
   archiveChecklist: (checklistId: string) => Promise<void>
+  comment: (cardId: string, text: string) => Promise<string>
   boardMember: (boardId: string, username: string, role: BoardRole) => Promise<{ userId: string }>
   boardRole: (boardId: string, userId: string, role: BoardRole) => Promise<void>
   workspaceMember: (workspaceId: string, username: string) => Promise<{ userId: string }>
@@ -126,6 +128,16 @@ function seeder(cookie: string, clientIp: string): Seeder {
         body: { value: true },
       })
       expect(response.ok, "archiving the checklist failed").toBe(true)
+    },
+    comment: async (cardId, text) => create(`/api/v1/cards/${cardId}/comments`, { text }, `comment ${text}`),
+    renameWorkspace: async (workspaceId, name) => {
+      const response = await callAsProxy(`/api/v1/workspaces/${workspaceId}`, {
+        clientIp,
+        cookie,
+        method: "PUT",
+        body: { name, visibility: "Private" },
+      })
+      expect(response.ok, "renaming the workspace failed").toBe(true)
     },
     archiveBoard: async (boardId) => {
       const response = await callAsProxy(`/api/v1/boards/${boardId}/archived`, {

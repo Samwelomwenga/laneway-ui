@@ -4,19 +4,22 @@ import type { AppAbility } from "@/lib/abilities"
 import type { Placement } from "@/lib/board/placement"
 import type { CalendarDay } from "@/lib/card-fields"
 import type { BoardCardData, BoardData, BoardLabel, CardEdits, ChecklistEdits, DescriptionState, LabelEdits } from "@/types/board"
-import { useQuery } from "@tanstack/react-query"
+import type { CommentEdits, CommentWriteOutcome, ComposerSlot, ConversationView } from "@/types/conversation"
 import { useParams, useRouter } from "next/navigation"
 import { useState } from "react"
 import { useCardHistory } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/card-history"
 import { cardOpenButton } from "@/components/board/move-motion"
 import { CardDetail } from "@/components/card-detail/card-detail"
+import { ConversationColumn } from "@/components/conversation/conversation-column"
 import { useToastManager } from "@/components/ui/toast"
 import { useBoardAbility } from "@/hooks/use-abilities"
+import { toConversationState, useCardConversation } from "@/hooks/use-activity"
 import { useBoard } from "@/hooks/use-boards"
 import { useCardBody, useMoveCard, useToggleCardLabel, useUpdateCard } from "@/hooks/use-cards"
 import { useCreateCheckItem, useCreateChecklist, useDeleteCheckItem, useDeleteChecklist, useMoveCheckItem, useMoveChecklist, useRenameCheckItem, useRenameChecklist, useSetChecklistArchived, useToggleCheckItem } from "@/hooks/use-checklists"
+import { useCreateComment, useDeleteComment, useEditComment } from "@/hooks/use-comments"
 import { duplicateLabelRefusal, useCreateLabel, useDeleteLabel, useRenameLabel } from "@/hooks/use-labels"
-import { profileQueries } from "@/hooks/use-profile"
+import { useTimeZone } from "@/hooks/use-profile"
 import { isMissingOrHidden, SessionEndedError } from "@/lib/api/errors"
 import { toWireColor, toWireDueDate } from "@/lib/board/board-view"
 import { locateCard, moveListsOf } from "@/lib/board/card-lookup"
@@ -40,6 +43,17 @@ function descriptionState(body: ReturnType<typeof useCardBody>): DescriptionStat
   return { status: "loading" }
 }
 
+function composerSlot(ability: AppAbility | undefined, onPost: (text: string) => Promise<CommentWriteOutcome>): ComposerSlot {
+  if (!ability)
+    return { kind: "none" }
+  if (ability.can("create", "Comment"))
+    return { kind: "composer", onPost }
+  const reason = ability.relevantRuleFor("create", "Comment")?.reason
+  return reason === undefined
+    ? { kind: "none" }
+    : { kind: "refused", reason }
+}
+
 function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId: string, boardId: string, cardId: string }>) {
   const router = useRouter()
   const cardHistory = useCardHistory()
@@ -50,11 +64,21 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
   const located = board && locateCard(board.lists, cardId)
   const body = useCardBody(cardId, located !== undefined)
   const writesFor = useCardWrites(boardId, cardId)
+  const [view, setView] = useState<ConversationView>("comments")
+  const conversation = useCardConversation(boardId, cardId, view)
+  const postComment = useCreateComment(boardId, cardId)
+  const editComment = useEditComment(cardId)
+  const deleteComment = useDeleteComment(boardId, cardId)
+  const timeZone = useTimeZone()
 
   if (!board)
     return null
 
   const missing = located === undefined || isMissingOrHidden(body.error)
+  const commentEdits: CommentEdits = {
+    onEdit: async (commentId, text) => editComment({ commentId, text }),
+    onDelete: deleteComment,
+  }
 
   return (
     <CardDetail
@@ -67,6 +91,19 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
       placement={located?.placement}
       lists={moveListsOf(board.lists)}
       boardLabels={board.labels}
+      conversation={(
+        <ConversationColumn
+          state={toConversationState(conversation)}
+          view={view}
+          onViewChange={setView}
+          composer={missing
+            ? { kind: "none" }
+            : composerSlot(ability, postComment)}
+          {...(!missing && { commentEdits })}
+          timeZone={timeZone}
+          now={new Date(conversation.dataUpdatedAt)}
+        />
+      )}
       {...(located && !missing && ability && writesFor(board, located.card, ability))}
       onOpenChange={setOpen}
       onClosed={() => {
@@ -94,10 +131,7 @@ async function labelWrite(write: Promise<unknown>) {
 }
 
 function useCardWrites(boardId: string, cardId: string) {
-  const timeZone = useQuery({
-    ...profileQueries.me(),
-    select: profile => profile.timeZone,
-  }).data ?? "UTC"
+  const timeZone = useTimeZone()
   const updateCard = useUpdateCard(boardId, cardId)
   const toggleLabel = useToggleCardLabel(boardId, cardId)
   const moveCard = useMoveCard(boardId)

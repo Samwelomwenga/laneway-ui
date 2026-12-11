@@ -235,6 +235,13 @@ export function findCard(view: CachedBoardView | undefined, cardId: string): Cac
   return view?.lists.flatMap(list => list.cards).find(card => card.id === cardId)
 }
 
+export function shiftCommentCount(view: CachedBoardView, cardId: string, by: 1 | -1): CachedBoardView {
+  return mapCard(view, cardId, card => ({
+    ...card,
+    commentCount: Math.max(0, card.commentCount + by),
+  }))
+}
+
 export function patchCard(view: CachedBoardView, cardId: string, fields: CardFields): CachedBoardView {
   return mapCard(view, cardId, card => ({
     ...card,
