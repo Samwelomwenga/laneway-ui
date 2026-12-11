@@ -1,17 +1,21 @@
 "use client"
 
 import type { BoardCallbacks } from "@/components/board/board"
+import type { InviteListProps } from "@/components/members/invite-list"
 import type { BoardListData, BoardMember, MemberEdits, Viewer } from "@/types/board"
-import { Share08Icon } from "@hugeicons/core-free-icons"
+import type { Adding } from "@/types/people"
+import type { BoardMenuRow } from "@/types/side-panel"
+import { MoreHorizontalIcon, Share08Icon, UserGroupIcon } from "@hugeicons/core-free-icons"
 import { useRef, useState } from "react"
 import { Board } from "@/components/board/board"
 import { ObserverNote } from "@/components/board/observer-note"
 import { Icon } from "@/components/icon"
 import { MemberStack } from "@/components/members/member-stack"
-import { MembersPanel } from "@/components/members/members-panel"
+import { PeopleView } from "@/components/members/people-view"
+import { BoardMenu } from "@/components/side-panel/board-menu"
+import { SidePanel } from "@/components/side-panel/side-panel"
 import { Button } from "@/components/ui/button"
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
-import { boardAdmins, mayAddMembers, mayEditBoard } from "@/lib/members"
 
 type BoardScreenProps = Readonly<BoardCallbacks & {
   memberEdits?: MemberEdits
@@ -22,10 +26,45 @@ type BoardScreenProps = Readonly<BoardCallbacks & {
   viewer: Viewer
   members: BoardMember[] | undefined
   membersNotice?: React.ReactNode
+  panel: string | null
+  onPanelChange: (panel: string | null) => void
+  menuRows?: BoardMenuRow[]
+  observerNote?: string
+  adding?: Adding
+  invites?: InviteListProps
+  onJoin?: () => void
+  joining?: boolean
 }>
 
-export function BoardScreen({ name, viewer, members, membersNotice, memberEdits, allMembersLoaded = true, ...board }: BoardScreenProps) {
-  const [panelOpen, setPanelOpen] = useState(false)
+const MENU = "menu"
+const PEOPLE = "people"
+
+export function BoardScreen({ name, viewer, members, membersNotice, memberEdits, allMembersLoaded = true, panel, onPanelChange, menuRows = [], observerNote, adding, invites, onJoin, joining = false, ...board }: BoardScreenProps) {
+  const rows: BoardMenuRow[] = [
+    {
+      id: PEOPLE,
+      label: "People",
+      icon: UserGroupIcon,
+      available: members !== undefined,
+      view: members && (
+        <PeopleView
+          members={members}
+          allMembersLoaded={allMembersLoaded}
+          viewer={viewer}
+          adding={adding}
+          invites={invites}
+          {...memberEdits}
+        />
+      ),
+    },
+    ...menuRows,
+  ].filter(row => row.available)
+  const panelOpen = panel === MENU || rows.some(row => row.id === panel)
+  const [shownPanel, setShownPanel] = useState(panel)
+  if (panelOpen && panel !== shownPanel) {
+    setShownPanel(panel)
+  }
+  const openRow = rows.find(row => row.id === shownPanel)
   const [noteDismissed, setNoteDismissed] = useState(false)
   const panelSlotRef = useRef<HTMLDivElement>(null)
   const boardColumnRef = useRef<HTMLDivElement>(null)
@@ -43,38 +82,42 @@ export function BoardScreen({ name, viewer, members, membersNotice, memberEdits,
         <SidebarTrigger label="Workspace and boards" />
         <h1 className="min-w-0 flex-1 truncate text-title">{name}</h1>
         {membersNotice}
-        {members && <MemberStack members={members} expanded={panelOpen} onOpen={() => setPanelOpen(true)} />}
-        {members && mayAddMembers(viewer) && (
-          <Button variant="secondary" className="max-sm:w-control max-sm:px-0" onClick={() => setPanelOpen(true)}>
+        {members && <MemberStack members={members} label="Board members" aria-expanded={panel === PEOPLE} onClick={() => onPanelChange(PEOPLE)} />}
+        {onJoin && (
+          <Button disabled={joining} onClick={onJoin}>{joining ? "Joining…" : "Join board"}</Button>
+        )}
+        {members && adding && (
+          <Button variant="secondary" className="max-sm:w-control max-sm:px-0" onClick={() => onPanelChange(PEOPLE)}>
             <Icon icon={Share08Icon} />
             <span className="max-sm:sr-only">Share</span>
           </Button>
         )}
+        <Button variant="ghost" size="icon" aria-expanded={panelOpen && panel !== PEOPLE} onClick={() => onPanelChange(MENU)}>
+          <Icon icon={MoreHorizontalIcon} />
+          <span className="sr-only">Board menu</span>
+        </Button>
       </header>
       <div className="flex min-h-0 flex-1">
         <div ref={boardColumnRef} tabIndex={-1} className="flex min-h-0 min-w-0 flex-1 flex-col outline-none">
-          {!mayEditBoard(viewer) && !noteDismissed && (
-            <ObserverNote
-              viewer={viewer}
-              admins={boardAdmins(members ?? [])}
-              onDismiss={dismissNote}
-            />
+          {observerNote !== undefined && !noteDismissed && (
+            <ObserverNote text={observerNote} onDismiss={dismissNote} />
           )}
           <Board {...board} />
         </div>
         <div ref={panelSlotRef} className="flex shrink-0 max-lg:hidden" />
       </div>
-      {members && (
-        <MembersPanel
-          open={panelOpen}
-          members={members}
-          allMembersLoaded={allMembersLoaded}
-          viewer={viewer}
-          panelSlot={panelSlotRef}
-          onOpenChange={setPanelOpen}
-          {...memberEdits}
-        />
-      )}
+      <SidePanel
+        open={panelOpen}
+        title={openRow?.label ?? "Board menu"}
+        onBack={openRow && (() => onPanelChange(MENU))}
+        onOpenChange={(open) => {
+          if (!open)
+            onPanelChange(null)
+        }}
+        panelSlot={panelSlotRef}
+      >
+        {openRow?.view ?? <BoardMenu rows={rows} onOpen={onPanelChange} />}
+      </SidePanel>
     </SidebarInset>
   )
 }

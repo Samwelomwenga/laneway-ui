@@ -2,17 +2,11 @@
 
 import type { LinkToken } from "@/types/email-link"
 import { useEffect, useState, useSyncExternalStore } from "react"
+import { fragmentParam } from "@/lib/url-fragment"
 
 const UNREAD: LinkToken = { state: "unread" }
 
 const MISSING: LinkToken = { state: "missing" }
-
-function tokenInFragment(): string | null {
-  const token = new URLSearchParams(location.hash.slice(1)).get("token")
-  return token === ""
-    ? null
-    : token
-}
 
 function stripFragment() {
   if (location.hash !== "") {
@@ -23,12 +17,12 @@ function stripFragment() {
 function createLinkTokenStore() {
   let fragmentToken: string | null | undefined
   const read = (): string | null => {
-    fragmentToken ??= tokenInFragment()
+    fragmentToken ??= fragmentParam("token")
     return fragmentToken
   }
   const subscribe = (onChange: () => void): (() => void) => {
     const listener = () => {
-      fragmentToken = tokenInFragment()
+      fragmentToken = fragmentParam("token")
       stripFragment()
       onChange()
     }

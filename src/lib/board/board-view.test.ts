@@ -57,12 +57,6 @@ function view(lists: BoardList[]): BoardView {
     ...STAMPS,
     labels: [],
     lists,
-    viewer: {
-      role: "Normal",
-      isMember: true,
-      commenting: "Members",
-      addingMembers: "Admins",
-    },
   }
 }
 
@@ -75,7 +69,6 @@ function dueOf(dueDate: string, { timeZone, now }: { timeZone: string, now: stri
       ],
     }),
   ]), {
-    userId: "user-1",
     timeZone,
     now: new Date(now),
   })
@@ -97,7 +90,6 @@ describe("toBoardData", () => {
         ],
       }),
     ]), {
-      userId: "user-1",
       timeZone: "UTC",
       now: new Date("2026-11-10T12:00:00Z"),
     })
@@ -138,7 +130,6 @@ describe("toBoardData", () => {
         ],
       }),
     ]), {
-      userId: "user-1",
       timeZone: "Africa/Nairobi",
       now: new Date("2026-12-01T12:00:00Z"),
     })

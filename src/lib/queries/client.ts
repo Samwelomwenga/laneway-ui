@@ -4,7 +4,7 @@ import { toastManager } from "@/components/ui/toast"
 import { apiErrorCopy } from "@/hooks/use-api-error"
 import { ApiError, NetworkError, SessionEndedError } from "@/lib/api/errors"
 import { handleSessionEnded } from "@/lib/auth/session-ended"
-import { activityKeys } from "@/lib/queries/keys"
+import { activityKeys, boardAbilityKeys, workspaceAbilityKeys } from "@/lib/queries/keys"
 
 type Router = { replace: (href: string) => void }
 
@@ -57,6 +57,10 @@ function makeQueryClient(): QueryClient {
       },
       onError: (error, variables, _context, mutation) => {
         const meta = mutation.meta
+        if (error instanceof ApiError && error.status === 403) {
+          void client.invalidateQueries({ queryKey: boardAbilityKeys.root })
+          void client.invalidateQueries({ queryKey: workspaceAbilityKeys.root })
+        }
         if (error instanceof SessionEndedError && meta?.endsSession !== true) {
           leaveForSignIn(meta?.lostChange?.(variables as never))
         }

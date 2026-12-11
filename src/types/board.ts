@@ -9,7 +9,7 @@ import type { BoardCard, CardView } from "@/types/api/card"
 import type { CheckItem as WireCheckItem } from "@/types/api/check-item"
 import type { Checklist } from "@/types/api/checklist"
 import type { BoardList } from "@/types/api/list"
-import type { BoardMember as WireBoardMember } from "@/types/api/membership"
+import type { Role, BoardMember as WireBoardMember } from "@/types/api/membership"
 import type { PagedResponse } from "@/types/api/paging"
 
 export type BoardSummary = {
@@ -88,15 +88,9 @@ export type BoardMember = {
   guest?: boolean
 }
 
-type AddMembersSetting = "admins" | "members"
-
-type CommentingSetting = "disabled" | "members" | "observers" | "workspace" | "public"
-
 export type Viewer = {
   userId: string
-  role: BoardRole | "none"
-  commenting: CommentingSetting
-  addingMembers: AddMembersSetting
+  role: Role
 }
 
 export type BoardData = {
@@ -104,7 +98,6 @@ export type BoardData = {
   workspaceId: string
   lists: BoardListData[]
   labels: BoardLabel[]
-  viewer: Viewer
 }
 
 export type MemberWrite = Promise<

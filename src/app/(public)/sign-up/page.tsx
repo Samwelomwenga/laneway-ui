@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { SignUpForm } from "@/app/(public)/sign-up/sign-up-form"
+import { InvitedSignUp } from "@/app/(public)/sign-up/invited-sign-up"
 import { FooterLink } from "@/components/auth/footer-link"
 import { SplitEdge } from "@/components/split-edge"
 import { accountFreeCopy } from "@/lib/auth/error-copy"
@@ -13,7 +13,7 @@ export default function SignUpPage() {
     <SplitEdge eyebrow="Boards, lists, cards" headline="Get the work out of your head and onto a board.">
       <h1 className="text-display text-balance">{accountFreeCopy.signUp}</h1>
       <p className="mt-2 text-body text-pretty text-muted-foreground">Takes a minute. You'll confirm your email after.</p>
-      <SignUpForm />
+      <InvitedSignUp />
       <p className="mt-section-gap text-center text-meta text-muted-foreground">
         {accountFreeCopy.alreadySignedUp.text}
         {" "}

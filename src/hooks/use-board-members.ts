@@ -1,22 +1,29 @@
 import type { QueryClient } from "@tanstack/react-query"
 import type { BoardRole } from "@/lib/members"
+import type { AddedBoardMember } from "@/types/api/membership"
 import type { MemberPages, MembersSnapshot } from "@/types/board"
+import type { AddResult, AddTarget } from "@/types/people"
 import { infiniteQueryOptions, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
+import { invalidateBoardAbilities } from "@/hooks/use-abilities"
 import { invalidateWorkspaceBoards } from "@/hooks/use-boards"
 import { profileQueries } from "@/hooks/use-profile"
-import { listBoardMembers, removeBoardMember, updateBoardMember } from "@/lib/api/board-members"
+import { addBoardMember, listBoardMembers, removeBoardMember, updateBoardMember } from "@/lib/api/board-members"
 import { ApiError } from "@/lib/api/errors"
+import { fullName } from "@/lib/api/profile"
 import { toBoardMembers, toWireRole, withMemberRole, withoutMember } from "@/lib/board/board-members"
 import { refetchBoard, toastWriteFailure } from "@/lib/board/board-writes"
 import { ROLES } from "@/lib/members"
-import { boardMemberKeys } from "@/lib/queries/keys"
+import { addFailure } from "@/lib/people/add-failure"
+import { boardMemberKeys, inviteKeys } from "@/lib/queries/keys"
 import { FIRST_PAGE, nextPageNumber } from "@/lib/queries/paging"
 import { workspaceHref } from "@/lib/routes"
 
 type MemberRef = { memberId: string, fullName: string }
 
 type RoleChange = MemberRef & { role: BoardRole }
+
+type NewMember = { target: AddTarget, role: BoardRole }
 
 const LAST_ADMIN = "lastAdmin"
 
@@ -77,8 +84,10 @@ export function useChangeMemberRole(boardId: string) {
     },
     onMutate: async ({ memberId, role }) => patchMembers(queryClient, boardId, members => withMemberRole(members, memberId, toWireRole(role))),
     onSuccess: (_member, { memberId }) => {
-      if (isViewer(queryClient, memberId))
+      if (isViewer(queryClient, memberId)) {
         refetchBoard(queryClient, boardId)
+        invalidateBoardAbilities(queryClient, boardId)
+      }
     },
     onError: (error, { fullName }, snapshot) => {
       restoreMembers(queryClient, boardId, snapshot)
@@ -112,11 +121,71 @@ export function useLeaveBoard(workspaceId: string, boardId: string) {
     },
     onSuccess: () => {
       void invalidateWorkspaceBoards(queryClient, workspaceId)
+      invalidateBoardAbilities(queryClient, boardId)
       router.replace(workspaceHref(workspaceId))
     },
     onError: (error) => {
       restoreMembers(queryClient, boardId, undefined)
       failMemberWrite(error, "Couldn't leave the board.")
+    },
+  })
+}
+
+function addedResult(added: AddedBoardMember): AddResult {
+  return added.status === "Active"
+    ? {
+        status: "joined",
+        fullName: fullName(added.user),
+        guest: added.isGuest,
+      }
+    : { status: "invited", email: added.email }
+}
+
+export function useAddBoardMember(boardId: string) {
+  const queryClient = useQueryClient()
+  const add = useMutation({
+    mutationFn: async ({ target, role }: NewMember) => addBoardMember(boardId, {
+      ...target,
+      role: toWireRole(role),
+    }),
+    meta: {
+      lostChange: () => "Add someone to the board",
+    },
+    onSuccess: (added) => {
+      void queryClient.invalidateQueries({
+        queryKey: added.status === "Active"
+          ? boardMemberKeys.infinite({ boardId })
+          : inviteKeys.infinite({ boardId }),
+      })
+    },
+  })
+  return async (member: NewMember): Promise<AddResult> => {
+    try {
+      return addedResult(await add.mutateAsync(member))
+    }
+    catch (error) {
+      return addFailure(error)
+    }
+  }
+}
+
+export function useJoinBoard(boardId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (userId: string) => addBoardMember(boardId, { userId, role: "Normal" }),
+    meta: {
+      lostChange: () => "Join the board",
+      successToast: "You joined the board.",
+    },
+    onSuccess: () => {
+      invalidateBoardAbilities(queryClient, boardId)
+      void queryClient.invalidateQueries({
+        queryKey: boardMemberKeys.infinite({ boardId }),
+      })
+      refetchBoard(queryClient, boardId)
+    },
+    onError: (error) => {
+      toastWriteFailure(error, "Couldn't join the board.", [400, 403, 409, 429])
     },
   })
 }
