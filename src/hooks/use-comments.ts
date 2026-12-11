@@ -52,14 +52,22 @@ function dropComment(queryClient: QueryClient, cardId: string, commentId: string
   })
 }
 
-function restoreUnlessRefused(error: unknown, refusals: readonly number[]): CommentWriteOutcome {
-  return error instanceof ApiError && refusals.includes(error.status)
-    ? "done"
-    : "restore"
+function isRefusal(error: unknown): error is ApiError {
+  return error instanceof ApiError && (error.status === 403 || (error.status === 409 && error.hasCode("archived")))
+}
+
+function isGone(error: unknown): error is ApiError {
+  return error instanceof ApiError && error.status === 404
+}
+
+function toastFailure(error: Error, fallback: string): void {
+  toastWriteFailure(error, fallback, isRefusal(error)
+    ? [error.status]
+    : [])
 }
 
 function dropIfGone(queryClient: QueryClient, cardId: string, commentId: string, error: Error): boolean {
-  if (!(error instanceof ApiError && error.status === 404))
+  if (!isGone(error))
     return false
   dropComment(queryClient, cardId, commentId)
   toastManager.add({ title: ALREADY_DELETED, type: "error" })
@@ -129,7 +137,7 @@ export function useCreateComment(boardId: string, cardId: string) {
         onError: (error, _variables, snapshot) => {
           restoreFeeds(queryClient, snapshot?.feeds)
           restoreBoard(queryClient, boardId, snapshot)
-          toastWriteFailure(error, "Couldn't post your comment.")
+          toastFailure(error, "Couldn't post your comment.")
         },
       }, {
         text,
@@ -138,7 +146,9 @@ export function useCreateComment(boardId: string, cardId: string) {
       return "done"
     }
     catch (error) {
-      return restoreUnlessRefused(error, [403, 409])
+      return isRefusal(error)
+        ? "done"
+        : "restore"
     }
   }
 }
@@ -169,13 +179,15 @@ export function useEditComment(cardId: string) {
         onError: (error, { commentId }, feeds) => {
           restoreFeeds(queryClient, feeds)
           if (!dropIfGone(queryClient, cardId, commentId, error))
-            toastWriteFailure(error, "Couldn't save your edit.")
+            toastFailure(error, "Couldn't save your edit.")
         },
       }, variables)
       return "done"
     }
     catch (error) {
-      return restoreUnlessRefused(error, [403, 404, 409])
+      return isRefusal(error) || isGone(error)
+        ? "done"
+        : "restore"
     }
   }
 }
@@ -198,7 +210,7 @@ export function useDeleteComment(boardId: string, cardId: string) {
           return
         restoreFeeds(queryClient, snapshot?.feeds)
         restoreBoard(queryClient, boardId, snapshot)
-        toastWriteFailure(error, "Couldn't delete the comment.")
+        toastFailure(error, "Couldn't delete the comment.")
       },
     }, commentId).catch(() => {})
   }

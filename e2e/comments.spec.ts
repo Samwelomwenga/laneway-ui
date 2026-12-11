@@ -138,6 +138,31 @@ test("a failed post drops the pending comment and puts the text back", async ({ 
   await expect(comment(page, "This one fails")).toHaveCount(0)
 })
 
+test("an archived 409 on post toasts the API's message and leaves the composer empty", async ({ page, context, clientIp }) => {
+  const { cardId, cardUrl } = await boardWithCard(page, context, clientIp)
+  await page.goto(cardUrl)
+  const archived = "This board is archived. Restore it to change it."
+  await page.route(`**/api/v1/cards/${cardId}/comments`, async route => route.fulfill(apiFailure(409, archived, "archived")))
+
+  await post(page, "Too late")
+
+  await expect(toast(page, archived)).toBeVisible()
+  await expect(composer(page)).toHaveValue("")
+  await expect(comment(page, "Too late")).toHaveCount(0)
+})
+
+test("a 409 without the archived code puts the text back", async ({ page, context, clientIp }) => {
+  const { cardId, cardUrl } = await boardWithCard(page, context, clientIp)
+  await page.goto(cardUrl)
+  await page.route(`**/api/v1/cards/${cardId}/comments`, async route => route.fulfill(apiFailure(409, "The resource already exists", "duplicate")))
+
+  await post(page, "Try again")
+
+  await expect(toast(page, "Couldn't post your comment.")).toBeVisible()
+  await expect(composer(page)).toHaveValue("Try again")
+  await expect(comment(page, "Try again")).toHaveCount(0)
+})
+
 test("a refused post shows the API's reason, and refetched abilities swap the composer for it", async ({ page, context, clientIp }) => {
   const { boardId, cardId, cardUrl } = await boardWithCard(page, context, clientIp)
   const refusal = "Comments are turned off on this board. A board admin can turn them on."
