@@ -33,6 +33,9 @@ export type ConversationComment = EntryBase & {
   kind: "comment"
   text: string
   edited: boolean
+  pending: boolean
+  editable: boolean
+  deletable: boolean
 }
 
 export type ConversationActivity = EntryBase & {
@@ -43,6 +46,20 @@ export type ConversationActivity = EntryBase & {
 export type ConversationEntry = ConversationComment | ConversationActivity
 
 export type ConversationView = "comments" | "all"
+
+/** `restore` puts the text back where the reader typed it, so they can try again. */
+export type CommentWriteOutcome = "done" | "restore"
+
+export type CommentEdits = {
+  onEdit: (commentId: string, text: string) => Promise<CommentWriteOutcome>
+  onDelete: (commentId: string) => void
+}
+
+/** What sits under the conversation: a composer, or laneway-api's reason the viewer can't comment. */
+export type ComposerSlot
+  = | { kind: "composer", onPost: (text: string) => Promise<CommentWriteOutcome> }
+    | { kind: "refused", reason: string }
+    | { kind: "none" }
 
 export type ConversationState
   = | { status: "loading" }

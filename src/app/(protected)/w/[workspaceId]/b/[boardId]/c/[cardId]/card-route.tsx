@@ -4,7 +4,7 @@ import type { AppAbility } from "@/lib/abilities"
 import type { Placement } from "@/lib/board/placement"
 import type { CalendarDay } from "@/lib/card-fields"
 import type { BoardCardData, BoardData, BoardLabel, CardEdits, ChecklistEdits, DescriptionState, LabelEdits } from "@/types/board"
-import type { ConversationState, ConversationView } from "@/types/conversation"
+import type { CommentEdits, CommentWriteOutcome, ComposerSlot, ConversationState, ConversationView } from "@/types/conversation"
 import { useQuery } from "@tanstack/react-query"
 import { useParams, useRouter } from "next/navigation"
 import { useState } from "react"
@@ -18,6 +18,7 @@ import { useCardConversation } from "@/hooks/use-activity"
 import { useBoard } from "@/hooks/use-boards"
 import { useCardBody, useMoveCard, useToggleCardLabel, useUpdateCard } from "@/hooks/use-cards"
 import { useCreateCheckItem, useCreateChecklist, useDeleteCheckItem, useDeleteChecklist, useMoveCheckItem, useMoveChecklist, useRenameCheckItem, useRenameChecklist, useSetChecklistArchived, useToggleCheckItem } from "@/hooks/use-checklists"
+import { useCreateComment, useDeleteComment, useEditComment } from "@/hooks/use-comments"
 import { duplicateLabelRefusal, useCreateLabel, useDeleteLabel, useRenameLabel } from "@/hooks/use-labels"
 import { profileQueries } from "@/hooks/use-profile"
 import { isMissingOrHidden, SessionEndedError } from "@/lib/api/errors"
@@ -63,6 +64,17 @@ function conversationState(conversation: ReturnType<typeof useCardConversation>)
   return { status: "loading" }
 }
 
+function composerSlot(ability: AppAbility | undefined, onPost: (text: string) => Promise<CommentWriteOutcome>): ComposerSlot {
+  if (!ability)
+    return { kind: "none" }
+  if (ability.can("create", "Comment"))
+    return { kind: "composer", onPost }
+  const reason = ability.relevantRuleFor("create", "Comment")?.reason
+  return reason === undefined
+    ? { kind: "none" }
+    : { kind: "refused", reason }
+}
+
 function useTimeZone() {
   return useQuery({
     ...profileQueries.me(),
@@ -82,12 +94,19 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
   const writesFor = useCardWrites(boardId, cardId)
   const [view, setView] = useState<ConversationView>("comments")
   const conversation = useCardConversation(boardId, cardId, view)
+  const postComment = useCreateComment(boardId, cardId)
+  const editComment = useEditComment(boardId, cardId)
+  const deleteComment = useDeleteComment(boardId, cardId)
   const timeZone = useTimeZone()
 
   if (!board)
     return null
 
   const missing = located === undefined || isMissingOrHidden(body.error)
+  const commentEdits: CommentEdits = {
+    onEdit: async (commentId, text) => editComment({ commentId, text }),
+    onDelete: deleteComment,
+  }
 
   return (
     <CardDetail
@@ -100,7 +119,19 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
       placement={located?.placement}
       lists={moveListsOf(board.lists)}
       boardLabels={board.labels}
-      conversation={<ConversationColumn state={conversationState(conversation)} view={view} onViewChange={setView} timeZone={timeZone} now={new Date(conversation.dataUpdatedAt)} />}
+      conversation={(
+        <ConversationColumn
+          state={conversationState(conversation)}
+          view={view}
+          onViewChange={setView}
+          composer={missing
+            ? { kind: "none" }
+            : composerSlot(ability, postComment)}
+          commentEdits={commentEdits}
+          timeZone={timeZone}
+          now={new Date(conversation.dataUpdatedAt)}
+        />
+      )}
       {...(located && !missing && ability && writesFor(board, located.card, ability))}
       onOpenChange={setOpen}
       onClosed={() => {

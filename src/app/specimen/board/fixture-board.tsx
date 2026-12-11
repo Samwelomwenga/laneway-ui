@@ -230,7 +230,7 @@ export function FixtureBoard({ viewer, initialLists = FIXTURE_LISTS }: Readonly<
           placement={located?.placement}
           lists={moveListsOf(lists)}
           boardLabels={labels}
-          conversation={<ConversationColumn state={{ status: "loaded", entries: [], loadingEarlier: false }} view={conversationView} onViewChange={setConversationView} timeZone="UTC" now={new Date(0)} />}
+          conversation={<ConversationColumn state={{ status: "loaded", entries: [], loadingEarlier: false }} view={conversationView} onViewChange={setConversationView} composer={{ kind: "none" }} timeZone="UTC" now={new Date(0)} />}
           {...(editable && cardEdits(openCardId))}
           onOpenChange={setDetailOpen}
           onClosed={() => setOpenCardId(undefined)}

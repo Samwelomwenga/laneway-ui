@@ -2,6 +2,7 @@ import type { ActivityEntry, ActivityFilters, ActivityPage, ActivityType } from 
 import type { PagedResponse } from "@/types/api/paging"
 import type { ActivityPages, ConversationView } from "@/types/conversation"
 import { infiniteQueryOptions, useInfiniteQuery } from "@tanstack/react-query"
+import { useBoardAbility } from "@/hooks/use-abilities"
 import { boardMemberQueries } from "@/hooks/use-board-members"
 import { toConversation } from "@/lib/activity/conversation"
 import { listActivity } from "@/lib/api/activity"
@@ -35,15 +36,21 @@ const activityQueries = {
     : { cardId, type }),
 }
 
+/** Matches both of a card's feeds, Comments and All, since TanStack compares key objects partially. */
+export function cardFeedsKey(cardId: string) {
+  return activityKeys.infinite({ cardId })
+}
+
 export function useCardConversation(boardId: string, cardId: string, view: ConversationView) {
   const members = useInfiniteQuery({
     ...boardMemberQueries.listByBoard(boardId),
     select: ({ pages }) => pages.flatMap(page => page.data),
   }).data
+  const { ability } = useBoardAbility(boardId)
   return useInfiniteQuery({
     ...activityQueries.forCard(cardId, view === "comments"
       ? "Comment"
       : undefined),
-    select: (pages: ActivityPages) => toConversation(pages, members ?? []),
+    select: (pages: ActivityPages) => toConversation(pages, members ?? [], ability),
   })
 }
