@@ -3,6 +3,7 @@
 const ENV = {
   NODE_ENV: process.env.NODE_ENV,
   LANEWAY_API_URL: process.env.LANEWAY_API_URL,
+  LANEWAY_STORAGE_ORIGIN: process.env.LANEWAY_STORAGE_ORIGIN,
 } as const
 
 type EnvVar = keyof typeof ENV

@@ -12,6 +12,7 @@ import { cardOpenButton } from "@/components/board/move-motion"
 import { CardDetail } from "@/components/card-detail/card-detail"
 import { useToastManager } from "@/components/ui/toast"
 import { useBoardAbility } from "@/hooks/use-abilities"
+import { useOpenAttachment } from "@/hooks/use-attachments"
 import { useBoard } from "@/hooks/use-boards"
 import { useCardBody, useMoveCard, useToggleCardLabel, useUpdateCard } from "@/hooks/use-cards"
 import { useCreateCheckItem, useCreateChecklist, useDeleteCheckItem, useDeleteChecklist, useMoveCheckItem, useMoveChecklist, useRenameCheckItem, useRenameChecklist, useSetChecklistArchived, useToggleCheckItem } from "@/hooks/use-checklists"
@@ -50,6 +51,7 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
   const located = board && locateCard(board.lists, cardId)
   const body = useCardBody(cardId, located !== undefined)
   const writesFor = useCardWrites(boardId, cardId)
+  const openAttachment = useOpenAttachment(cardId)
 
   if (!board)
     return null
@@ -64,6 +66,8 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
         : located.card}
       description={descriptionState(body)}
       checklists={body.data?.checklists ?? []}
+      attachments={body.data?.attachments ?? []}
+      onOpenFile={tile => void openAttachment(tile)}
       placement={located?.placement}
       lists={moveListsOf(board.lists)}
       boardLabels={board.labels}

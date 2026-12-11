@@ -12,7 +12,8 @@ function contentSecurityPolicy() {
     "default-src 'self'",
     scriptSrc,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    // Attachment content answers with a redirect to a signed URL on the storage host.
+    `img-src 'self' data: blob: ${requireEnv("LANEWAY_STORAGE_ORIGIN")}`,
     "font-src 'self'",
     "connect-src 'self'",
     "object-src 'none'",

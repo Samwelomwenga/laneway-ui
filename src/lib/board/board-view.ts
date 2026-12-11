@@ -84,14 +84,18 @@ export function toWireDueDate(day: CalendarDay, timeZone: string): string {
   return new Date(instant.getTime()).toISOString()
 }
 
-/** An image cover needs the session cookie and a redirect, which `next/image` can't follow, so it shows as no cover. */
 function toCover(cover: CardCover | null): CardFaceData["cover"] {
-  return cover?.color
+  if (cover === null)
+    return undefined
+  return cover.attachmentId === null
     ? {
         kind: "color",
         color: toLabelColor(cover.color),
       }
-    : undefined
+    : {
+        kind: "image",
+        attachmentId: cover.attachmentId,
+      }
 }
 
 function toLabel({ id, name, color }: Label): BoardLabel {

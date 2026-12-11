@@ -2,9 +2,11 @@
 
 import type { MoveDestination, MoveList } from "@/components/board/move-card-panel"
 import type { Placement } from "@/lib/board/placement"
+import type { AttachmentTile } from "@/types/attachments"
 import type { BoardCardData, BoardLabel, CardEdits, ChecklistData, DescriptionState } from "@/types/board"
-import Image from "next/image"
 import { useRef, useState } from "react"
+import { ApiImage } from "@/components/api-image"
+import { AttachmentsSection } from "@/components/attachments/attachments-section"
 import { MoveCardPanel } from "@/components/board/move-card-panel"
 import { Checklists } from "@/components/card-detail/checklists"
 import { DescriptionField } from "@/components/card-detail/description-field"
@@ -23,6 +25,8 @@ type CardDetailProps = Readonly<CardEdits & {
   card: BoardCardData | undefined
   description: DescriptionState
   checklists: ChecklistData[]
+  attachments: AttachmentTile[]
+  onOpenFile?: (tile: AttachmentTile) => void
   placement: Placement | undefined
   lists: MoveList[]
   boardLabels: BoardLabel[]
@@ -90,6 +94,8 @@ function CardSections({
   card,
   description,
   checklists,
+  attachments,
+  onOpenFile,
   placement,
   lists,
   boardLabels,
@@ -161,6 +167,7 @@ function CardSections({
       {checklistEdits
         ? <Checklists checklists={checklists} edits={checklistEdits} onDraggingChange={onChecklistDraggingChange} />
         : <ReadOnlyChecklists checklists={checklists} />}
+      <AttachmentsSection attachments={attachments} onOpenFile={onOpenFile} />
     </>
   )
 }
@@ -187,8 +194,8 @@ function DetailCover({ cover }: Readonly<{ cover: NonNullable<BoardCardData["cov
     )
   }
   return (
-    <div className={cn(bleed, "relative aspect-video max-h-48")}>
-      <Image src={cover.src} alt="" fill sizes="35rem" className="object-cover object-center" />
+    <div className={cn(bleed, "relative hidden aspect-video max-h-48 has-[img]:block")}>
+      <ApiImage attachmentId={cover.attachmentId} alt="" fill sizes="35rem" className="object-cover object-center" />
     </div>
   )
 }

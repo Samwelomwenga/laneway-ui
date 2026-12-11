@@ -146,7 +146,7 @@ export const FIXTURE_LISTS: BoardListData[] = [
       {
         id: "card-11",
         title: "Pick a cover photo for the launch post",
-        cover: { kind: "image", src: "/specimen/cover.svg" },
+        cover: { kind: "image", attachmentId: "specimen-cover" },
         attachments: 2,
       },
     ],

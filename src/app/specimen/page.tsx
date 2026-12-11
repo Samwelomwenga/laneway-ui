@@ -114,7 +114,7 @@ const FIXTURE_CARDS: CardFaceData[] = [
   },
   {
     title: "Pick a cover photo for the launch post",
-    cover: { kind: "image", src: "/specimen/cover.svg" },
+    cover: { kind: "image", attachmentId: "specimen-cover" },
     labels: [
       { id: "label-6", name: "Marketing", color: "orange" },
       { id: "label-7", name: "Launch" },

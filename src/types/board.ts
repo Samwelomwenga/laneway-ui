@@ -26,7 +26,7 @@ export type BoardLabel = { id: string } & (
 
 export type CardCover
   = | { kind: "color", color: LabelColor }
-    | { kind: "image", src: string }
+    | { kind: "image", attachmentId: string }
 
 export type CardFaceData = {
   title: string

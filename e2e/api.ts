@@ -89,6 +89,7 @@ export type Seeder = Readonly<{
   label: (boardId: string, label: { name?: string, color?: LabelColor }) => Promise<string>
   checklist: (cardId: string, name: string, items: [name: string, checked: boolean][]) => Promise<string>
   archiveChecklist: (checklistId: string) => Promise<void>
+  link: (cardId: string, url: string, name?: string) => Promise<string>
   boardMember: (boardId: string, username: string, role: BoardRole) => Promise<{ userId: string }>
   boardRole: (boardId: string, userId: string, role: BoardRole) => Promise<void>
   workspaceMember: (workspaceId: string, username: string) => Promise<{ userId: string }>
@@ -118,6 +119,7 @@ function seeder(cookie: string, clientIp: string): Seeder {
       }
       return checklistId
     },
+    link: async (cardId, url, name) => create(`/api/v1/cards/${cardId}/attachments`, { url, name }, `link ${url}`),
     archiveChecklist: async (checklistId) => {
       const response = await callAsProxy(`/api/v1/checklists/${checklistId}/archived`, {
         clientIp,
