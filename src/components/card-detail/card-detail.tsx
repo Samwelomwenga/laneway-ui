@@ -7,6 +7,7 @@ import type { BoardCardData, BoardLabel, CardEdits, ChecklistData, DescriptionSt
 import { useRef, useState } from "react"
 import { ApiImage } from "@/components/api-image"
 import { AttachmentsSection } from "@/components/attachments/attachments-section"
+import { CoverPopover } from "@/components/attachments/cover-popover"
 import { MoveCardPanel } from "@/components/board/move-card-panel"
 import { Checklists } from "@/components/card-detail/checklists"
 import { DescriptionField } from "@/components/card-detail/description-field"
@@ -19,6 +20,10 @@ import { Mascot } from "@/components/mascot"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
+
+const floatOnCover = "absolute end-2 bottom-2 shadow-card"
+
+const floatWhileImageShows = "group-has-[img]/cover:absolute group-has-[img]/cover:end-2 group-has-[img]/cover:bottom-2 group-has-[img]/cover:shadow-card"
 
 type CardDetailProps = Readonly<CardEdits & {
   open: boolean
@@ -99,6 +104,7 @@ function CardSections({
   uploads,
   attachmentEdits,
   tileEdits,
+  coverEdits,
   onOpenFile,
   placement,
   lists,
@@ -114,6 +120,7 @@ function CardSections({
   onChecklistDraggingChange,
 }: CardSectionsProps) {
   const moveButtonRef = useRef<HTMLButtonElement>(null)
+  const coverTriggerRef = useRef<HTMLButtonElement>(null)
   const pendingMoveRef = useRef<MoveDestination>(undefined)
   const [moveOpen, setMoveOpen] = useState(false)
   const listName = lists.find(list => list.id === placement?.listId)?.name
@@ -125,9 +132,26 @@ function CardSections({
       onMove(card, placement, to)
   }
 
+  const coverPopover = (className?: string) => coverEdits && (
+    <CoverPopover
+      cover={card.cover}
+      images={attachments.filter(tile => tile.kind === "file" && tile.image && tile.pending !== true)}
+      edits={coverEdits}
+      className={className}
+      triggerRef={coverTriggerRef}
+    />
+  )
+
   return (
     <>
-      {card.cover && <DetailCover cover={card.cover} />}
+      {card.cover && (
+        <div className="group/cover relative">
+          <DetailCover cover={card.cover} />
+          {coverPopover(card.cover.kind === "color"
+            ? floatOnCover
+            : floatWhileImageShows)}
+        </div>
+      )}
       <header className="flex flex-col items-start gap-1 pe-8">
         <DialogTitle className={cn(onRename && "sr-only")}>{card.title}</DialogTitle>
         {onRename && <TitleField title={card.title} onRename={onRename} />}
@@ -138,6 +162,7 @@ function CardSections({
           </Button>
         )}
       </header>
+      {!card.cover && coverPopover("-mt-4 self-start")}
       {onMove && placement && (
         <MoveCardPanel
           open={moveOpen}

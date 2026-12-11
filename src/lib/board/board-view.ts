@@ -1,10 +1,11 @@
 import type { CalendarDay } from "@/lib/card-fields"
 import type { LabelColor } from "@/lib/label-colors"
-import type { CardCover } from "@/types/api/card"
+import type { CoverChange, CardCover as WireCover } from "@/types/api/card"
 import type { Color } from "@/types/api/color"
 import type { Label } from "@/types/api/label"
-import type { BoardCardData, BoardData, BoardLabel, BoardListData, CachedBoardView, CachedCard, CachedList, CardFaceData } from "@/types/board"
+import type { BoardCardData, BoardData, BoardLabel, BoardListData, CachedBoardView, CachedCard, CachedList, CardCover, CardFaceData } from "@/types/board"
 import { TZDate } from "@date-fns/tz"
+import { contentUrl } from "@/lib/api/attachments"
 import { inOrder } from "@/lib/board/placement"
 import { calendarDayIn } from "@/lib/dates"
 
@@ -84,7 +85,7 @@ export function toWireDueDate(day: CalendarDay, timeZone: string): string {
   return new Date(instant.getTime()).toISOString()
 }
 
-function toCover(cover: CardCover | null): CardFaceData["cover"] {
+function toCover(cover: WireCover | null): CardFaceData["cover"] {
   if (cover === null)
     return undefined
   return cover.attachmentId === null
@@ -96,6 +97,32 @@ function toCover(cover: CardCover | null): CardFaceData["cover"] {
         kind: "image",
         attachmentId: cover.attachmentId,
       }
+}
+
+export function toWireCover(cover: CardCover | undefined): WireCover | null {
+  if (cover === undefined)
+    return null
+  return cover.kind === "color"
+    ? {
+        attachmentId: null,
+        color: toWireColor(cover.color),
+        url: null,
+      }
+    : {
+        attachmentId: cover.attachmentId,
+        color: null,
+        url: contentUrl(cover.attachmentId),
+      }
+}
+
+export function toCoverChange(cover: CardCover | undefined): CoverChange {
+  if (cover === undefined)
+    return {}
+  return cover.kind === "color"
+    ? {
+        color: toWireColor(cover.color),
+      }
+    : { attachmentId: cover.attachmentId }
 }
 
 function toLabel({ id, name, color }: Label): BoardLabel {

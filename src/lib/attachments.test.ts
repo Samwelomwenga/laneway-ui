@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { acceptAttribute, checkFile, MAX_ATTACHMENT_BYTES } from "@/lib/attachments"
+import { acceptAttribute, checkCoverImage, checkFile, coverAcceptAttribute, MAX_ATTACHMENT_BYTES } from "@/lib/attachments"
 
 function file(name: string, bytes = 10) {
   return new File([
@@ -37,5 +37,31 @@ describe("checkFile", () => {
 describe("acceptAttribute", () => {
   it("lists every allowed extension", () => {
     expect(acceptAttribute()).toBe(".png,.jpg,.jpeg,.gif,.webp,.pdf,.docx,.xlsx,.pptx,.odt,.ods,.odp,.zip,.doc,.xls,.ppt,.txt,.csv,.md")
+  })
+})
+
+describe("checkCoverImage", () => {
+  it.each([
+    "cover.png",
+    "Photo.JPG",
+    "photo.jpeg",
+    "loop.gif",
+    "shot.webp",
+  ])("passes %s", (name) => {
+    expect(checkCoverImage(file(name))).toBeNull()
+  })
+
+  it.each(["brief.pdf", "notes.txt", "logo.svg"])("refuses %s as a cover", (name) => {
+    expect(checkCoverImage(file(name))).toBe(`${name} isn't a PNG, JPEG, GIF, or WebP.`)
+  })
+
+  it("refuses an image over 10 MB", () => {
+    expect(checkCoverImage(file("huge.png", 10_485_761))).toBe("huge.png is over 10 MB.")
+  })
+})
+
+describe("coverAcceptAttribute", () => {
+  it("lists the image extensions only", () => {
+    expect(coverAcceptAttribute()).toBe(".png,.jpg,.jpeg,.gif,.webp")
   })
 })

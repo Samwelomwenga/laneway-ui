@@ -6,15 +6,13 @@ import { MutationObserver, useMutationState, useQueryClient } from "@tanstack/re
 import { toastManager } from "@/components/ui/toast"
 import { addLink, contentUrl, deleteAttachment, refreshAttachmentAccess, renameAttachment, uploadAttachment } from "@/lib/api/attachments"
 import { ApiError, SessionEndedError } from "@/lib/api/errors"
-import { checkFile } from "@/lib/attachments"
+import { ALREADY_DELETED, checkCoverImage, checkFile } from "@/lib/attachments"
 import { patchCard } from "@/lib/board/board-cache"
 import { refetchBoard, toastWriteFailure, updateBoard } from "@/lib/board/board-writes"
 import { addPendingLink, attachmentCountOf, attachmentFace, removeAttachment, renameAttachment as renameCachedAttachment, settleAttachment } from "@/lib/board/card-cache"
 import { patchCardAndFace, readCard, restoreCardAndFace, updateCard } from "@/lib/board/card-writes"
 import { cardKeys } from "@/lib/queries/keys"
 import { runScopedAsync } from "@/lib/queries/scoped-mutation"
-
-const ALREADY_DELETED = "That attachment was already deleted."
 
 export function useOpenAttachment(cardId: string) {
   const queryClient = useQueryClient()
@@ -40,7 +38,11 @@ export function useOpenAttachment(cardId: string) {
   }
 }
 
-type Upload = { uploadId: string, file: File }
+type Upload = {
+  uploadId: string
+  file: File
+  onUploaded?: (attachment: Attachment) => void
+}
 
 function uploadOf(mutation: Mutation<unknown, Error, unknown>): Upload | undefined {
   return mutation.state.variables as Upload | undefined
@@ -83,7 +85,7 @@ function forgetUpload(queryClient: QueryClient, cardId: string, uploadId: string
 export function useUploadAttachment(boardId: string, cardId: string) {
   const queryClient = useQueryClient()
 
-  function start(file: File) {
+  function start(file: File, onUploaded?: Upload["onUploaded"]) {
     const options: MutationObserverOptions<Attachment, Error, Upload> = {
       mutationKey: uploadKey(cardId),
       gcTime: KEEP_UNTIL_DISMISSED,
@@ -91,7 +93,7 @@ export function useUploadAttachment(boardId: string, cardId: string) {
       meta: {
         lostChange: ({ file }: Upload) => `Upload ${file.name}`,
       },
-      onSuccess: (attachment, { uploadId }) => {
+      onSuccess: (attachment, { uploadId, onUploaded }) => {
         forgetUpload(queryClient, cardId, uploadId)
         updateCard(queryClient, cardId, view => settleAttachment(view, attachment))
         const view = readCard(queryClient, cardId)
@@ -99,6 +101,7 @@ export function useUploadAttachment(boardId: string, cardId: string) {
           updateBoard(queryClient, boardId, board => patchCard(board, cardId, attachmentCountOf(view)))
         else
           refetchBoard(queryClient, boardId)
+        onUploaded?.(attachment)
       },
       onError: (error, { uploadId }) => {
         if (error instanceof SessionEndedError)
@@ -113,26 +116,31 @@ export function useUploadAttachment(boardId: string, cardId: string) {
       .mutate({
         uploadId: crypto.randomUUID(),
         file,
+        onUploaded,
       })
       .catch(() => {})
   }
 
+  function startChecked(file: File, check: (file: File) => string | null, onUploaded?: Upload["onUploaded"]) {
+    const refusal = check(file)
+    if (refusal === null)
+      start(file, onUploaded)
+    else
+      toastManager.add({ title: refusal, type: "error" })
+  }
+
   return {
     upload: (files: readonly File[]) => {
-      for (const file of files) {
-        const refusal = checkFile(file)
-        if (refusal === null)
-          start(file)
-        else
-          toastManager.add({ title: refusal, type: "error" })
-      }
+      for (const file of files)
+        startChecked(file, checkFile)
     },
+    uploadCover: (file: File, onUploaded: (attachment: Attachment) => void) => startChecked(file, checkCoverImage, onUploaded),
     retry: (uploadId: string) => {
       const mutation = findUpload(queryClient, cardId, uploadId)
-      const file = mutation && uploadOf(mutation)?.file
+      const upload = mutation && uploadOf(mutation)
       forgetUpload(queryClient, cardId, uploadId)
-      if (file)
-        start(file)
+      if (upload)
+        start(upload.file, upload.onUploaded)
     },
     dismiss: (uploadId: string) => forgetUpload(queryClient, cardId, uploadId),
   }

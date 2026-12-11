@@ -105,9 +105,14 @@ export function AttachmentTile({ tile, edits = {}, onOpenFile }: Readonly<{
 }>) {
   const [mode, setMode] = useState<Mode>({ kind: "viewing" })
   const afterCloseRef = useRef<() => void>(undefined)
-  const { onRename, onDelete } = edits
+  const { onRename, onDelete, onMakeCover, onRemoveCover } = edits
   const pending = tile.pending === true
-  const hasMenu = !pending && mode.kind === "viewing" && (onRename !== undefined || onDelete !== undefined)
+  const hasMenu = !pending && mode.kind === "viewing" && [
+    onRename,
+    onDelete,
+    onMakeCover,
+    onRemoveCover,
+  ].some(edit => edit !== undefined)
 
   return (
     <li data-attachment={tile.kind} className={TILE_CLASS}>
@@ -182,6 +187,8 @@ export function AttachmentTile({ tile, edits = {}, onOpenFile }: Readonly<{
             <span className="sr-only">{`Actions for ${tile.name}`}</span>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            {onMakeCover && <DropdownMenuItem onClick={onMakeCover}>Make cover</DropdownMenuItem>}
+            {onRemoveCover && <DropdownMenuItem onClick={onRemoveCover}>Remove cover</DropdownMenuItem>}
             {onRename && (
               <DropdownMenuItem
                 onClick={() => {

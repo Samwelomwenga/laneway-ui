@@ -153,6 +153,11 @@ export type ChecklistEdits = {
   onDeleteItem: (itemId: string) => void
 }
 
+export type CoverEdits = {
+  onChange: (cover: CardCover | undefined) => void
+  onUpload?: (file: File) => void
+}
+
 export type CardEdits = {
   onRename?: (title: string) => void
   onDescriptionChange?: (description: string) => void
@@ -163,5 +168,6 @@ export type CardEdits = {
   checklistEdits?: ChecklistEdits
   attachmentEdits?: AttachmentEdits
   tileEdits?: (tile: AttachmentTile) => TileEdits
+  coverEdits?: CoverEdits
   onMove?: (card: BoardCardData, from: Placement, to: MoveDestination) => void
 }

@@ -1,78 +1,9 @@
-import type { BrowserContext, Page, Route } from "@playwright/test"
+import type { Page, Route } from "@playwright/test"
 import { Buffer } from "node:buffer"
-import { readFileSync } from "node:fs"
-import path from "node:path"
-import { apiFailure, seedAs, seedAsNewUser } from "./api"
+import { apiFailure, seedAsNewUser } from "./api"
+import { attachmentsRegion, cardOnBoard, contentImage, envelope, FILE_ID, fileAttachment, IMAGE_ID, patchReply, PNG, serveContent } from "./attachment-stubs"
 import { newUser, signedInUser } from "./auth"
 import { expect, test } from "./fixtures"
-
-const PNG = readFileSync(path.join(__dirname, "fixtures", "cover.png"))
-
-const IMAGE_ID = "00000000-0000-4000-8000-0000000000a1"
-
-const FILE_ID = "00000000-0000-4000-8000-0000000000f1"
-
-function stamps(cardId: string) {
-  return {
-    cardId,
-    createdAt: "2026-12-01T09:00:00Z",
-    updatedAt: null,
-    createdBy: "00000000-0000-4000-8000-000000000001",
-    updatedBy: null,
-  }
-}
-
-function fileAttachment(cardId: string, id: string, fileName: string, mimeType: string) {
-  return {
-    id,
-    kind: "File",
-    name: fileName,
-    url: null,
-    fileName,
-    mimeType,
-    bytes: 2_516_582,
-    ...stamps(cardId),
-  }
-}
-
-function envelope(data: unknown) {
-  return {
-    success: true,
-    message: "OK",
-    data,
-    statusCode: 200,
-    errors: null,
-    traceId: null,
-  }
-}
-
-async function cardOnBoard(page: Page, context: BrowserContext, clientIp: string) {
-  await signedInUser(page)
-  const seed = await seedAs(context, clientIp)
-  const workspaceId = await seed.workspace("Product")
-  const boardId = await seed.board(workspaceId, "Roadmap")
-  const listId = await seed.list(boardId, "To do")
-  const cardId = await seed.card(listId, { title: "Launch post" })
-  const boardUrl = `/w/${workspaceId}/b/${boardId}`
-  return {
-    seed,
-    boardId,
-    cardId,
-    boardUrl,
-    cardUrl: `${boardUrl}/c/${cardId}`,
-  }
-}
-
-type Json = { data: Record<string, unknown> & { lists?: { cards: Record<string, unknown>[] }[] } }
-
-async function patchReply(route: Route, patch: (data: Json["data"]) => void) {
-  if (route.request().method() !== "GET")
-    return route.fallback()
-  const response = await route.fetch()
-  const json = await response.json() as Json
-  patch(json.data)
-  return route.fulfill({ response, json })
-}
 
 async function stubCardReplies(page: Page, { boardId, cardId }: { boardId: string, cardId: string }, { attachments, coverId }: { attachments: unknown[], coverId?: string }) {
   const cover = coverId === undefined
@@ -88,19 +19,6 @@ async function stubCardReplies(page: Page, { boardId, cardId }: { boardId: strin
     data.cover = cover
     data.attachments = attachments
   }))
-}
-
-async function serveContent(page: Page, attachmentId: string, reply: (route: Route) => Promise<void>) {
-  const requests: string[] = []
-  await page.route(url => url.pathname === `/api/v1/attachments/${attachmentId}/content`, async (route) => {
-    requests.push(route.request().url())
-    await reply(route)
-  })
-  return requests
-}
-
-function contentImage(scope: ReturnType<Page["getByRole"]>, attachmentId: string) {
-  return scope.locator(`img[src*="/api/v1/attachments/${attachmentId}/content"]`)
 }
 
 async function loadedWidth(image: ReturnType<Page["locator"]>) {
@@ -202,10 +120,6 @@ test("an image that fails twice shows the tile's file icon and no broken image",
 })
 
 const NOTES_ID = "00000000-0000-4000-8000-0000000000f2"
-
-function attachmentsRegion(page: Page) {
-  return page.getByRole("dialog", { name: "Launch post" }).getByRole("region", { name: "Attachments" })
-}
 
 /** The open dialog hides `main` from role queries, so this finds it by tag. */
 function boardCount(page: Page, count: string) {

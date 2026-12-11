@@ -28,4 +28,6 @@ export type Uploads = {
 export type TileEdits = {
   onRename?: (name: string) => Promise<WriteOutcome>
   onDelete?: () => void
+  onMakeCover?: () => void
+  onRemoveCover?: () => void
 }
