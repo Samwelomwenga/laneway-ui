@@ -204,6 +204,5 @@ export type ActivityFilters = Readonly<{
 
 export type ActivityPage = Readonly<{
   pageNumber: number
-  /** Page 1's newest `createdAt`, so entries written since page 1 loaded don't shift later pages. */
   before?: string
 }>

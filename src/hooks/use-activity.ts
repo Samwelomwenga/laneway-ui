@@ -13,12 +13,16 @@ import { FIRST_PAGE } from "@/lib/queries/paging"
 
 const FIRST: ActivityPage = { pageNumber: FIRST_PAGE }
 
+function newestOnFirstPage(allPages: PagedResponse<ActivityEntry>[]): string | undefined {
+  return allPages[0]?.data[0]?.createdAt
+}
+
 function nextActivityPage(lastPage: PagedResponse<ActivityEntry>, allPages: PagedResponse<ActivityEntry>[]): ActivityPage | undefined {
   if (!lastPage.pagination.hasNextPage)
     return undefined
   return {
     pageNumber: lastPage.pagination.pageNumber + 1,
-    before: allPages[0]?.data[0]?.createdAt,
+    before: newestOnFirstPage(allPages),
   }
 }
 
