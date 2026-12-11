@@ -18,6 +18,8 @@ export const workspaceKeys = createKeys("workspaces")
 
 export const boardKeys = createKeys("boards")
 
+export const boardSettingsKeys = createKeys("boardSettings")
+
 export const boardMemberKeys = createKeys("boardMembers")
 
 export const workspaceMemberKeys = createKeys("workspaceMembers")

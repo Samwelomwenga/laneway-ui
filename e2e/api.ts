@@ -81,7 +81,7 @@ type NewCard = Readonly<{
 
 export type Seeder = Readonly<{
   workspace: (name: string) => Promise<string>
-  board: (workspaceId: string, name: string, visibility?: BoardVisibility) => Promise<string>
+  board: (workspaceId: string, name: string, visibility?: BoardVisibility, description?: string) => Promise<string>
   archiveBoard: (boardId: string) => Promise<void>
   boardSettings: (boardId: string, settings: { addingMembers?: "Admins" | "Members", selfJoin?: boolean }) => Promise<void>
   list: (boardId: string, name: string) => Promise<string>
@@ -105,8 +105,8 @@ function seeder(cookie: string, clientIp: string): Seeder {
   }
   return {
     workspace: async name => create("/api/v1/workspaces", { name, visibility: "Private" }, `workspace ${name}`),
-    board: async (workspaceId, name, visibility = "Workspace") =>
-      create(`/api/v1/workspaces/${workspaceId}/boards`, { name, visibility }, `board ${name}`),
+    board: async (workspaceId, name, visibility = "Workspace", description = "") =>
+      create(`/api/v1/workspaces/${workspaceId}/boards`, { name, visibility, description }, `board ${name}`),
     list: async (boardId, name) => create(`/api/v1/boards/${boardId}/lists`, { name }, `list ${name}`),
     card: async (listId, { isDueComplete = false, ...card }) =>
       create(`/api/v1/lists/${listId}/cards`, { ...card, isDueComplete }, `card ${card.title}`),

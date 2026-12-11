@@ -15,6 +15,8 @@ export const CARD_DESCRIPTION_MAX_LENGTH = 10_000
 
 export const LABEL_NAME_MAX_LENGTH = 50
 
+export const BOARD_DESCRIPTION_MAX_LENGTH = 1000
+
 export const nameCopy = {
   empty: "Enter a name.",
   tooLong: (limit: number) => `Use ${limit} characters or fewer.`,
@@ -42,6 +44,12 @@ export const createWorkspaceSchema = z.object({
 export const createBoardSchema = z.object({
   name: nameField(NAME_MAX_LENGTH),
   visibility: z.enum(["Private", "Workspace", "Public"] as const satisfies readonly BoardVisibility[]),
+})
+
+export const boardNameSchema = textField(NAME_MAX_LENGTH, "Name the board.")
+
+export const boardDescriptionSchema = z.string().max(BOARD_DESCRIPTION_MAX_LENGTH, {
+  error: nameCopy.tooLong(BOARD_DESCRIPTION_MAX_LENGTH),
 })
 
 export const createListSchema = z.object({

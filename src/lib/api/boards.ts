@@ -1,4 +1,4 @@
-import type { ArchiveFilter, Board, BoardView, BoardVisibility, NewBoard } from "@/types/api/board"
+import type { ArchiveFilter, Board, BoardChange, BoardSettings, BoardView, BoardVisibility, NewBoard } from "@/types/api/board"
 import type { PagedResponse } from "@/types/api/paging"
 import { apiClient } from "@/lib/api/client"
 
@@ -21,4 +21,16 @@ export async function listBoards(workspaceId: string, pageNumber: number, search
     params: { pageNumber, ...search },
     signal,
   })
+}
+
+export async function updateBoard(boardId: string, change: BoardChange): Promise<Board> {
+  return apiClient.put(`/boards/${encodeURIComponent(boardId)}`, change)
+}
+
+export async function getBoardSettings(boardId: string, signal?: AbortSignal): Promise<BoardSettings> {
+  return apiClient.get(`/boards/${encodeURIComponent(boardId)}/settings`, { signal })
+}
+
+export async function updateBoardSettings(boardId: string, settings: BoardSettings): Promise<BoardSettings> {
+  return apiClient.put(`/boards/${encodeURIComponent(boardId)}/settings`, settings)
 }

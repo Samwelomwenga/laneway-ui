@@ -8,6 +8,7 @@ import type { BoardMenuRow } from "@/types/side-panel"
 import { MoreHorizontalIcon, Share08Icon, UserGroupIcon } from "@hugeicons/core-free-icons"
 import { useRef, useState } from "react"
 import { Board } from "@/components/board/board"
+import { BoardTitle } from "@/components/board/board-title"
 import { ObserverNote } from "@/components/board/observer-note"
 import { Icon } from "@/components/icon"
 import { MemberStack } from "@/components/members/member-stack"
@@ -21,6 +22,7 @@ type BoardScreenProps = Readonly<BoardCallbacks & {
   memberEdits?: MemberEdits
   allMembersLoaded?: boolean
   name: string
+  onRename?: (name: string) => void
   lists: BoardListData[]
   onOpenCard?: (cardId: string) => void
   viewer: Viewer
@@ -39,7 +41,7 @@ type BoardScreenProps = Readonly<BoardCallbacks & {
 const MENU = "menu"
 const PEOPLE = "people"
 
-export function BoardScreen({ name, viewer, members, membersNotice, memberEdits, allMembersLoaded = true, panel, onPanelChange, menuRows = [], observerNote, adding, invites, onJoin, joining = false, ...board }: BoardScreenProps) {
+export function BoardScreen({ name, onRename, viewer, members, membersNotice, memberEdits, allMembersLoaded = true, panel, onPanelChange, menuRows = [], observerNote, adding, invites, onJoin, joining = false, ...board }: BoardScreenProps) {
   const rows: BoardMenuRow[] = [
     {
       id: PEOPLE,
@@ -80,7 +82,7 @@ export function BoardScreen({ name, viewer, members, membersNotice, memberEdits,
     <SidebarInset>
       <header className="flex items-center gap-2 px-list-gap py-3">
         <SidebarTrigger label="Workspace and boards" />
-        <h1 className="min-w-0 flex-1 truncate text-title">{name}</h1>
+        <BoardTitle name={name} onRename={onRename} />
         {membersNotice}
         {members && <MemberStack members={members} label="Board members" aria-expanded={panel === PEOPLE} onClick={() => onPanelChange(PEOPLE)} />}
         {onJoin && (

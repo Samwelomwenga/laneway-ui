@@ -121,6 +121,21 @@ describe("toBoardData", () => {
     expect(dueOf(due, { timeZone: zone, now: "2026-12-05T21:00:00Z" })?.overdue).toBe(true)
   })
 
+  it("keeps the board's description and visibility for About this board", () => {
+    const board = toBoardData({
+      ...view([]),
+      description: "Plans for the next two quarters",
+      visibility: "Private",
+    }, {
+      timeZone: "UTC",
+      now: new Date("2026-11-01T09:00:00Z"),
+    })
+    expect(board).toMatchObject({
+      description: "Plans for the next two quarters",
+      visibility: "Private",
+    })
+  })
+
   it("never marks a complete due date overdue", () => {
     const board = toBoardData(view([
       list({

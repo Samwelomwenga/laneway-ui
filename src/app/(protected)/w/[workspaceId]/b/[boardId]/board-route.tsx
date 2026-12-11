@@ -9,6 +9,7 @@ import type { Adding, AddTarget } from "@/types/people"
 import { subject } from "@casl/ability"
 import { redirect, useParams, usePathname, useRouter } from "next/navigation"
 import { useEffect } from "react"
+import { useBoardMenuRows } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/board-menu-rows"
 import { useCardHistory } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/card-history"
 import { NotFound } from "@/app/(protected)/w/[workspaceId]/home-screen"
 import { ApiErrorNotice } from "@/components/api-error-notice"
@@ -18,7 +19,7 @@ import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useBoardAbility } from "@/hooks/use-abilities"
 import { lastAdminRefusal, useAddBoardMember, useBoardMembers, useChangeMemberRole, useJoinBoard, useLeaveBoard, useRemoveBoardMember } from "@/hooks/use-board-members"
-import { useBoard } from "@/hooks/use-boards"
+import { useBoard, useUpdateBoard } from "@/hooks/use-boards"
 import { useArchiveCard, useCreateCard, useMoveCard } from "@/hooks/use-cards"
 import { useInvites, useRevokeInvite } from "@/hooks/use-invites"
 import { rememberWorkspace } from "@/hooks/use-last-workspace"
@@ -57,6 +58,8 @@ function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string
   const memberEditsFor = useMemberWrites(workspaceId, boardId)
   const peopleFor = usePeopleWrites(boardId)
   const join = useJoinBoard(boardId)
+  const updateBoard = useUpdateBoard(boardId)
+  const menuRowsFor = useBoardMenuRows(boardId)
   const { panel, setPanel } = usePanelParam()
   const error = boardError ?? abilityError
   if (isMissingOrHidden(error)) {
@@ -97,6 +100,10 @@ function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string
       <RememberWorkspace workspaceId={workspaceId} />
       <BoardScreen
         name={board.name}
+        {...(ability.can("update", "Board") && {
+          onRename: (name: string) => updateBoard({ name }),
+        })}
+        menuRows={menuRowsFor(board, ability)}
         lists={board.lists}
         onOpenCard={(cardId) => {
           cardHistory.markOpenedFromBoard(cardId)

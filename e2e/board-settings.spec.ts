@@ -1,0 +1,134 @@
+import type { BrowserContext, Page } from "@playwright/test"
+import { seedAs, seedAsNewUser } from "./api"
+import { newUser, signedInUser } from "./auth"
+import { expect, test } from "./fixtures"
+
+const DESCRIPTION = "Plans for the next two quarters"
+
+async function seedBoard(page: Page, context: BrowserContext, clientIp: string) {
+  await signedInUser(page)
+  const seed = await seedAs(context, clientIp)
+  const workspaceId = await seed.workspace("Product")
+  const boardId = await seed.board(workspaceId, "Roadmap", "Workspace", DESCRIPTION)
+  return { workspaceId, boardId }
+}
+
+async function seedSharedBoard(page: Page, clientIp: string, role: "Normal" | "Observer") {
+  const user = await signedInUser(page)
+  const owner = await seedAsNewUser(newUser(), clientIp)
+  const workspaceId = await owner.workspace("Partner")
+  const boardId = await owner.board(workspaceId, "Shared board", "Private", DESCRIPTION)
+  await owner.boardMember(boardId, user.username, role)
+  return { workspaceId, boardId }
+}
+
+async function boardSaved(page: Page, boardId: string, path = "") {
+  return page.waitForResponse(response =>
+    response.request().method() === "PUT" && new URL(response.url()).pathname.endsWith(`/boards/${boardId}${path}`))
+}
+
+function view(page: Page, title: string) {
+  return page.getByRole("dialog", { name: title })
+}
+
+async function openFromMenu(page: Page, row: string) {
+  await page.getByRole("button", { name: "Board menu" }).click()
+  await view(page, "Board menu").getByRole("button", { name: row }).click()
+  return view(page, row)
+}
+
+test("a rename in the header survives a reload and keeps the description", async ({ page, context, clientIp }) => {
+  const { workspaceId, boardId } = await seedBoard(page, context, clientIp)
+
+  await page.goto(`/w/${workspaceId}/b/${boardId}`)
+  await page.getByRole("button", { name: /rename the board/ }).click()
+  const input = page.getByRole("textbox", { name: "Board name" })
+  await expect(input).toBeFocused()
+  await input.fill("Launch plan")
+  const saved = boardSaved(page, boardId)
+  await input.press("Enter")
+  await expect(page.getByRole("heading", { level: 1, name: "Launch plan" })).toBeAttached()
+  expect((await saved).ok()).toBe(true)
+
+  await page.reload()
+  await expect(page.getByRole("heading", { level: 1, name: "Launch plan" })).toBeAttached()
+  const about = await openFromMenu(page, "About this board")
+  await expect(about.getByRole("textbox", { name: "Description" })).toHaveValue(DESCRIPTION)
+})
+
+test("an empty name stays in the input, and Escape cancels", async ({ page, context, clientIp }) => {
+  const { workspaceId, boardId } = await seedBoard(page, context, clientIp)
+
+  await page.goto(`/w/${workspaceId}/b/${boardId}`)
+  await page.getByRole("button", { name: /rename the board/ }).click()
+  const input = page.getByRole("textbox", { name: "Board name" })
+  await input.fill("   ")
+  await input.press("Enter")
+  await expect(page.getByText("Name the board.")).toBeVisible()
+  await expect(input).toBeVisible()
+
+  await input.press("Escape")
+  await expect(input).toHaveCount(0)
+  await expect(page.getByRole("button", { name: /^Roadmap, rename the board/ })).toBeFocused()
+})
+
+test("a description edited in About this board survives a reload", async ({ page, context, clientIp }) => {
+  const { workspaceId, boardId } = await seedBoard(page, context, clientIp)
+
+  await page.goto(`/w/${workspaceId}/b/${boardId}`)
+  const about = await openFromMenu(page, "About this board")
+  await expect(about.getByText("Product")).toBeVisible()
+  const description = about.getByRole("textbox", { name: "Description" })
+  await description.fill("Ship the beta by March")
+  const saved = boardSaved(page, boardId)
+  await about.getByRole("button", { name: "Save" }).click()
+  expect((await saved).ok()).toBe(true)
+  await expect(about.getByRole("button", { name: "Save" })).toHaveCount(0)
+
+  await page.reload()
+  await expect(view(page, "About this board").getByRole("textbox", { name: "Description" })).toHaveValue("Ship the beta by March")
+  await expect(page.getByRole("heading", { level: 1, name: "Roadmap" })).toBeAttached()
+})
+
+test("an admin changes visibility and commenting, and both survive a reload", async ({ page, context, clientIp }) => {
+  const { workspaceId, boardId } = await seedBoard(page, context, clientIp)
+
+  await page.goto(`/w/${workspaceId}/b/${boardId}`)
+  const settings = await openFromMenu(page, "Settings")
+  await settings.getByRole("radio", { name: /^Private/ }).click()
+  await settings.getByLabel("Who can comment").click()
+  await page.getByRole("option", { name: "Nobody" }).click()
+  const saved = boardSaved(page, boardId, "/settings")
+  await settings.getByRole("button", { name: "Save" }).click()
+  expect((await saved).ok()).toBe(true)
+  await expect(page.getByText("Saved the settings.")).toBeVisible()
+
+  await page.reload()
+  const reloaded = view(page, "Settings")
+  await expect(reloaded.getByRole("radio", { name: /^Private/ })).toBeChecked()
+  await expect(reloaded.getByLabel("Who can comment")).toHaveText("Nobody")
+  await expect(reloaded.getByRole("button", { name: "Save" })).toBeDisabled()
+})
+
+test("a normal member sees the settings disabled, with the API's reason", async ({ page, clientIp }) => {
+  const { workspaceId, boardId } = await seedSharedBoard(page, clientIp, "Normal")
+
+  await page.goto(`/w/${workspaceId}/b/${boardId}`)
+  const settings = await openFromMenu(page, "Settings")
+  await expect(settings.getByText("Only a board admin can do this. Ask one to do it for you.")).toBeVisible()
+  await expect(settings.getByRole("radio", { name: /^Private/ })).toBeDisabled()
+  await expect(settings.getByLabel("Who can comment")).toBeDisabled()
+  await expect(settings.getByRole("button", { name: "Save" })).toHaveCount(0)
+})
+
+test("an observer sees the name and the description as plain text", async ({ page, clientIp }) => {
+  const { workspaceId, boardId } = await seedSharedBoard(page, clientIp, "Observer")
+
+  await page.goto(`/w/${workspaceId}/b/${boardId}`)
+  await expect(page.getByRole("heading", { level: 1, name: "Shared board" })).toBeVisible()
+  await expect(page.getByRole("button", { name: /rename the board/ })).toHaveCount(0)
+
+  const about = await openFromMenu(page, "About this board")
+  await expect(about.getByText(DESCRIPTION)).toBeVisible()
+  await expect(about.getByRole("textbox")).toHaveCount(0)
+})
