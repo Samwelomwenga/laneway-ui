@@ -14,7 +14,7 @@ doppler run -- pnpm dev
 
 Doppler's `LANEWAY_API_URL` also turns on the rewrite from `/api/v1/*` to laneway-api. Next reads it when `pnpm dev` starts, so restart after changing it.
 
-`LANEWAY_STORAGE_ORIGIN` is the storage host that attachment content redirects to, and the CSP's `img-src` names it. In production it is the Supabase project URL's origin. Against laneway-api's local stack it is `http://127.0.0.1:54421`. A build without it fails.
+`LANEWAY_STORAGE_ORIGIN` is the storage host that attachment content redirects to, and the CSP's `img-src` names it. In production it is the Supabase project URL's origin. Against laneway-api's local stack it is `http://127.0.0.1:54421`. An `http://` origin drops `upgrade-insecure-requests` from the CSP, because Chrome would otherwise rewrite the redirect to an `https` URL that nothing serves. A build without it fails.
 
 ## End-to-end tests
 

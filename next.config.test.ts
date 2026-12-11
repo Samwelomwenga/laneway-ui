@@ -71,6 +71,16 @@ describe("security headers", () => {
     await expect(headersFor("/")).rejects.toThrow("LANEWAY_STORAGE_ORIGIN")
   })
 
+  it("keeps upgrade-insecure-requests off when storage answers on plain http", async () => {
+    vi.stubEnv("NODE_ENV", "production")
+    vi.stubEnv("LANEWAY_STORAGE_ORIGIN", "http://127.0.0.1:54421")
+
+    const policy = (await headersFor("/"))["content-security-policy"]
+
+    expect(policy).toContain("img-src 'self' data: blob: http://127.0.0.1:54421;")
+    expect(policy).not.toContain("upgrade-insecure-requests")
+  })
+
   it("allows unsafe-eval in development for React's dev tooling", async () => {
     vi.stubEnv("NODE_ENV", "development")
 
