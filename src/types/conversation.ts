@@ -36,6 +36,7 @@ export type ConversationComment = EntryBase & {
   pending: boolean
   editable: boolean
   deletable: boolean
+  cardTitle?: string
 }
 
 export type ConversationActivity = EntryBase & {

@@ -6,11 +6,12 @@ import { useId } from "react"
 import { ActivityLine } from "@/components/conversation/activity-line"
 import { CommentRow } from "@/components/conversation/comment-row"
 import { Composer } from "@/components/conversation/composer"
+import { isView, VIEWS, ViewTabsList } from "@/components/conversation/view-tabs"
 import { Icon } from "@/components/icon"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { useConversationScroll } from "@/hooks/use-conversation-scroll"
 
 type BodyProps = Readonly<{
@@ -26,15 +27,9 @@ type ColumnProps = BodyProps & Readonly<{
   composer: ComposerSlot
 }>
 
-const VIEW_COPY: Record<ConversationView, { tab: string, list: string, empty: string }> = {
-  comments: { tab: "Comments", list: "Comments", empty: "No comments yet." },
-  all: { tab: "All", list: "Comments and activity", empty: "Nothing has happened on this card yet." },
-}
-
-const VIEWS: readonly ConversationView[] = ["comments", "all"]
-
-function isView(value: unknown): value is ConversationView {
-  return typeof value === "string" && Object.hasOwn(VIEW_COPY, value)
+const VIEW_COPY: Record<ConversationView, { list: string, empty: string }> = {
+  comments: { list: "Comments", empty: "No comments yet." },
+  all: { list: "Comments and activity", empty: "Nothing has happened on this card yet." },
 }
 
 export function ConversationColumn({ state, view, onViewChange, composer, commentEdits, timeZone, now }: ColumnProps) {
@@ -54,9 +49,7 @@ export function ConversationColumn({ state, view, onViewChange, composer, commen
             <Icon icon={Comment01Icon} />
             Conversation
           </h3>
-          <TabsList aria-label="Show">
-            {VIEWS.map(option => <TabsTrigger key={option} value={option}>{VIEW_COPY[option].tab}</TabsTrigger>)}
-          </TabsList>
+          <ViewTabsList />
         </div>
         {VIEWS.map(option => (
           <TabsContent key={option} value={option} className="flex min-h-0 flex-col">

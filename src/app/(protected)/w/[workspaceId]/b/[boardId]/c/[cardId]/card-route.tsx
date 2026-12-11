@@ -4,8 +4,7 @@ import type { AppAbility } from "@/lib/abilities"
 import type { Placement } from "@/lib/board/placement"
 import type { CalendarDay } from "@/lib/card-fields"
 import type { BoardCardData, BoardData, BoardLabel, CardEdits, ChecklistEdits, DescriptionState, LabelEdits } from "@/types/board"
-import type { CommentEdits, CommentWriteOutcome, ComposerSlot, ConversationState, ConversationView } from "@/types/conversation"
-import { useQuery } from "@tanstack/react-query"
+import type { CommentEdits, CommentWriteOutcome, ComposerSlot, ConversationView } from "@/types/conversation"
 import { useParams, useRouter } from "next/navigation"
 import { useState } from "react"
 import { useCardHistory } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/card-history"
@@ -14,13 +13,13 @@ import { CardDetail } from "@/components/card-detail/card-detail"
 import { ConversationColumn } from "@/components/conversation/conversation-column"
 import { useToastManager } from "@/components/ui/toast"
 import { useBoardAbility } from "@/hooks/use-abilities"
-import { useCardConversation } from "@/hooks/use-activity"
+import { toConversationState, useCardConversation } from "@/hooks/use-activity"
 import { useBoard } from "@/hooks/use-boards"
 import { useCardBody, useMoveCard, useToggleCardLabel, useUpdateCard } from "@/hooks/use-cards"
 import { useCreateCheckItem, useCreateChecklist, useDeleteCheckItem, useDeleteChecklist, useMoveCheckItem, useMoveChecklist, useRenameCheckItem, useRenameChecklist, useSetChecklistArchived, useToggleCheckItem } from "@/hooks/use-checklists"
 import { useCreateComment, useDeleteComment, useEditComment } from "@/hooks/use-comments"
 import { duplicateLabelRefusal, useCreateLabel, useDeleteLabel, useRenameLabel } from "@/hooks/use-labels"
-import { profileQueries } from "@/hooks/use-profile"
+import { useTimeZone } from "@/hooks/use-profile"
 import { isMissingOrHidden, SessionEndedError } from "@/lib/api/errors"
 import { toWireColor, toWireDueDate } from "@/lib/board/board-view"
 import { locateCard, moveListsOf } from "@/lib/board/card-lookup"
@@ -44,26 +43,6 @@ function descriptionState(body: ReturnType<typeof useCardBody>): DescriptionStat
   return { status: "loading" }
 }
 
-function conversationState(conversation: ReturnType<typeof useCardConversation>): ConversationState {
-  if (conversation.data !== undefined) {
-    return {
-      status: "loaded",
-      entries: conversation.data,
-      ...(conversation.hasNextPage && {
-        loadEarlier: () => void conversation.fetchNextPage(),
-      }),
-      loadingEarlier: conversation.isFetchingNextPage,
-    }
-  }
-  if (conversation.error !== null && !(conversation.error instanceof SessionEndedError)) {
-    return {
-      status: "failed",
-      retry: () => void conversation.refetch(),
-    }
-  }
-  return { status: "loading" }
-}
-
 function composerSlot(ability: AppAbility | undefined, onPost: (text: string) => Promise<CommentWriteOutcome>): ComposerSlot {
   if (!ability)
     return { kind: "none" }
@@ -73,13 +52,6 @@ function composerSlot(ability: AppAbility | undefined, onPost: (text: string) =>
   return reason === undefined
     ? { kind: "none" }
     : { kind: "refused", reason }
-}
-
-function useTimeZone() {
-  return useQuery({
-    ...profileQueries.me(),
-    select: profile => profile.timeZone,
-  }).data ?? "UTC"
 }
 
 function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId: string, boardId: string, cardId: string }>) {
@@ -121,7 +93,7 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
       boardLabels={board.labels}
       conversation={(
         <ConversationColumn
-          state={conversationState(conversation)}
+          state={toConversationState(conversation)}
           view={view}
           onViewChange={setView}
           composer={missing

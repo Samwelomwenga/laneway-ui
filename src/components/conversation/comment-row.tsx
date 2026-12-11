@@ -45,6 +45,12 @@ export function CommentRow({ comment, timeZone, now, edits }: RowProps) {
     <li data-entry-id={id} className="flex gap-3">
       <MemberAvatar member={author} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
+        {comment.cardTitle !== undefined && (
+          <p className="text-meta text-muted-foreground">
+            {"On "}
+            <span className="font-medium text-foreground">{comment.cardTitle}</span>
+          </p>
+        )}
         <p className="text-meta">
           <span className="font-semibold text-foreground">{author.fullName}</span>
           <span className="text-muted-foreground">

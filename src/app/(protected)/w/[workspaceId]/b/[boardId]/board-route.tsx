@@ -7,8 +7,10 @@ import type { BoardRole } from "@/lib/members"
 import type { BoardData, BoardMember, MemberEdits, MemberWrite, Viewer } from "@/types/board"
 import type { Adding, AddTarget } from "@/types/people"
 import { subject } from "@casl/ability"
+import { Activity01Icon } from "@hugeicons/core-free-icons"
 import { redirect, useParams, usePathname, useRouter } from "next/navigation"
 import { useEffect } from "react"
+import { BoardActivity } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/board-activity"
 import { useCardHistory } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/card-history"
 import { NotFound } from "@/app/(protected)/w/[workspaceId]/home-screen"
 import { ApiErrorNotice } from "@/components/api-error-notice"
@@ -126,6 +128,15 @@ function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string
         })}
         panel={panel}
         onPanelChange={setPanel}
+        menuRows={[
+          {
+            id: "activity",
+            label: "Activity",
+            icon: Activity01Icon,
+            available: true,
+            view: <BoardActivity boardId={boardId} />,
+          },
+        ]}
         membersNotice={failed(members.error) && (
           <p role="alert" className="text-meta text-destructive">
             Couldn't load the members.
