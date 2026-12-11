@@ -47,6 +47,7 @@ const activityQueries = {
     boardId,
     ...typeFilter(view),
   }),
+  forWorkspace: (workspaceId: string) => activityQuery({ workspaceId }),
 }
 
 function useMemberList(boardId: string) {
@@ -61,6 +62,13 @@ export function useBoardActivity(boardId: string, view: ConversationView) {
   return useInfiniteQuery({
     ...activityQueries.forBoard(boardId, view),
     select: (pages: ActivityPages) => toFeed(pages, members, "board"),
+  })
+}
+
+export function useWorkspaceActivity(workspaceId: string) {
+  return useInfiniteQuery({
+    ...activityQueries.forWorkspace(workspaceId),
+    select: (pages: ActivityPages) => toFeed(pages, [], "workspace"),
   })
 }
 

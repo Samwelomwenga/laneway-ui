@@ -56,6 +56,7 @@ export function WorkspaceSettingsRoute({ children }: Readonly<{ children: React.
             workspaceId={workspaceId}
             memberCount={members.data?.totalCount}
             showInvites={ability.can("read", "Invite")}
+            showActivity={ability.can("read", "Activity")}
             showLeave={showLeave}
           >
             {children}
