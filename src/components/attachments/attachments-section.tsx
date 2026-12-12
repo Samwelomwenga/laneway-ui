@@ -31,10 +31,7 @@ export function AttachmentsSection({ attachments, uploads, edits, tileEdits, onO
 
   function addLink(link: LinkDraft) {
     setLinkDraft(undefined)
-    void edits?.onAddLink(link).then((outcome) => {
-      if (outcome === "failed")
-        setLinkDraft(link)
-    })
+    edits?.onAddLink(link, () => setLinkDraft(link))
   }
 
   return (

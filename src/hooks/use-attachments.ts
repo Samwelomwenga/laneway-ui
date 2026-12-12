@@ -1,7 +1,8 @@
 import type { Mutation, MutationObserverOptions, QueryClient } from "@tanstack/react-query"
 import type { Attachment } from "@/types/api/attachment"
-import type { AttachmentTile, LinkDraft, UploadFailure, UploadTile, WriteOutcome } from "@/types/attachments"
+import type { AttachmentTile, LinkDraft, UploadFailure, UploadTile } from "@/types/attachments"
 import type { CardWriteSnapshot } from "@/types/board"
+import type { RestoreText } from "@/types/conversation"
 import { MutationObserver, useMutationState, useQueryClient } from "@tanstack/react-query"
 import { toastManager } from "@/components/ui/toast"
 import { addLink, contentUrl, deleteAttachment, refreshAttachmentAccess, renameAttachment, uploadAttachment } from "@/lib/api/attachments"
@@ -12,7 +13,7 @@ import { refetchBoard, toastWriteFailure, updateBoard } from "@/lib/board/board-
 import { addPendingLink, attachmentCountOf, attachmentFace, removeAttachment, renameAttachment as renameCachedAttachment, settleAttachment } from "@/lib/board/card-cache"
 import { patchCardAndFace, readCard, restoreCardAndFace, updateCard } from "@/lib/board/card-writes"
 import { cardKeys } from "@/lib/queries/keys"
-import { runScopedAsync } from "@/lib/queries/scoped-mutation"
+import { runScoped } from "@/lib/queries/scoped-mutation"
 
 export function useOpenAttachment(cardId: string) {
   const queryClient = useQueryClient()
@@ -173,20 +174,8 @@ export function useUploads(cardId: string): UploadTile[] {
   }).filter(tile => tile !== undefined).toReversed()
 }
 
-function toastLacksApiReason(error: Error) {
+function lacksApiReason(error: Error) {
   return !(error instanceof SessionEndedError) && !(error instanceof ApiError && [403, 404, 409].includes(error.status))
-}
-
-async function outcomeOf(write: Promise<unknown>): Promise<WriteOutcome> {
-  try {
-    await write
-    return "saved"
-  }
-  catch (error) {
-    return error instanceof Error && toastLacksApiReason(error)
-      ? "failed"
-      : "refused"
-  }
 }
 
 function toastAttachmentFailure(error: Error, fallback: string) {
@@ -206,15 +195,18 @@ function useAttachmentWrite<TData, TVariables>(boardId: string, cardId: string) 
   const queryClient = useQueryClient()
   return {
     queryClient,
-    run: async ({ lostChange, failure, ...options }: AttachmentWrite<TData, TVariables>, variables: TVariables) =>
-      outcomeOf(runScopedAsync<TData, TVariables, CardWriteSnapshot>(queryClient, `card:${cardId}`, {
+    run: ({ lostChange, failure, ...options }: AttachmentWrite<TData, TVariables>, variables: TVariables, restore?: RestoreText) => {
+      runScoped<TData, TVariables, CardWriteSnapshot>(queryClient, `card:${cardId}`, {
         ...options,
         meta: { lostChange },
         onError: (error, _variables, snapshot) => {
           restoreCardAndFace(queryClient, boardId, cardId, snapshot)
           toastAttachmentFailure(error, failure)
+          if (lacksApiReason(error))
+            restore?.()
         },
-      }, variables)),
+      }, variables)
+    },
   }
 }
 
@@ -222,7 +214,7 @@ type NewLinkRequest = LinkDraft & { pendingId: string }
 
 export function useAddLink(boardId: string, cardId: string) {
   const { queryClient, run } = useAttachmentWrite<Attachment, NewLinkRequest>(boardId, cardId)
-  return async ({ url, name }: LinkDraft) => run({
+  return ({ url, name }: LinkDraft, restore: RestoreText) => run({
     mutationFn: async ({ url, name }) => addLink(cardId, name === ""
       ? { url }
       : { url, name }),
@@ -235,7 +227,7 @@ export function useAddLink(boardId: string, cardId: string) {
     onSuccess: (attachment, { pendingId }) => {
       updateCard(queryClient, cardId, view => settleAttachment(view, attachment, pendingId))
     },
-  }, { pendingId: `pending-${crypto.randomUUID()}`, url, name })
+  }, { pendingId: `pending-${crypto.randomUUID()}`, url, name }, restore)
 }
 
 type AttachmentRef = { attachmentId: string, name: string }
@@ -244,18 +236,18 @@ type AttachmentRenameRequest = AttachmentRef & { to: string }
 
 export function useRenameAttachment(boardId: string, cardId: string) {
   const { queryClient, run } = useAttachmentWrite<Attachment, AttachmentRenameRequest>(boardId, cardId)
-  return async (attachment: AttachmentRef, to: string) => run({
+  return (attachment: AttachmentRef, to: string, restore: RestoreText) => run({
     mutationFn: async ({ attachmentId, to }) => renameAttachment(attachmentId, { name: to }),
     lostChange: ({ name }) => `Rename the attachment ${name}`,
     failure: "Couldn't rename the attachment.",
     onMutate: async ({ attachmentId, to }) =>
       patchCardAndFace(queryClient, boardId, cardId, view => renameCachedAttachment(view, attachmentId, to), attachmentCountOf),
-  }, { ...attachment, to })
+  }, { ...attachment, to }, restore)
 }
 
 export function useDeleteAttachment(boardId: string, cardId: string) {
   const { queryClient, run } = useAttachmentWrite<void, AttachmentRef>(boardId, cardId)
-  return (attachment: AttachmentRef) => void run({
+  return (attachment: AttachmentRef) => run({
     mutationFn: async ({ attachmentId }) => deleteAttachment(attachmentId),
     lostChange: ({ name }) => `Delete the attachment ${name}`,
     failure: "Couldn't delete the attachment.",

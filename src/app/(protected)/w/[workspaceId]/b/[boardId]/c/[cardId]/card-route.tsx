@@ -295,7 +295,7 @@ function useAttachmentWrites(boardId: string, cardId: string) {
         return {
           ...(editsCover && tile.kind === "file" && tile.image && coverItem),
           ...(ability.can("update", subject("Attachment", attachment)) && {
-            onRename: async (name: string) => rename(ref, name),
+            onRename: (name: string, restore: RestoreText) => rename(ref, name, restore),
           }),
           ...(ability.can("delete", subject("Attachment", attachment)) && {
             onDelete: () => remove(ref),

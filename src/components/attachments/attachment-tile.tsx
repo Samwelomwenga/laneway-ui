@@ -156,10 +156,7 @@ export function AttachmentTile({ tile, edits = {}, onOpenFile }: Readonly<{
                         setMode({ kind: "viewing" })
                         if (name === undefined || name === tile.name)
                           return
-                        void onRename(name).then((outcome) => {
-                          if (outcome === "failed")
-                            setMode({ kind: "renaming", draft: name })
-                        })
+                        onRename(name, () => setMode({ kind: "renaming", draft: name }))
                       }}
                     />
                   )
