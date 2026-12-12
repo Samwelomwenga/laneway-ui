@@ -35,6 +35,10 @@ export type BoardChange = {
   description: string
 }
 
+export type BoardMoveRequest = {
+  workspaceId: string
+}
+
 export type NewBoard = {
   name: string
   visibility: BoardVisibility

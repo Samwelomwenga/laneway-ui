@@ -4,17 +4,21 @@ import type { useSetBoardArchived } from "@/hooks/use-boards"
 import type { AppAbility } from "@/lib/abilities"
 import type { BoardData } from "@/types/board"
 import type { BoardMenuRow } from "@/types/side-panel"
-import { Archive02Icon, Delete02Icon, InformationCircleIcon, Settings01Icon } from "@hugeicons/core-free-icons"
+import { Archive02Icon, ArrowMoveUpRightIcon, Delete02Icon, InformationCircleIcon, Settings01Icon } from "@hugeicons/core-free-icons"
+import { useState } from "react"
 import { ApiErrorNotice } from "@/components/api-error-notice"
 import { AboutView } from "@/components/side-panel/views/about-view"
 import { ArchiveBoardView, RestoreOrDeleteView } from "@/components/side-panel/views/board-lifecycle-views"
+import { MoveBoardView } from "@/components/side-panel/views/move-board-view"
 import { SettingsView } from "@/components/side-panel/views/settings-view"
 import { Skeleton } from "@/components/ui/skeleton"
+import { useWorkspaceAbilities } from "@/hooks/use-abilities"
 import { useBoardSettings, useUpdateBoardSettings } from "@/hooks/use-board-settings"
-import { useDeleteBoard, useUpdateBoard } from "@/hooks/use-boards"
+import { useDeleteBoard, useMoveBoard, useUpdateBoard } from "@/hooks/use-boards"
 import { usePanelParam } from "@/hooks/use-panel-param"
-import { useWorkspace } from "@/hooks/use-workspaces"
+import { useWorkspace, useWorkspaces } from "@/hooks/use-workspaces"
 import { ApiError, SessionEndedError } from "@/lib/api/errors"
+import { isBoardGone } from "@/lib/board/board-writes"
 
 export function useBoardMenuRows(boardId: string, setArchived: ReturnType<typeof useSetBoardArchived>) {
   const updateBoard = useUpdateBoard(boardId)
@@ -46,6 +50,13 @@ export function useBoardMenuRows(boardId: string, setArchived: ReturnType<typeof
         icon: Settings01Icon,
         available: true,
         view: <SettingsContainer boardId={boardId} ability={ability} />,
+      },
+      {
+        id: "move",
+        label: "Move board",
+        icon: ArrowMoveUpRightIcon,
+        available: ability.can("move", "Board"),
+        view: <MoveContainer boardId={boardId} workspaceId={board.workspaceId} />,
       },
       board.isArchived
         ? {
@@ -108,17 +119,14 @@ function AboutContainer({ board, onSaveDescription }: AboutContainerProps) {
   )
 }
 
-/** A 404 already toasted and left the board, so only the rest show under the form. */
-function settingsError(error: Error | null): string | undefined {
-  if (error === null || error instanceof SessionEndedError)
+function boardWriteError(error: Error | null, fallback: string): string | undefined {
+  if (error === null || error instanceof SessionEndedError || isBoardGone(error))
     return undefined
   if (!(error instanceof ApiError))
-    return "Couldn't save the settings."
-  if (error.status === 404)
-    return undefined
+    return fallback
   return [400, 403, 409].includes(error.status)
     ? error.message
-    : "Couldn't save the settings."
+    : fallback
 }
 
 function SettingsContainer({ boardId, ability }: Readonly<{ boardId: string, ability: AppAbility }>) {
@@ -147,7 +155,59 @@ function SettingsContainer({ boardId, ability }: Readonly<{ boardId: string, abi
         ? undefined
         : ability.relevantRuleFor("update", "BoardSettings")?.reason}
       saving={save.isPending}
-      error={settingsError(save.error)}
+      error={boardWriteError(save.error, "Couldn't save the settings.")}
+    />
+  )
+}
+
+function MoveContainer({ boardId, workspaceId }: Readonly<{ boardId: string, workspaceId: string }>) {
+  const workspaces = useWorkspaces()
+  const move = useMoveBoard(boardId)
+  const [checkedIds, setCheckedIds] = useState<readonly string[]>([])
+  const abilities = useWorkspaceAbilities(checkedIds)
+  const chosen = checkedIds.at(-1)
+  if (workspaces.error !== null) {
+    return <ApiErrorNotice state={workspaces.error} onRetry={() => void workspaces.refetch()} className="mx-6" />
+  }
+  if (workspaces.data === undefined) {
+    return (
+      <div className="flex flex-col gap-form-gap px-6 pt-2">
+        <Skeleton className="h-control" />
+        <Skeleton className="h-control" />
+      </div>
+    )
+  }
+  const refusal = (id: string) => {
+    const state = abilities.get(id)
+    if (state?.error)
+      return "Couldn't check this workspace."
+    if (state?.ability === undefined || state.ability.can("move", "Board"))
+      return undefined
+    return state.ability.relevantRuleFor("move", "Board")?.reason
+  }
+  const destinations = workspaces.data
+    .filter(workspace => workspace.id !== workspaceId)
+    .map(workspace => ({
+      id: workspace.id,
+      name: workspace.name,
+      refusal: refusal(workspace.id),
+    }))
+  return (
+    <MoveBoardView
+      destinations={destinations}
+      chosen={chosen}
+      onChoose={id => setCheckedIds(previous => [
+        ...previous.filter(other => other !== id),
+        id,
+      ])}
+      checkingChosen={chosen !== undefined && abilities.get(chosen)?.ability === undefined}
+      onMove={to => move.mutate({ from: workspaceId, to })}
+      moving={move.isPending}
+      error={boardWriteError(move.error, "Couldn't move the board.")}
+      {...(workspaces.hasNextPage && {
+        onLoadMore: () => void workspaces.fetchNextPage(),
+        loadingMore: workspaces.isFetchingNextPage,
+      })}
     />
   )
 }

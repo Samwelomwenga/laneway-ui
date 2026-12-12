@@ -6,13 +6,13 @@ import type { BoardSnapshot, CachedBoardView } from "@/types/board"
 import { infiniteQueryOptions, queryOptions, skipToken, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
 import { toastManager } from "@/components/ui/toast"
-import { invalidateBoardAbilities } from "@/hooks/use-abilities"
+import { invalidateBoardAbilities, invalidateWorkspaceAbilities, refetchFindsBoardGone } from "@/hooks/use-abilities"
 import { profileQueries } from "@/hooks/use-profile"
-import { createBoard, deleteBoard, getBoard, listBoards, setBoardArchived, updateBoard } from "@/lib/api/boards"
+import { createBoard, deleteBoard, getBoard, listBoards, moveBoard, setBoardArchived, updateBoard } from "@/lib/api/boards"
 import { ApiError } from "@/lib/api/errors"
 import { toBoardPages } from "@/lib/board/board-pages"
 import { toBoardData } from "@/lib/board/board-view"
-import { patchBoard, readBoard, restoreBoard, updateBoard as setBoardView, toastWriteFailure } from "@/lib/board/board-writes"
+import { isBoardGone, patchBoard, readBoard, restoreBoard, updateBoard as setBoardView, toastWriteFailure } from "@/lib/board/board-writes"
 import { boardKeys } from "@/lib/queries/keys"
 import { FIRST_PAGE, nextPageNumber } from "@/lib/queries/paging"
 import { removeWhenUnused } from "@/lib/queries/remove-when-unused"
@@ -98,7 +98,7 @@ export function useBoard(boardId: string) {
 export function useBoardGone() {
   const router = useRouter()
   return (error: Error, workspaceId: string | undefined): boolean => {
-    if (!(error instanceof ApiError) || error.status !== 404)
+    if (!isBoardGone(error))
       return false
     toastManager.add({
       title: "This board is gone or you lost access.",
@@ -206,5 +206,45 @@ export function useDeleteBoard(boardId: string) {
       toastManager.add({ title: `Deleted ${name}.` })
     },
     onError: error => fail(error, "Couldn't delete the board."),
+  })
+}
+
+type BoardMove = {
+  from: string
+  to: { id: string, name: string }
+}
+
+export function useMoveBoard(boardId: string) {
+  const queryClient = useQueryClient()
+  const router = useRouter()
+  const gone = useBoardGone()
+  return useMutation({
+    mutationFn: async ({ to }: BoardMove) => moveBoard(boardId, { workspaceId: to.id }),
+    meta: {
+      lostChange: ({ to }: BoardMove) => `Move the board to ${to.name}`,
+    },
+    onSuccess: async (board, { from, to }) => {
+      void invalidateWorkspaceBoards(queryClient, from)
+      void invalidateWorkspaceBoards(queryClient, board.workspaceId)
+      if (await refetchFindsBoardGone(queryClient, boardId)) {
+        router.replace(workspaceHref(from))
+      }
+      else {
+        setBoardView(queryClient, boardId, view => ({
+          ...view,
+          workspaceId: board.workspaceId,
+        }))
+        router.replace(boardHref(board.workspaceId, boardId))
+      }
+      toastManager.add({ title: `Moved to ${to.name}.` })
+    },
+    onError: (error, { from, to }) => {
+      if (gone(error, from))
+        return
+      if (error instanceof ApiError && error.status === 403) {
+        invalidateBoardAbilities(queryClient, boardId)
+        invalidateWorkspaceAbilities(queryClient, to.id)
+      }
+    },
   })
 }

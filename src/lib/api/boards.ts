@@ -1,4 +1,4 @@
-import type { ArchiveFilter, Board, BoardChange, BoardSettings, BoardView, BoardVisibility, NewBoard } from "@/types/api/board"
+import type { ArchiveFilter, Board, BoardChange, BoardMoveRequest, BoardSettings, BoardView, BoardVisibility, NewBoard } from "@/types/api/board"
 import type { PagedResponse } from "@/types/api/paging"
 import { apiClient } from "@/lib/api/client"
 
@@ -41,4 +41,8 @@ export async function setBoardArchived(boardId: string, value: boolean): Promise
 
 export async function deleteBoard(boardId: string): Promise<void> {
   await apiClient.delete(`/boards/${encodeURIComponent(boardId)}`)
+}
+
+export async function moveBoard(boardId: string, request: BoardMoveRequest): Promise<Board> {
+  return apiClient.put(`/boards/${encodeURIComponent(boardId)}/workspace`, request)
 }

@@ -6,6 +6,11 @@ import { boardKeys } from "@/lib/queries/keys"
 
 type Patch = (view: CachedBoardView) => CachedBoardView
 
+/** laneway-api answers 404 both when a board is gone and when the caller lost read access to it. */
+export function isBoardGone(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404
+}
+
 export function readBoard(queryClient: QueryClient, boardId: string): CachedBoardView | undefined {
   return queryClient.getQueryData<CachedBoardView>(boardKeys.detail(boardId))
 }

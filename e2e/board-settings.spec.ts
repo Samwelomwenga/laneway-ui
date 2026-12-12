@@ -6,11 +6,11 @@ import { expect, test } from "./fixtures"
 const DESCRIPTION = "Plans for the next two quarters"
 
 async function seedBoard(page: Page, context: BrowserContext, clientIp: string) {
-  await signedInUser(page)
+  const user = await signedInUser(page)
   const seed = await seedAs(context, clientIp)
   const workspaceId = await seed.workspace("Product")
   const boardId = await seed.board(workspaceId, "Roadmap", "Workspace", DESCRIPTION)
-  return { seed, workspaceId, boardId }
+  return { user, seed, workspaceId, boardId }
 }
 
 async function seedSharedBoard(page: Page, clientIp: string, role: "Normal" | "Observer") {
@@ -180,4 +180,41 @@ test("deleting an archived board asks first, then lands on home without it", asy
   await expect(boards).toHaveText([/Backlog/])
   await page.getByRole("tab", { name: "Archived" }).click()
   await expect(boards).toHaveCount(0)
+})
+
+test("moving the board takes it to the other workspace's home", async ({ page, context, clientIp }) => {
+  const { seed, workspaceId, boardId } = await seedBoard(page, context, clientIp)
+  const designId = await seed.workspace("Design")
+
+  await page.goto(`/w/${workspaceId}/b/${boardId}`)
+  const move = await openFromMenu(page, "Move board")
+  await expect(move.getByText(/^Members, lists, cards, and labels move with the board\./)).toBeVisible()
+  await move.getByRole("radio", { name: "Design" }).click()
+  await move.getByRole("button", { name: "Move board" }).click()
+
+  await expect(page).toHaveURL(`/w/${designId}/b/${boardId}`)
+  await expect(page.getByText("Moved to Design.")).toBeVisible()
+  await expect(page.getByRole("heading", { level: 1, name: "Roadmap" })).toBeAttached()
+
+  const boards = page.getByRole("main").getByRole("list", { name: "Boards" }).getByRole("link")
+  await page.goto(`/w/${designId}`)
+  await expect(boards).toHaveText([/Roadmap/])
+  await page.goto(`/w/${workspaceId}`)
+  await expect(page.getByRole("heading", { level: 1, name: "Product" })).toBeVisible()
+  await expect(boards).toHaveCount(0)
+})
+
+test("a workspace where the user is only on a board shows disabled, with the API's reason", async ({ page, context, clientIp }) => {
+  const { user, workspaceId, boardId } = await seedBoard(page, context, clientIp)
+  const owner = await seedAsNewUser(newUser(), clientIp)
+  const partnerId = await owner.workspace("Partner")
+  await owner.boardMember(await owner.board(partnerId, "Shared board", "Private"), user.username, "Normal")
+
+  await page.goto(`/w/${workspaceId}/b/${boardId}`)
+  const move = await openFromMenu(page, "Move board")
+  const partner = move.getByRole("radio", { name: /^Partner/ })
+  await partner.click()
+  await expect(move.getByText("Join this workspace to do this.")).toBeVisible()
+  await expect(partner).toBeDisabled()
+  await expect(move.getByRole("button", { name: "Move board" })).toBeDisabled()
 })
