@@ -34,3 +34,11 @@ export async function getBoardSettings(boardId: string, signal?: AbortSignal): P
 export async function updateBoardSettings(boardId: string, settings: BoardSettings): Promise<BoardSettings> {
   return apiClient.put(`/boards/${encodeURIComponent(boardId)}/settings`, settings)
 }
+
+export async function setBoardArchived(boardId: string, value: boolean): Promise<void> {
+  await apiClient.put(`/boards/${encodeURIComponent(boardId)}/archived`, { value })
+}
+
+export async function deleteBoard(boardId: string): Promise<void> {
+  await apiClient.delete(`/boards/${encodeURIComponent(boardId)}`)
+}

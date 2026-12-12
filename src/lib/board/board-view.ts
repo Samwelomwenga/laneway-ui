@@ -22,6 +22,7 @@ export function toBoardData(view: CachedBoardView, context: Context): BoardData 
     name: view.name,
     description: view.description,
     visibility: view.visibility,
+    isArchived: view.isArchived,
     workspaceId: view.workspaceId,
     lists: inOrder(view.lists).map(list => toList(list, labels, context)),
     labels: [

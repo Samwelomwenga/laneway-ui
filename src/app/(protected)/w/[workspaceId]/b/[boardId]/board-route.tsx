@@ -19,7 +19,7 @@ import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useBoardAbility } from "@/hooks/use-abilities"
 import { lastAdminRefusal, useAddBoardMember, useBoardMembers, useChangeMemberRole, useJoinBoard, useLeaveBoard, useRemoveBoardMember } from "@/hooks/use-board-members"
-import { useBoard, useUpdateBoard } from "@/hooks/use-boards"
+import { useBoard, useSetBoardArchived, useUpdateBoard } from "@/hooks/use-boards"
 import { useArchiveCard, useCreateCard, useMoveCard } from "@/hooks/use-cards"
 import { useInvites, useRevokeInvite } from "@/hooks/use-invites"
 import { rememberWorkspace } from "@/hooks/use-last-workspace"
@@ -59,7 +59,8 @@ function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string
   const peopleFor = usePeopleWrites(boardId)
   const join = useJoinBoard(boardId)
   const updateBoard = useUpdateBoard(boardId)
-  const menuRowsFor = useBoardMenuRows(boardId)
+  const setArchived = useSetBoardArchived(boardId)
+  const menuRowsFor = useBoardMenuRows(boardId, setArchived)
   const { panel, setPanel } = usePanelParam()
   const error = boardError ?? abilityError
   if (isMissingOrHidden(error)) {
@@ -112,6 +113,14 @@ function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string
         viewer={viewer}
         observerNote={READ_ONLY_ROLES.has(role)
           ? ability.relevantRuleFor("update", "Card")?.reason
+          : undefined}
+        archived={board.isArchived
+          ? {
+              ...(ability.can("archive", "Board") && {
+                onRestore: () => setArchived.mutate(false),
+              }),
+              restoring: setArchived.isPending,
+            }
           : undefined}
         {...writesFor(board, ability)}
         members={members.data}

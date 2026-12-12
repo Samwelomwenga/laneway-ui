@@ -6,14 +6,16 @@ import type { BoardSnapshot, CachedBoardView } from "@/types/board"
 import { infiniteQueryOptions, queryOptions, skipToken, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
 import { toastManager } from "@/components/ui/toast"
+import { invalidateBoardAbilities } from "@/hooks/use-abilities"
 import { profileQueries } from "@/hooks/use-profile"
-import { createBoard, getBoard, listBoards, updateBoard } from "@/lib/api/boards"
+import { createBoard, deleteBoard, getBoard, listBoards, setBoardArchived, updateBoard } from "@/lib/api/boards"
 import { ApiError } from "@/lib/api/errors"
 import { toBoardPages } from "@/lib/board/board-pages"
 import { toBoardData } from "@/lib/board/board-view"
 import { patchBoard, readBoard, restoreBoard, updateBoard as setBoardView, toastWriteFailure } from "@/lib/board/board-writes"
 import { boardKeys } from "@/lib/queries/keys"
 import { FIRST_PAGE, nextPageNumber } from "@/lib/queries/paging"
+import { removeWhenUnused } from "@/lib/queries/remove-when-unused"
 import { runScoped } from "@/lib/queries/scoped-mutation"
 import { boardHref, workspaceHref } from "@/lib/routes"
 
@@ -152,4 +154,57 @@ export function useUpdateBoard(boardId: string) {
       },
     }, edit)
   }
+}
+
+function useBoardLifecycleFailure(boardId: string) {
+  const queryClient = useQueryClient()
+  const gone = useBoardGone()
+  return (error: Error, fallback: string) => {
+    if (!gone(error, readBoard(queryClient, boardId)?.workspaceId))
+      toastWriteFailure(error, fallback)
+  }
+}
+
+export function useSetBoardArchived(boardId: string) {
+  const queryClient = useQueryClient()
+  const fail = useBoardLifecycleFailure(boardId)
+  return useMutation({
+    mutationFn: async (archived: boolean) => setBoardArchived(boardId, archived),
+    meta: {
+      lostChange: (archived: boolean) => archived
+        ? "Archive the board"
+        : "Restore the board",
+    },
+    onSuccess: () => {
+      const workspaceId = readBoard(queryClient, boardId)?.workspaceId
+      void queryClient.invalidateQueries({
+        queryKey: boardKeys.detail(boardId),
+      })
+      invalidateBoardAbilities(queryClient, boardId)
+      if (workspaceId !== undefined)
+        void invalidateWorkspaceBoards(queryClient, workspaceId)
+    },
+    onError: (error, archived) => fail(error, archived
+      ? "Couldn't archive the board."
+      : "Couldn't restore the board."),
+  })
+}
+
+export function useDeleteBoard(boardId: string) {
+  const queryClient = useQueryClient()
+  const router = useRouter()
+  const fail = useBoardLifecycleFailure(boardId)
+  return useMutation({
+    mutationFn: async (_board: { workspaceId: string, name: string }) => deleteBoard(boardId),
+    meta: {
+      lostChange: ({ name }: { name: string }) => `Delete ${name}`,
+    },
+    onSuccess: (_reply, { workspaceId, name }) => {
+      router.replace(workspaceHref(workspaceId))
+      removeWhenUnused(queryClient, boardKeys.detail(boardId))
+      void invalidateWorkspaceBoards(queryClient, workspaceId)
+      toastManager.add({ title: `Deleted ${name}.` })
+    },
+    onError: error => fail(error, "Couldn't delete the board."),
+  })
 }

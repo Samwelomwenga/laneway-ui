@@ -136,6 +136,17 @@ describe("toBoardData", () => {
     })
   })
 
+  it("says whether the board is archived, for the banner", () => {
+    const board = toBoardData({
+      ...view([]),
+      isArchived: true,
+    }, {
+      timeZone: "UTC",
+      now: new Date("2026-11-01T09:00:00Z"),
+    })
+    expect(board.isArchived).toBe(true)
+  })
+
   it("never marks a complete due date overdue", () => {
     const board = toBoardData(view([
       list({

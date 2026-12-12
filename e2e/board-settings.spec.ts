@@ -10,7 +10,7 @@ async function seedBoard(page: Page, context: BrowserContext, clientIp: string) 
   const seed = await seedAs(context, clientIp)
   const workspaceId = await seed.workspace("Product")
   const boardId = await seed.board(workspaceId, "Roadmap", "Workspace", DESCRIPTION)
-  return { workspaceId, boardId }
+  return { seed, workspaceId, boardId }
 }
 
 async function seedSharedBoard(page: Page, clientIp: string, role: "Normal" | "Observer") {
@@ -131,4 +131,53 @@ test("an observer sees the name and the description as plain text", async ({ pag
   const about = await openFromMenu(page, "About this board")
   await expect(about.getByText(DESCRIPTION)).toBeVisible()
   await expect(about.getByRole("textbox")).toHaveCount(0)
+})
+
+function banner(page: Page) {
+  return page.getByRole("note").filter({ hasText: "This board is archived." })
+}
+
+test("archiving the board shows the banner and hides add-card, and Restore removes it", async ({ page, context, clientIp }) => {
+  const { seed, workspaceId, boardId } = await seedBoard(page, context, clientIp)
+  await seed.list(boardId, "To do")
+
+  await page.goto(`/w/${workspaceId}/b/${boardId}`)
+  await expect(page.getByRole("button", { name: "Add a card" })).toBeVisible()
+  const archive = await openFromMenu(page, "Archive board")
+  await archive.getByRole("button", { name: "Archive", exact: true }).click()
+
+  await expect(banner(page)).toBeVisible()
+  await expect(view(page, "Archive board")).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Add a card" })).toHaveCount(0)
+
+  await page.reload()
+  await expect(banner(page)).toBeVisible()
+  await banner(page).getByRole("button", { name: "Restore" }).click()
+  await expect(banner(page)).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Add a card" })).toBeVisible()
+})
+
+test("deleting an archived board asks first, then lands on home without it", async ({ page, context, clientIp }) => {
+  const { seed, workspaceId, boardId } = await seedBoard(page, context, clientIp)
+  await seed.board(workspaceId, "Backlog")
+
+  await page.goto(`/w/${workspaceId}/b/${boardId}`)
+  const archive = await openFromMenu(page, "Archive board")
+  await archive.getByRole("button", { name: "Archive", exact: true }).click()
+  await expect(banner(page)).toBeVisible()
+  const lifecycle = await openFromMenu(page, "Restore or delete board")
+  await lifecycle.getByRole("button", { name: "Delete board" }).click()
+  await expect(lifecycle.getByText("Delete Roadmap and everything on it? This can't be undone.")).toBeVisible()
+  await lifecycle.getByRole("button", { name: "Cancel" }).click()
+  await expect(lifecycle.getByText(/This can't be undone/)).toHaveCount(0)
+
+  await lifecycle.getByRole("button", { name: "Delete board" }).click()
+  await lifecycle.getByRole("button", { name: "Delete", exact: true }).click()
+
+  await expect(page).toHaveURL(`/w/${workspaceId}`)
+  await expect(page.getByText("Deleted Roadmap.")).toBeVisible()
+  const boards = page.getByRole("main").getByRole("list", { name: "Boards" }).getByRole("link")
+  await expect(boards).toHaveText([/Backlog/])
+  await page.getByRole("tab", { name: "Archived" }).click()
+  await expect(boards).toHaveCount(0)
 })

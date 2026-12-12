@@ -1,23 +1,30 @@
 "use client"
 
+import type { useSetBoardArchived } from "@/hooks/use-boards"
 import type { AppAbility } from "@/lib/abilities"
 import type { BoardData } from "@/types/board"
 import type { BoardMenuRow } from "@/types/side-panel"
-import { InformationCircleIcon, Settings01Icon } from "@hugeicons/core-free-icons"
+import { Archive02Icon, Delete02Icon, InformationCircleIcon, Settings01Icon } from "@hugeicons/core-free-icons"
 import { ApiErrorNotice } from "@/components/api-error-notice"
 import { AboutView } from "@/components/side-panel/views/about-view"
+import { ArchiveBoardView, RestoreOrDeleteView } from "@/components/side-panel/views/board-lifecycle-views"
 import { SettingsView } from "@/components/side-panel/views/settings-view"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useBoardSettings, useUpdateBoardSettings } from "@/hooks/use-board-settings"
-import { useUpdateBoard } from "@/hooks/use-boards"
+import { useDeleteBoard, useUpdateBoard } from "@/hooks/use-boards"
+import { usePanelParam } from "@/hooks/use-panel-param"
 import { useWorkspace } from "@/hooks/use-workspaces"
 import { ApiError, SessionEndedError } from "@/lib/api/errors"
 
-export function useBoardMenuRows(boardId: string) {
+export function useBoardMenuRows(boardId: string, setArchived: ReturnType<typeof useSetBoardArchived>) {
   const updateBoard = useUpdateBoard(boardId)
+  const deleteBoard = useDeleteBoard(boardId)
+  const { setPanel } = usePanelParam()
 
   return (board: BoardData, ability: AppAbility): BoardMenuRow[] => {
     const canUpdate = ability.can("update", "Board")
+    const canArchive = ability.can("archive", "Board")
+    const canDelete = ability.can("delete", "Board")
     return [
       {
         id: "about",
@@ -40,6 +47,45 @@ export function useBoardMenuRows(boardId: string) {
         available: true,
         view: <SettingsContainer boardId={boardId} ability={ability} />,
       },
+      board.isArchived
+        ? {
+            id: "restore-or-delete",
+            label: "Restore or delete board",
+            icon: Delete02Icon,
+            available: canArchive || canDelete,
+            view: (
+              <RestoreOrDeleteView
+                name={board.name}
+                {...(canArchive && {
+                  onRestore: () => setArchived.mutate(false, {
+                    onSuccess: () => setPanel(null),
+                  }),
+                })}
+                restoring={setArchived.isPending}
+                {...(canDelete && {
+                  onDelete: () => deleteBoard.mutate({
+                    workspaceId: board.workspaceId,
+                    name: board.name,
+                  }),
+                })}
+                deleting={deleteBoard.isPending}
+              />
+            ),
+          }
+        : {
+            id: "archive",
+            label: "Archive board",
+            icon: Archive02Icon,
+            available: canArchive,
+            view: (
+              <ArchiveBoardView
+                onArchive={() => setArchived.mutate(true, {
+                  onSuccess: () => setPanel(null),
+                })}
+                archiving={setArchived.isPending}
+              />
+            ),
+          },
     ]
   }
 }

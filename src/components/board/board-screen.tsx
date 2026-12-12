@@ -7,6 +7,7 @@ import type { Adding } from "@/types/people"
 import type { BoardMenuRow } from "@/types/side-panel"
 import { MoreHorizontalIcon, Share08Icon, UserGroupIcon } from "@hugeicons/core-free-icons"
 import { useRef, useState } from "react"
+import { ArchivedBanner } from "@/components/board/archived-banner"
 import { Board } from "@/components/board/board"
 import { BoardTitle } from "@/components/board/board-title"
 import { ObserverNote } from "@/components/board/observer-note"
@@ -32,6 +33,7 @@ type BoardScreenProps = Readonly<BoardCallbacks & {
   onPanelChange: (panel: string | null) => void
   menuRows?: BoardMenuRow[]
   observerNote?: string
+  archived?: React.ComponentProps<typeof ArchivedBanner>
   adding?: Adding
   invites?: InviteListProps
   onJoin?: () => void
@@ -41,7 +43,7 @@ type BoardScreenProps = Readonly<BoardCallbacks & {
 const MENU = "menu"
 const PEOPLE = "people"
 
-export function BoardScreen({ name, onRename, viewer, members, membersNotice, memberEdits, allMembersLoaded = true, panel, onPanelChange, menuRows = [], observerNote, adding, invites, onJoin, joining = false, ...board }: BoardScreenProps) {
+export function BoardScreen({ name, onRename, viewer, members, membersNotice, memberEdits, allMembersLoaded = true, panel, onPanelChange, menuRows = [], observerNote, archived, adding, invites, onJoin, joining = false, ...board }: BoardScreenProps) {
   const rows: BoardMenuRow[] = [
     {
       id: PEOPLE,
@@ -101,6 +103,7 @@ export function BoardScreen({ name, onRename, viewer, members, membersNotice, me
       </header>
       <div className="flex min-h-0 flex-1">
         <div ref={boardColumnRef} tabIndex={-1} className="flex min-h-0 min-w-0 flex-1 flex-col outline-none">
+          {archived && <ArchivedBanner {...archived} />}
           {observerNote !== undefined && !noteDismissed && (
             <ObserverNote text={observerNote} onDismiss={dismissNote} />
           )}
