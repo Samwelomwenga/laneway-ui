@@ -72,3 +72,11 @@ export const checklistNameSchema = nameField(NAME_MAX_LENGTH)
 export const createCheckItemSchema = z.object({
   name: nameField(CHECK_ITEM_NAME_MAX_LENGTH),
 })
+
+export const COMMENT_MAX_LENGTH = 10_000
+
+export const COMMENT_COUNTER_FROM = 9000
+
+export const commentSchema = z.object({
+  text: textField(COMMENT_MAX_LENGTH, "Write a comment."),
+})

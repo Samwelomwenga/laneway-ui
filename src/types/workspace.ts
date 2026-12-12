@@ -5,4 +5,4 @@ export type WorkspaceItem = {
   boardOnly: boolean
 }
 
-export type WorkspaceSection = "general" | "members" | "invites" | "leave"
+export type WorkspaceSection = "general" | "members" | "invites" | "activity" | "leave"

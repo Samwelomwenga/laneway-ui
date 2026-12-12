@@ -16,6 +16,7 @@ import { TitleField } from "@/components/card-detail/title-field"
 import { Mascot } from "@/components/mascot"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 
 type CardDetailProps = Readonly<CardEdits & {
@@ -26,12 +27,13 @@ type CardDetailProps = Readonly<CardEdits & {
   placement: Placement | undefined
   lists: MoveList[]
   boardLabels: BoardLabel[]
+  conversation: React.ReactNode
   onOpenChange: (open: boolean) => void
   onClosed: () => void
   finalFocus: () => HTMLElement | null
 }>
 
-export function CardDetail({ open, card, onOpenChange, onClosed, finalFocus, ...detail }: CardDetailProps) {
+export function CardDetail({ open, card, conversation, onOpenChange, onClosed, finalFocus, ...detail }: CardDetailProps) {
   const checklistDraggingRef = useRef(false)
   const popupRef = useRef<HTMLDivElement>(null)
 
@@ -62,18 +64,27 @@ export function CardDetail({ open, card, onOpenChange, onClosed, finalFocus, ...
           if (checklistDraggingRef.current)
             event.preventBaseUIHandler()
         }}
-        className="gap-section-gap"
-        closeClassName={cn(card?.cover && "bg-popover shadow-card")}
+        className={card
+          ? "gap-0 p-0 sm:p-0 md:h-[min(52rem,calc(100dvh-2rem))] md:max-w-240 md:overflow-hidden"
+          : "gap-section-gap"}
+        closeClassName={cn(card?.cover && "bg-popover shadow-card md:bg-transparent md:shadow-none")}
       >
         {card
           ? (
-              <CardSections
-                card={card}
-                {...detail}
-                onChecklistDraggingChange={(dragging) => {
-                  checklistDraggingRef.current = dragging
-                }}
-              />
+              <div className="grid shrink-0 md:h-full md:min-h-0 md:shrink md:grid-cols-[minmax(0,1fr)_22rem] md:grid-rows-[minmax(0,1fr)]">
+                <ScrollArea className="min-h-0 min-w-0 md:h-full">
+                  <div className="flex min-w-0 flex-col gap-section-gap p-4 sm:p-7">
+                    <CardSections
+                      card={card}
+                      {...detail}
+                      onChecklistDraggingChange={(dragging) => {
+                        checklistDraggingRef.current = dragging
+                      }}
+                    />
+                  </div>
+                </ScrollArea>
+                {conversation}
+              </div>
             )
           : <NoCardHere onBack={() => onOpenChange(false)} />}
       </DialogContent>
@@ -81,7 +92,7 @@ export function CardDetail({ open, card, onOpenChange, onClosed, finalFocus, ...
   )
 }
 
-type CardSectionsProps = Readonly<Omit<CardDetailProps, "open" | "onOpenChange" | "onClosed" | "finalFocus"> & {
+type CardSectionsProps = Readonly<Omit<CardDetailProps, "open" | "conversation" | "onOpenChange" | "onClosed" | "finalFocus"> & {
   card: BoardCardData
   onChecklistDraggingChange: (dragging: boolean) => void
 }>
@@ -177,7 +188,7 @@ function NoCardHere({ onBack }: Readonly<{ onBack: () => void }>) {
 }
 
 function DetailCover({ cover }: Readonly<{ cover: NonNullable<BoardCardData["cover"]> }>) {
-  const bleed = "-mx-4 -mt-4 shrink-0 overflow-hidden sm:-mx-7 sm:-mt-7 sm:rounded-t-popover"
+  const bleed = "-mx-4 -mt-4 shrink-0 overflow-hidden sm:-mx-7 sm:-mt-7 sm:rounded-t-popover md:rounded-none"
   if (cover.kind === "color") {
     return (
       <div

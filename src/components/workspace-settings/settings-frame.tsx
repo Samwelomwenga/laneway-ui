@@ -1,7 +1,7 @@
 "use client"
 
 import type { WorkspaceSection } from "@/types/workspace"
-import { ArrowLeft01Icon, ArrowRight01Icon, Logout03Icon, Mail01Icon, SlidersHorizontalIcon, UserGroupIcon } from "@hugeicons/core-free-icons"
+import { Activity01Icon, ArrowLeft01Icon, ArrowRight01Icon, Logout03Icon, Mail01Icon, SlidersHorizontalIcon, UserGroupIcon } from "@hugeicons/core-free-icons"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Icon } from "@/components/icon"
@@ -15,13 +15,23 @@ import { cn } from "@/lib/utils"
 
 type NavItem = { section: WorkspaceSection, label: string, icon: typeof SlidersHorizontalIcon }
 
-const GENERAL: NavItem = { section: "general", label: "General", icon: SlidersHorizontalIcon }
-
-const MEMBERS: NavItem = { section: "members", label: "Members", icon: UserGroupIcon }
-
-const INVITES: NavItem = { section: "invites", label: "Invites", icon: Mail01Icon }
-
-const LEAVE: NavItem = { section: "leave", label: "Leave workspace", icon: Logout03Icon }
+const NAV_GROUPS: Array<{ name: string, items: NavItem[] }> = [
+  {
+    name: "Workspace",
+    items: [
+      { section: "general", label: "General", icon: SlidersHorizontalIcon },
+      { section: "members", label: "Members", icon: UserGroupIcon },
+      { section: "invites", label: "Invites", icon: Mail01Icon },
+      { section: "activity", label: "Activity", icon: Activity01Icon },
+    ],
+  },
+  {
+    name: "Danger",
+    items: [
+      { section: "leave", label: "Leave workspace", icon: Logout03Icon },
+    ],
+  },
+]
 
 type HeaderProps = Readonly<{
   workspaceId: string
@@ -54,32 +64,23 @@ export function WorkspaceSettingsHeader({ workspaceId, name }: HeaderProps) {
 type FrameProps = Readonly<{
   workspaceId: string
   memberCount: number | undefined
-  showInvites: boolean
-  showLeave: boolean
+  sections: readonly WorkspaceSection[]
   children: React.ReactNode
 }>
 
-export function WorkspaceSettingsFrame({ workspaceId, memberCount, showInvites, showLeave, children }: FrameProps) {
+export function WorkspaceSettingsFrame({ workspaceId, memberCount, sections, children }: FrameProps) {
   const pathname = usePathname()
   const index = workspaceSettingsHref(workspaceId)
   const onIndex = pathname === index
   const current = onIndex
     ? workspaceSettingsHref(workspaceId, "general")
     : pathname
-  const groups = [
-    {
-      name: "Workspace",
-      items: showInvites
-        ? [GENERAL, MEMBERS, INVITES]
-        : [GENERAL, MEMBERS],
-    },
-    {
-      name: "Danger",
-      items: showLeave
-        ? [LEAVE]
-        : [],
-    },
-  ].filter(group => group.items.length > 0)
+  const groups = NAV_GROUPS
+    .map(group => ({
+      ...group,
+      items: group.items.filter(item => sections.includes(item.section)),
+    }))
+    .filter(group => group.items.length > 0)
 
   return (
     <div className="mx-auto flex w-full max-w-240 gap-8 px-4 pt-4 pb-40 sm:px-6">

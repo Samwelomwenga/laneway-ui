@@ -30,6 +30,8 @@ export const inviteKeys = createKeys("invites")
 
 export const cardKeys = createKeys("cards")
 
+export const activityKeys = createKeys("activity")
+
 const usernameBase = createKeys("username")
 
 export const usernameKeys = {
