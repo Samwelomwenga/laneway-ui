@@ -90,3 +90,11 @@ export const linkSchema = z.object({
     error: nameCopy.tooLong(ATTACHMENT_NAME_MAX_LENGTH),
   }),
 })
+
+export const COMMENT_MAX_LENGTH = 10_000
+
+export const COMMENT_COUNTER_FROM = 9000
+
+export const commentSchema = z.object({
+  text: textField(COMMENT_MAX_LENGTH, "Write a comment."),
+})

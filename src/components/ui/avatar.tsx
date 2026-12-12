@@ -13,6 +13,16 @@ function Avatar({ className, ...props }: Readonly<AvatarPrimitive.Root.Props>) {
   )
 }
 
+function AvatarImage({ className, ...props }: Readonly<AvatarPrimitive.Image.Props>) {
+  return (
+    <AvatarPrimitive.Image
+      data-slot="avatar-image"
+      className={cn("aspect-square size-full rounded-chip object-cover", className)}
+      {...props}
+    />
+  )
+}
+
 function AvatarFallback({ className, ...props }: Readonly<AvatarPrimitive.Fallback.Props>) {
   return (
     <AvatarPrimitive.Fallback
@@ -23,4 +33,4 @@ function AvatarFallback({ className, ...props }: Readonly<AvatarPrimitive.Fallba
   )
 }
 
-export { Avatar, AvatarFallback }
+export { Avatar, AvatarFallback, AvatarImage }
