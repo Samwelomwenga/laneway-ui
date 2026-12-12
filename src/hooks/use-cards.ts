@@ -1,8 +1,11 @@
 import type { Card, CardChange, CardView } from "@/types/api/card"
-import type { BoardSnapshot } from "@/types/board"
+import type { BoardLabel, BoardSnapshot } from "@/types/board"
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query"
+import { invalidateArchived } from "@/hooks/use-archived"
+import { profileQueries } from "@/hooks/use-profile"
 import { addCardLabel, archiveCard, createCard, getCard, moveCard, removeCardLabel, updateCard } from "@/lib/api/cards"
 import { addPendingCard, cardDestination, cardSlot, findCard, patchCard, placeCard, relocateCard, removeCard, settleCard, settleCardEdit, toggleCardLabel } from "@/lib/board/board-cache"
+import { toArchivedCardFace } from "@/lib/board/board-view"
 import { patchBoard, readBoard, refetchBoard, restoreBoard, toastWriteFailure, updateBoard } from "@/lib/board/board-writes"
 import { toCardBody } from "@/lib/board/card-view"
 import { anchorFor, wasRenumbered } from "@/lib/board/placement"
@@ -21,6 +24,26 @@ export function useCardBody(cardId: string, enabled: boolean) {
     ...cardQueries.detail(cardId),
     enabled,
     select: toCardBody,
+  })
+}
+
+export function useArchivedCard(cardId: string, enabled: boolean, labels: readonly BoardLabel[]) {
+  const timeZone = useQuery({
+    ...profileQueries.me(),
+    select: profile => profile.timeZone,
+  }).data
+  return useQuery({
+    ...cardQueries.detail(cardId),
+    enabled: enabled && timeZone !== undefined,
+    select: view => view.isArchived && timeZone !== undefined
+      ? {
+          listId: view.listId,
+          card: toArchivedCardFace(view, labels, {
+            timeZone,
+            now: new Date(),
+          }),
+        }
+      : null,
   })
 }
 
@@ -224,6 +247,7 @@ export function useArchiveCard(boardId: string) {
         lostChange: ({ title }: CardRef) => `Archive the card ${title}`,
       },
       onMutate: async ({ cardId }) => patchBoard(queryClient, boardId, view => removeCard(view, cardId)),
+      onSuccess: () => invalidateArchived(queryClient, boardId, "cards"),
       onError: (error, { title }, snapshot) => {
         restoreBoard(queryClient, boardId, snapshot)
         toastWriteFailure(error, `Couldn't archive ${title}.`)

@@ -32,3 +32,11 @@ export async function removeCardLabel(cardId: string, labelId: string): Promise<
 export async function archiveCard(cardId: string): Promise<void> {
   await apiClient.put(`${cardPath(cardId)}/archived`, { value: true })
 }
+
+export async function restoreCard(cardId: string): Promise<void> {
+  await apiClient.put(`${cardPath(cardId)}/archived`, { value: false })
+}
+
+export async function deleteCard(cardId: string): Promise<void> {
+  await apiClient.delete(cardPath(cardId))
+}

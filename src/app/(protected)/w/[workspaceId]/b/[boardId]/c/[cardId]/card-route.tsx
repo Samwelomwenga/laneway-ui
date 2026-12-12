@@ -12,13 +12,16 @@ import { cardOpenButton } from "@/components/board/move-motion"
 import { CardDetail } from "@/components/card-detail/card-detail"
 import { useToastManager } from "@/components/ui/toast"
 import { useBoardAbility } from "@/hooks/use-abilities"
+import { useDeleteArchivedCard, useRestoreArchivedCard } from "@/hooks/use-archived"
 import { useBoard } from "@/hooks/use-boards"
-import { useCardBody, useMoveCard, useToggleCardLabel, useUpdateCard } from "@/hooks/use-cards"
+import { useArchivedCard, useCardBody, useMoveCard, useToggleCardLabel, useUpdateCard } from "@/hooks/use-cards"
 import { useCreateCheckItem, useCreateChecklist, useDeleteCheckItem, useDeleteChecklist, useMoveCheckItem, useMoveChecklist, useRenameCheckItem, useRenameChecklist, useSetChecklistArchived, useToggleCheckItem } from "@/hooks/use-checklists"
 import { duplicateLabelRefusal, useCreateLabel, useDeleteLabel, useRenameLabel } from "@/hooks/use-labels"
+import { useListNameOnBoard } from "@/hooks/use-lists"
 import { profileQueries } from "@/hooks/use-profile"
 import { isMissingOrHidden, SessionEndedError } from "@/lib/api/errors"
 import { toWireColor, toWireDueDate } from "@/lib/board/board-view"
+import { writeFailureMessage } from "@/lib/board/board-writes"
 import { locateCard, moveListsOf } from "@/lib/board/card-lookup"
 import { labelName } from "@/lib/label-colors"
 import { boardHref } from "@/lib/routes"
@@ -49,19 +52,48 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
   const { ability } = useBoardAbility(boardId)
   const located = board && locateCard(board.lists, cardId)
   const body = useCardBody(cardId, located !== undefined)
+  const archivedCard = useArchivedCard(cardId, board !== undefined && located === undefined, board?.labels ?? [])
+  const listOnBoard = board?.lists.find(list => list.id === archivedCard.data?.listId)?.name
+  const archivedList = useListNameOnBoard(boardId, archivedCard.data && listOnBoard === undefined
+    ? archivedCard.data.listId
+    : undefined)
+  const archivedListName = listOnBoard ?? archivedList.data ?? undefined
+  const archived = located === undefined && archivedCard.data && archivedListName !== undefined
+    ? { card: archivedCard.data.card, listName: archivedListName }
+    : undefined
+  const restore = useRestoreArchivedCard(boardId, cardId)
+  const remove = useDeleteArchivedCard(boardId, cardId)
   const writesFor = useCardWrites(boardId, cardId)
 
-  if (!board)
+  if (!board || (located === undefined && (archivedCard.isPending || archivedList.isLoading)))
     return null
 
   const missing = located === undefined || isMissingOrHidden(body.error)
+  const card = missing
+    ? archived?.card
+    : located.card
 
   return (
     <CardDetail
       open={open}
-      card={missing
-        ? undefined
-        : located.card}
+      card={card}
+      {...(archived && ability && {
+        archived: {
+          listName: archived.listName,
+          ...(ability.can("archive", "Card") && {
+            onRestore: () => restore.mutate(archived.card.title),
+          }),
+          restoring: restore.isPending,
+          ...(ability.can("delete", "Card") && {
+            onDelete: () => remove.mutate(archived.card.title, {
+              onSuccess: () => setOpen(false),
+            }),
+          }),
+          deleting: remove.isPending,
+          error: barError(restore.error, `Couldn't restore ${archived.card.title}.`)
+            ?? barError(remove.error, `Couldn't delete ${archived.card.title}.`),
+        },
+      })}
       description={descriptionState(body)}
       checklists={body.data?.checklists ?? []}
       placement={located?.placement}
@@ -78,6 +110,12 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
       finalFocus={() => cardOpenButton(cardId)}
     />
   )
+}
+
+function barError(error: Error | null, fallback: string): string | undefined {
+  return error === null
+    ? undefined
+    : writeFailureMessage(error, fallback, [400, 403, 409])
 }
 
 async function labelWrite(write: Promise<unknown>) {

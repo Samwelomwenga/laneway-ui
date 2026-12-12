@@ -2,17 +2,21 @@
 
 import type { useSetBoardArchived } from "@/hooks/use-boards"
 import type { AppAbility } from "@/lib/abilities"
+import type { ArchivedItem } from "@/types/archived"
 import type { BoardData } from "@/types/board"
 import type { BoardMenuRow } from "@/types/side-panel"
-import { Archive02Icon, ArrowMoveUpRightIcon, Delete02Icon, InformationCircleIcon, Settings01Icon } from "@hugeicons/core-free-icons"
+import { Archive02Icon, ArchiveArrowDownIcon, ArrowMoveUpRightIcon, Delete02Icon, InformationCircleIcon, Settings01Icon } from "@hugeicons/core-free-icons"
+import { parseAsStringLiteral, useQueryState } from "nuqs"
 import { useState } from "react"
 import { ApiErrorNotice } from "@/components/api-error-notice"
 import { AboutView } from "@/components/side-panel/views/about-view"
+import { ARCHIVED_KINDS, ArchivedItemsView } from "@/components/side-panel/views/archived-items-view"
 import { ArchiveBoardView, RestoreOrDeleteView } from "@/components/side-panel/views/board-lifecycle-views"
 import { MoveBoardView } from "@/components/side-panel/views/move-board-view"
 import { SettingsView } from "@/components/side-panel/views/settings-view"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useWorkspaceAbilities } from "@/hooks/use-abilities"
+import { useArchivedItems, useDeleteArchived, useRestoreArchived } from "@/hooks/use-archived"
 import { useBoardSettings, useUpdateBoardSettings } from "@/hooks/use-board-settings"
 import { useDeleteBoard, useMoveBoard, useUpdateBoard } from "@/hooks/use-boards"
 import { usePanelParam } from "@/hooks/use-panel-param"
@@ -50,6 +54,13 @@ export function useBoardMenuRows(boardId: string, setArchived: ReturnType<typeof
         icon: Settings01Icon,
         available: true,
         view: <SettingsContainer boardId={boardId} ability={ability} />,
+      },
+      {
+        id: "archived",
+        label: "Archived items",
+        icon: ArchiveArrowDownIcon,
+        available: true,
+        view: <ArchivedContainer boardId={boardId} board={board} ability={ability} />,
       },
       {
         id: "move",
@@ -207,6 +218,43 @@ function MoveContainer({ boardId, workspaceId }: Readonly<{ boardId: string, wor
       {...(workspaces.hasNextPage && {
         onLoadMore: () => void workspaces.fetchNextPage(),
         loadingMore: workspaces.isFetchingNextPage,
+      })}
+    />
+  )
+}
+
+function ArchivedContainer({ boardId, board, ability }: Readonly<{ boardId: string, board: BoardData, ability: AppAbility }>) {
+  const [kind, setKind] = useQueryState("archived", parseAsStringLiteral(ARCHIVED_KINDS).withDefault("cards"))
+  const [searchTerm, setSearchTerm] = useState("")
+  const items = useArchivedItems(boardId, kind, searchTerm === ""
+    ? undefined
+    : searchTerm)
+  const restore = useRestoreArchived(boardId)
+  const remove = useDeleteArchived(boardId)
+  const subject = kind === "cards"
+    ? "Card"
+    : "List"
+  const ref = ({ id, name }: ArchivedItem) => ({ kind, id, name })
+  return (
+    <ArchivedItemsView
+      kind={kind}
+      onKindChange={next => void setKind(next)}
+      searchTerm={searchTerm}
+      onSearch={setSearchTerm}
+      items={items.data}
+      failure={items.error === null
+        ? undefined
+        : <ApiErrorNotice state={items.error} onRetry={() => void items.refetch()} />}
+      listName={listId => board.lists.find(list => list.id === listId)?.name}
+      {...(ability.can("archive", subject) && {
+        onRestore: (item: ArchivedItem) => restore(ref(item)),
+      })}
+      {...(ability.can("delete", subject) && {
+        onDelete: (item: ArchivedItem) => remove(ref(item)),
+      })}
+      {...(items.hasNextPage && {
+        onLoadMore: () => void items.fetchNextPage(),
+        loadingMore: items.isFetchingNextPage,
       })}
     />
   )

@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { DeleteConfirmation } from "@/components/delete-confirmation"
 import { Button } from "@/components/ui/button"
 
 type ArchiveBoardViewProps = Readonly<{
@@ -44,17 +45,12 @@ export function RestoreOrDeleteView({ name, onRestore, restoring = false, onDele
         <Button variant="destructive" onClick={() => setConfirming(true)}>Delete board</Button>
       )}
       {onDelete && confirming && (
-        <div role="group" aria-label="Confirm delete" className="flex flex-col gap-2 rounded-card bg-destructive/10 p-3">
-          <p className="text-body text-pretty">{`Delete ${name} and everything on it? This can't be undone.`}</p>
-          <div className="flex gap-2">
-            <Button variant="destructive" disabled={deleting} onClick={onDelete}>
-              {deleting
-                ? "Deleting…"
-                : "Delete"}
-            </Button>
-            <Button variant="ghost" disabled={deleting} onClick={() => setConfirming(false)}>Cancel</Button>
-          </div>
-        </div>
+        <DeleteConfirmation
+          question={`Delete ${name} and everything on it? This can't be undone.`}
+          onDelete={onDelete}
+          onCancel={() => setConfirming(false)}
+          deleting={deleting}
+        />
       )}
     </div>
   )

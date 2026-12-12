@@ -1,10 +1,12 @@
 import type { List } from "@/types/api/list"
 import type { BoardSnapshot } from "@/types/board"
-import { useQueryClient } from "@tanstack/react-query"
-import { archiveList, createList, moveList, updateList } from "@/lib/api/lists"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { invalidateArchived } from "@/hooks/use-archived"
+import { archiveList, createList, getList, moveList, updateList } from "@/lib/api/lists"
 import { addPendingList, listDestination, listSlot, placeList, relocateList, removeList, renameList, settleList } from "@/lib/board/board-cache"
 import { patchBoard, readBoard, refetchBoard, restoreBoard, toastWriteFailure, updateBoard } from "@/lib/board/board-writes"
 import { anchorFor, wasRenumbered } from "@/lib/board/placement"
+import { listKeys } from "@/lib/queries/keys"
 import { runScoped } from "@/lib/queries/scoped-mutation"
 
 type ListName = { name: string }
@@ -111,10 +113,23 @@ export function useArchiveList(boardId: string) {
         lostChange: ({ name }: ListRef) => `Archive the list ${name}`,
       },
       onMutate: async ({ listId }) => patchBoard(queryClient, boardId, view => removeList(view, listId)),
+      onSuccess: () => invalidateArchived(queryClient, boardId, "lists"),
       onError: (error, { name }, snapshot) => {
         restoreBoard(queryClient, boardId, snapshot)
         toastWriteFailure(error, `Couldn't archive ${name}.`)
       },
     }, variables)
   }
+}
+
+/** The name is `null` when the list sits on another board. */
+export function useListNameOnBoard(boardId: string, listId: string | undefined) {
+  return useQuery({
+    queryKey: listKeys.detail(listId ?? ""),
+    queryFn: async ({ signal }) => getList(listId ?? "", signal),
+    enabled: listId !== undefined,
+    select: list => list.boardId === boardId
+      ? list.name
+      : null,
+  })
 }

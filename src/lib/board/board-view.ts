@@ -1,6 +1,6 @@
 import type { CalendarDay } from "@/lib/card-fields"
 import type { LabelColor } from "@/lib/label-colors"
-import type { CardCover } from "@/types/api/card"
+import type { Card, CardCover } from "@/types/api/card"
 import type { Color } from "@/types/api/color"
 import type { Label } from "@/types/api/label"
 import type { BoardCardData, BoardData, BoardLabel, BoardListData, CachedBoardView, CachedCard, CachedList, CardFaceData } from "@/types/board"
@@ -41,6 +41,14 @@ function toList(list: CachedList, labels: Map<string, BoardLabel>, context: Cont
     }),
     cards: inOrder(list.cards).map(card => toCard(card, labels, context)),
   }
+}
+
+export function toArchivedCardFace(card: Card, labels: readonly BoardLabel[], context: Context): BoardCardData {
+  return toCard(
+    { ...card, hasDescription: card.description !== "" },
+    new Map(labels.map(label => [label.id, label])),
+    context,
+  )
 }
 
 function toCard(card: CachedCard, labels: Map<string, BoardLabel>, context: Context): BoardCardData {

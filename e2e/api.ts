@@ -89,6 +89,8 @@ export type Seeder = Readonly<{
   label: (boardId: string, label: { name?: string, color?: LabelColor }) => Promise<string>
   checklist: (cardId: string, name: string, items: [name: string, checked: boolean][]) => Promise<string>
   archiveChecklist: (checklistId: string) => Promise<void>
+  archiveList: (listId: string) => Promise<void>
+  archiveCard: (cardId: string) => Promise<void>
   boardMember: (boardId: string, username: string, role: BoardRole) => Promise<{ userId: string }>
   boardRole: (boardId: string, userId: string, role: BoardRole) => Promise<void>
   workspaceMember: (workspaceId: string, username: string) => Promise<{ userId: string }>
@@ -102,6 +104,15 @@ function seeder(cookie: string, clientIp: string): Seeder {
     expect(response.status, `creating ${what} failed`).toBe(201)
     const { data } = await response.json() as { data: { id: string } }
     return data.id
+  }
+  async function archive(path: string, what: string): Promise<void> {
+    const response = await callAsProxy(path, {
+      clientIp,
+      cookie,
+      method: "PUT",
+      body: { value: true },
+    })
+    expect(response.ok, `archiving ${what} failed`).toBe(true)
   }
   return {
     workspace: async name => create("/api/v1/workspaces", { name, visibility: "Private" }, `workspace ${name}`),
@@ -118,24 +129,10 @@ function seeder(cookie: string, clientIp: string): Seeder {
       }
       return checklistId
     },
-    archiveChecklist: async (checklistId) => {
-      const response = await callAsProxy(`/api/v1/checklists/${checklistId}/archived`, {
-        clientIp,
-        cookie,
-        method: "PUT",
-        body: { value: true },
-      })
-      expect(response.ok, "archiving the checklist failed").toBe(true)
-    },
-    archiveBoard: async (boardId) => {
-      const response = await callAsProxy(`/api/v1/boards/${boardId}/archived`, {
-        clientIp,
-        cookie,
-        method: "PUT",
-        body: { value: true },
-      })
-      expect(response.ok, "archiving the board failed").toBe(true)
-    },
+    archiveChecklist: async checklistId => archive(`/api/v1/checklists/${checklistId}/archived`, "the checklist"),
+    archiveBoard: async boardId => archive(`/api/v1/boards/${boardId}/archived`, "the board"),
+    archiveList: async listId => archive(`/api/v1/lists/${listId}/archived`, "the list"),
+    archiveCard: async cardId => archive(`/api/v1/cards/${cardId}/archived`, "the card"),
     boardSettings: async (boardId, settings) => {
       const current = await callAsProxy(`/api/v1/boards/${boardId}/settings`, { clientIp, cookie, method: "GET" })
       expect(current.ok, "reading the board settings failed").toBe(true)

@@ -46,14 +46,16 @@ export function refetchBoard(queryClient: QueryClient, boardId: string): void {
  * A move passes only 403, because its fallback already says the item went back.
  */
 export function toastWriteFailure(error: Error, fallback: string, apiStatuses: readonly number[] = [403, 409]): void {
-  if (error instanceof SessionEndedError) {
-    return
-  }
-  const fromApi = error instanceof ApiError && apiStatuses.includes(error.status)
-  toastManager.add({
-    title: fromApi
-      ? error.message
-      : fallback,
-    type: "error",
-  })
+  const title = writeFailureMessage(error, fallback, apiStatuses)
+  if (title !== undefined)
+    toastManager.add({ title, type: "error" })
+}
+
+/** `undefined` when the session ended, since signing in again already says why. */
+export function writeFailureMessage(error: Error, fallback: string, apiStatuses: readonly number[]): string | undefined {
+  if (error instanceof SessionEndedError)
+    return undefined
+  return error instanceof ApiError && apiStatuses.includes(error.status)
+    ? error.message
+    : fallback
 }

@@ -1,11 +1,13 @@
 "use client"
 
 import type { MoveDestination, MoveList } from "@/components/board/move-card-panel"
+import type { ArchivedCardBarProps } from "@/components/card-detail/archived-card-bar"
 import type { Placement } from "@/lib/board/placement"
 import type { BoardCardData, BoardLabel, CardEdits, ChecklistData, DescriptionState } from "@/types/board"
 import Image from "next/image"
 import { useRef, useState } from "react"
 import { MoveCardPanel } from "@/components/board/move-card-panel"
+import { ArchivedCardBar } from "@/components/card-detail/archived-card-bar"
 import { Checklists } from "@/components/card-detail/checklists"
 import { DescriptionField } from "@/components/card-detail/description-field"
 import { DueDateField } from "@/components/card-detail/due-date-field"
@@ -26,6 +28,7 @@ type CardDetailProps = Readonly<CardEdits & {
   placement: Placement | undefined
   lists: MoveList[]
   boardLabels: BoardLabel[]
+  archived?: ArchivedCardBarProps & { listName: string }
   onOpenChange: (open: boolean) => void
   onClosed: () => void
   finalFocus: () => HTMLElement | null
@@ -93,6 +96,7 @@ function CardSections({
   placement,
   lists,
   boardLabels,
+  archived,
   onRename,
   onDescriptionChange,
   onDueChange,
@@ -106,7 +110,7 @@ function CardSections({
   const moveButtonRef = useRef<HTMLButtonElement>(null)
   const pendingMoveRef = useRef<MoveDestination>(undefined)
   const [moveOpen, setMoveOpen] = useState(false)
-  const listName = lists.find(list => list.id === placement?.listId)?.name
+  const listName = archived?.listName ?? lists.find(list => list.id === placement?.listId)?.name
 
   function finishMove() {
     const to = pendingMoveRef.current
@@ -118,6 +122,7 @@ function CardSections({
   return (
     <>
       {card.cover && <DetailCover cover={card.cover} />}
+      {archived && <ArchivedCardBar title={card.title} {...archived} />}
       <header className="flex flex-col items-start gap-1 pe-8">
         <DialogTitle className={cn(onRename && "sr-only")}>{card.title}</DialogTitle>
         {onRename && <TitleField title={card.title} onRename={onRename} />}

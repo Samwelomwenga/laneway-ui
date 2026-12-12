@@ -1,4 +1,5 @@
 import type { ArchiveFilter, Board, BoardChange, BoardMoveRequest, BoardSettings, BoardView, BoardVisibility, NewBoard } from "@/types/api/board"
+import type { Card } from "@/types/api/card"
 import type { PagedResponse } from "@/types/api/paging"
 import { apiClient } from "@/lib/api/client"
 
@@ -41,6 +42,13 @@ export async function setBoardArchived(boardId: string, value: boolean): Promise
 
 export async function deleteBoard(boardId: string): Promise<void> {
   await apiClient.delete(`/boards/${encodeURIComponent(boardId)}`)
+}
+
+export async function listArchivedCards(boardId: string, pageNumber: number, searchTerm: string | undefined, signal?: AbortSignal): Promise<PagedResponse<Card>> {
+  return apiClient.getPage(`/boards/${encodeURIComponent(boardId)}/cards`, {
+    params: { pageNumber, archived: "Only", searchTerm },
+    signal,
+  })
 }
 
 export async function moveBoard(boardId: string, request: BoardMoveRequest): Promise<Board> {
