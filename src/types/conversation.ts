@@ -50,16 +50,15 @@ export type ConversationView = "comments" | "all"
 
 export type FeedCopy = Readonly<{ list: string, empty: string }>
 
-/** `restore` puts the text back where the reader typed it, so they can try again. */
-export type CommentWriteOutcome = "done" | "restore"
+export type RestoreText = () => void
 
 export type CommentEdits = {
-  onEdit: (commentId: string, text: string) => Promise<CommentWriteOutcome>
+  onEdit: (commentId: string, text: string, restore: RestoreText) => void
   onDelete: (commentId: string) => void
 }
 
 export type ComposerSlot
-  = | { kind: "composer", onPost: (text: string) => Promise<CommentWriteOutcome> }
+  = | { kind: "composer", onPost: (text: string, restore: RestoreText) => void }
     | { kind: "refused", reason: string }
     | { kind: "none" }
 

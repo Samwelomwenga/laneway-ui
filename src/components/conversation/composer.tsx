@@ -1,6 +1,6 @@
 "use client"
 
-import type { CommentWriteOutcome } from "@/types/conversation"
+import type { RestoreText } from "@/types/conversation"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm, useWatch } from "react-hook-form"
 import { Button } from "@/components/ui/button"
@@ -9,7 +9,7 @@ import { COMMENT_COUNTER_FROM, COMMENT_MAX_LENGTH, commentSchema } from "@/lib/b
 
 const COUNT = new Intl.NumberFormat("en-US")
 
-export function Composer({ onPost }: Readonly<{ onPost: (text: string) => Promise<CommentWriteOutcome> }>) {
+export function Composer({ onPost }: Readonly<{ onPost: (text: string, restore: RestoreText) => void }>) {
   const form = useForm({
     resolver: zodResolver(commentSchema),
     defaultValues: { text: "" },
@@ -22,11 +22,10 @@ export function Composer({ onPost }: Readonly<{ onPost: (text: string) => Promis
       noValidate
       className="flex flex-col gap-2"
       onSubmit={(event) => {
-        void form.handleSubmit(async ({ text }) => {
+        void form.handleSubmit(({ text }) => {
           form.setValue("text", "")
           form.setFocus("text")
-          if (await onPost(text) === "restore")
-            form.setValue("text", text, { shouldDirty: true })
+          onPost(text, () => form.setValue("text", text, { shouldDirty: true }))
         })(event)
       }}
     >

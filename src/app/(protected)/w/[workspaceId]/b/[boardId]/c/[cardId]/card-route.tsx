@@ -4,7 +4,7 @@ import type { AppAbility } from "@/lib/abilities"
 import type { Placement } from "@/lib/board/placement"
 import type { CalendarDay } from "@/lib/card-fields"
 import type { BoardCardData, BoardData, BoardLabel, CardEdits, ChecklistEdits, DescriptionState, LabelEdits } from "@/types/board"
-import type { CommentEdits, CommentWriteOutcome, ComposerSlot, ConversationView } from "@/types/conversation"
+import type { CommentEdits, ComposerSlot, ConversationView, RestoreText } from "@/types/conversation"
 import { useParams, useRouter } from "next/navigation"
 import { useState } from "react"
 import { useCardHistory } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/card-history"
@@ -43,7 +43,7 @@ function descriptionState(body: ReturnType<typeof useCardBody>): DescriptionStat
   return { status: "loading" }
 }
 
-function composerSlot(ability: AppAbility | undefined, onPost: (text: string) => Promise<CommentWriteOutcome>): ComposerSlot {
+function composerSlot(ability: AppAbility | undefined, onPost: (text: string, restore: RestoreText) => void): ComposerSlot {
   if (!ability)
     return { kind: "none" }
   if (ability.can("create", "Comment"))
@@ -76,7 +76,7 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
 
   const missing = located === undefined || isMissingOrHidden(body.error)
   const commentEdits: CommentEdits = {
-    onEdit: async (commentId, text) => editComment({ commentId, text }),
+    onEdit: (commentId, text, restore) => editComment({ commentId, text, restore }),
     onDelete: deleteComment,
   }
 

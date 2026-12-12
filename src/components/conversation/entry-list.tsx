@@ -1,4 +1,4 @@
-import type { CommentEdits, ConversationEntry } from "@/types/conversation"
+import type { CommentEdits, ConversationEntry, RestoreText } from "@/types/conversation"
 import { ActivityLine } from "@/components/conversation/activity-line"
 import { CommentRow } from "@/components/conversation/comment-row"
 import { Button } from "@/components/ui/button"
@@ -20,7 +20,7 @@ export function EntryItem({ entry, timeZone, now, commentEdits }: EntryProps) {
       timeZone={timeZone}
       now={now}
       {...(commentEdits && entry.editable && {
-        onEdit: async (text: string) => commentEdits.onEdit(entry.id, text),
+        onEdit: (text: string, restore: RestoreText) => commentEdits.onEdit(entry.id, text, restore),
       })}
       {...(commentEdits && entry.deletable && {
         onDelete: () => commentEdits.onDelete(entry.id),

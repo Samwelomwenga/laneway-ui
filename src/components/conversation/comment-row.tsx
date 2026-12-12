@@ -1,6 +1,6 @@
 "use client"
 
-import type { CommentWriteOutcome, ConversationComment } from "@/types/conversation"
+import type { ConversationComment, RestoreText } from "@/types/conversation"
 import { useState } from "react"
 import { MemberAvatar } from "@/components/members/member-avatar"
 import { Button } from "@/components/ui/button"
@@ -13,7 +13,7 @@ type RowProps = Readonly<{
   comment: ConversationComment
   timeZone: string
   now: Date
-  onEdit?: (text: string) => Promise<CommentWriteOutcome>
+  onEdit?: (text: string, restore: RestoreText) => void
   onDelete?: () => void
 }>
 
@@ -31,13 +31,12 @@ export function CommentRow({ comment, timeZone, now, onEdit, onDelete }: RowProp
   const { id, author, createdAt, text, edited, pending } = comment
   const [mode, setMode] = useState<Mode>({ kind: "reading" })
 
-  async function save(draft: string) {
+  function save(draft: string) {
     const trimmed = draft.trim()
     setMode({ kind: "reading" })
     if (trimmed === text || !onEdit)
       return
-    if (await onEdit(trimmed) === "restore")
-      setMode({ kind: "editing", draft: trimmed })
+    onEdit(trimmed, () => setMode({ kind: "editing", draft: trimmed }))
   }
 
   return (
@@ -64,7 +63,7 @@ export function CommentRow({ comment, timeZone, now, onEdit, onDelete }: RowProp
                 className="flex flex-col gap-2"
                 onSubmit={(event) => {
                   event.preventDefault()
-                  void save(mode.draft)
+                  save(mode.draft)
                 }}
               >
                 <Textarea

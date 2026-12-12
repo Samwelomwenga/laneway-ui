@@ -2,7 +2,7 @@ import type { QueryClient, QueryKey } from "@tanstack/react-query"
 import type { ActivityEntry } from "@/types/api/activity"
 import type { Profile } from "@/types/api/user"
 import type { BoardSnapshot } from "@/types/board"
-import type { ActivityPages, CommentWriteOutcome } from "@/types/conversation"
+import type { ActivityPages } from "@/types/conversation"
 import { useQueryClient } from "@tanstack/react-query"
 import { toastManager } from "@/components/ui/toast"
 import { cardFeedsKey } from "@/hooks/use-activity"
@@ -12,7 +12,7 @@ import { ApiError } from "@/lib/api/errors"
 import { shiftCommentCount } from "@/lib/board/board-cache"
 import { patchBoard, readBoard, restoreBoard, toastWriteFailure } from "@/lib/board/board-writes"
 import { profileKeys } from "@/lib/queries/keys"
-import { runScopedAsync } from "@/lib/queries/scoped-mutation"
+import { runScoped } from "@/lib/queries/scoped-mutation"
 
 type FeedsSnapshot = Array<[QueryKey, ActivityPages | undefined]>
 
@@ -110,92 +110,82 @@ function pendingEntry(queryClient: QueryClient, boardId: string, cardId: string,
   }
 }
 
-type NewComment = { text: string, pendingId: string }
+type NewComment = { text: string, pendingId: string, restore: () => void }
 
 export function useCreateComment(boardId: string, cardId: string) {
   const queryClient = useQueryClient()
-  return async (text: string): Promise<CommentWriteOutcome> => {
-    try {
-      await runScopedAsync<ActivityEntry, NewComment, CommentSnapshot>(queryClient, `card:${cardId}`, {
-        mutationFn: async variables => createComment(cardId, variables.text),
-        meta: {
-          lostChange: () => "Post your comment",
-        },
-        onMutate: async ({ text: pendingText, pendingId }) => {
-          const pending = pendingEntry(queryClient, boardId, cardId, pendingId, pendingText)
-          const feeds = await patchFeeds(queryClient, cardId, (entries, pageIndex) => pending && pageIndex === 0
-            ? [pending, ...entries]
-            : entries)
-          const board = await patchBoard(queryClient, boardId, view => shiftCommentCount(view, cardId, 1))
-          return { ...board, feeds }
-        },
-        onSuccess: (entry, { pendingId }) => {
-          setFeeds(queryClient, cardId, entries => entries.map(item => item.id === pendingId
-            ? entry
-            : item))
-        },
-        onError: (error, _variables, snapshot) => {
-          restoreFeeds(queryClient, snapshot?.feeds)
-          restoreBoard(queryClient, boardId, snapshot)
-          toastFailure(error, "Couldn't post your comment.")
-        },
-      }, {
-        text,
-        pendingId: pendingCommentId(),
-      })
-      return "done"
-    }
-    catch (error) {
-      return isRefusal(error)
-        ? "done"
-        : "restore"
-    }
+  return (text: string, restore: () => void) => {
+    runScoped<ActivityEntry, NewComment, CommentSnapshot>(queryClient, `card:${cardId}`, {
+      mutationFn: async variables => createComment(cardId, variables.text),
+      meta: {
+        lostChange: () => "Post your comment",
+      },
+      onMutate: async ({ text: pendingText, pendingId }) => {
+        const pending = pendingEntry(queryClient, boardId, cardId, pendingId, pendingText)
+        const feeds = await patchFeeds(queryClient, cardId, (entries, pageIndex) => pending && pageIndex === 0
+          ? [pending, ...entries]
+          : entries)
+        const board = await patchBoard(queryClient, boardId, view => shiftCommentCount(view, cardId, 1))
+        return { ...board, feeds }
+      },
+      onSuccess: (entry, { pendingId }) => {
+        setFeeds(queryClient, cardId, entries => entries.map(item => item.id === pendingId
+          ? entry
+          : item))
+      },
+      onError: (error, variables, snapshot) => {
+        restoreFeeds(queryClient, snapshot?.feeds)
+        restoreBoard(queryClient, boardId, snapshot)
+        toastFailure(error, "Couldn't post your comment.")
+        if (!isRefusal(error))
+          variables.restore()
+      },
+    }, {
+      text,
+      pendingId: pendingCommentId(),
+      restore,
+    })
   }
 }
 
-type CommentEdit = { commentId: string, text: string }
+type CommentEdit = { commentId: string, text: string, restore: () => void }
 
 export function useEditComment(cardId: string) {
   const queryClient = useQueryClient()
-  return async (variables: CommentEdit): Promise<CommentWriteOutcome> => {
-    try {
-      await runScopedAsync<ActivityEntry, CommentEdit, FeedsSnapshot>(queryClient, `card:${cardId}`, {
-        mutationFn: async ({ commentId, text }) => editComment(commentId, text),
-        meta: {
-          lostChange: () => "Save your comment edit",
-        },
-        onMutate: async ({ commentId, text }) => patchFeeds(queryClient, cardId, entries => entries.map(entry => entry.id === commentId
-          ? {
-              ...entry,
-              text,
-              updatedAt: new Date().toISOString(),
-            }
-          : entry)),
-        onSuccess: (entry) => {
-          setFeeds(queryClient, cardId, entries => entries.map(item => item.id === entry.id
-            ? entry
-            : item))
-        },
-        onError: (error, { commentId }, feeds) => {
-          restoreFeeds(queryClient, feeds)
-          if (!dropIfGone(queryClient, cardId, commentId, error))
-            toastFailure(error, "Couldn't save your edit.")
-        },
-      }, variables)
-      return "done"
-    }
-    catch (error) {
-      return isRefusal(error) || isGone(error)
-        ? "done"
-        : "restore"
-    }
+  return (variables: CommentEdit) => {
+    runScoped<ActivityEntry, CommentEdit, FeedsSnapshot>(queryClient, `card:${cardId}`, {
+      mutationFn: async ({ commentId, text }) => editComment(commentId, text),
+      meta: {
+        lostChange: () => "Save your comment edit",
+      },
+      onMutate: async ({ commentId, text }) => patchFeeds(queryClient, cardId, entries => entries.map(entry => entry.id === commentId
+        ? {
+            ...entry,
+            text,
+            updatedAt: new Date().toISOString(),
+          }
+        : entry)),
+      onSuccess: (entry) => {
+        setFeeds(queryClient, cardId, entries => entries.map(item => item.id === entry.id
+          ? entry
+          : item))
+      },
+      onError: (error, { commentId, restore }, feeds) => {
+        restoreFeeds(queryClient, feeds)
+        if (dropIfGone(queryClient, cardId, commentId, error))
+          return
+        toastFailure(error, "Couldn't save your edit.")
+        if (!isRefusal(error))
+          restore()
+      },
+    }, variables)
   }
 }
 
 export function useDeleteComment(boardId: string, cardId: string) {
   const queryClient = useQueryClient()
   return (commentId: string) => {
-    void runScopedAsync<void, string, CommentSnapshot>(queryClient, `card:${cardId}`, {
+    runScoped<void, string, CommentSnapshot>(queryClient, `card:${cardId}`, {
       mutationFn: async id => deleteComment(id),
       meta: {
         lostChange: () => "Delete your comment",
@@ -212,6 +202,6 @@ export function useDeleteComment(boardId: string, cardId: string) {
         restoreBoard(queryClient, boardId, snapshot)
         toastFailure(error, "Couldn't delete the comment.")
       },
-    }, commentId).catch(() => {})
+    }, commentId)
   }
 }
