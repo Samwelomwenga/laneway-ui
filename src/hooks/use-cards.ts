@@ -3,7 +3,7 @@ import type { BoardSnapshot, CardCover, CardWriteSnapshot } from "@/types/board"
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toastManager } from "@/components/ui/toast"
 import { addCardLabel, archiveCard, createCard, getCard, moveCard, removeCardLabel, setCover, updateCard } from "@/lib/api/cards"
-import { ApiError } from "@/lib/api/errors"
+import { ApiError, isGone } from "@/lib/api/errors"
 import { ALREADY_DELETED } from "@/lib/attachments"
 import { addPendingCard, cardDestination, cardSlot, findCard, patchCard, placeCard, relocateCard, removeCard, settleCard, settleCardEdit, toggleCardLabel } from "@/lib/board/board-cache"
 import { toCoverChange, toWireCover } from "@/lib/board/board-view"
@@ -248,7 +248,7 @@ export function useArchiveCard(boardId: string) {
 type CoverRequest = { cover: CardCover | undefined, cardTitle: string }
 
 function toastCoverFailure(error: Error) {
-  if (error instanceof ApiError && error.status === 404) {
+  if (isGone(error)) {
     toastManager.add({ title: ALREADY_DELETED, type: "error" })
     return
   }

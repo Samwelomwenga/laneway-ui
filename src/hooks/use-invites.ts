@@ -4,7 +4,7 @@ import type { PagedResponse } from "@/types/api/paging"
 import type { Invite } from "@/types/people"
 import { infiniteQueryOptions, skipToken, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { listBoardInvites, revokeBoardInvite } from "@/lib/api/board-members"
-import { ApiError } from "@/lib/api/errors"
+import { isGone } from "@/lib/api/errors"
 import { unsubscribeInvites } from "@/lib/api/invites"
 import { fullName } from "@/lib/api/profile"
 import { listWorkspaceInvites, revokeWorkspaceInvite } from "@/lib/api/workspace-members"
@@ -39,7 +39,7 @@ async function revoke(target: InviteTarget, inviteId: string): Promise<void> {
       : revokeWorkspaceInvite(target.workspaceId, inviteId))
   }
   catch (error) {
-    if (!(error instanceof ApiError && error.status === 404))
+    if (!isGone(error))
       throw error
   }
 }

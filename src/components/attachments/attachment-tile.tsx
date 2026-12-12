@@ -23,7 +23,7 @@ import { Input } from "@/components/ui/input"
 import { contentUrl } from "@/lib/api/attachments"
 import { extensionOf, KIB, MIB } from "@/lib/attachments"
 import { ATTACHMENT_NAME_MAX_LENGTH, attachmentNameSchema } from "@/lib/board-schemas"
-import { cn } from "@/lib/utils"
+import { cn, focusOnMount } from "@/lib/utils"
 
 type IconData = React.ComponentProps<typeof Icon>["icon"]
 
@@ -90,8 +90,6 @@ const SMALL_BUTTON_CLASS = "h-control-sm px-2 text-meta"
 const TILE_CLASS = "group/tile relative flex flex-col overflow-hidden rounded-card bg-card shadow-card"
 
 const opener = "truncate text-meta font-semibold outline-none after:absolute after:inset-0 after:rounded-card focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
-
-const focusOnMount = (element: HTMLElement | null) => element?.focus()
 
 type Mode
   = | { kind: "viewing" }

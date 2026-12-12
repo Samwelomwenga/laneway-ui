@@ -5,7 +5,7 @@ import type { CardWriteSnapshot } from "@/types/board"
 import { MutationObserver, useMutationState, useQueryClient } from "@tanstack/react-query"
 import { toastManager } from "@/components/ui/toast"
 import { addLink, contentUrl, deleteAttachment, refreshAttachmentAccess, renameAttachment, uploadAttachment } from "@/lib/api/attachments"
-import { ApiError, SessionEndedError } from "@/lib/api/errors"
+import { ApiError, isGone, SessionEndedError } from "@/lib/api/errors"
 import { ALREADY_DELETED, checkCoverImage, checkFile } from "@/lib/attachments"
 import { patchCard } from "@/lib/board/board-cache"
 import { refetchBoard, toastWriteFailure, updateBoard } from "@/lib/board/board-writes"
@@ -24,7 +24,7 @@ export function useOpenAttachment(cardId: string) {
     catch (error) {
       if (error instanceof SessionEndedError)
         return
-      if (error instanceof ApiError && error.status === 404) {
+      if (isGone(error)) {
         void queryClient.invalidateQueries({
           queryKey: cardKeys.detail(cardId),
         })
@@ -190,7 +190,7 @@ async function outcomeOf(write: Promise<unknown>): Promise<WriteOutcome> {
 }
 
 function toastAttachmentFailure(error: Error, fallback: string) {
-  if (error instanceof ApiError && error.status === 404) {
+  if (isGone(error)) {
     toastManager.add({ title: ALREADY_DELETED, type: "error" })
     return
   }

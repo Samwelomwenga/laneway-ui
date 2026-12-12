@@ -19,7 +19,7 @@ import { FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { CHECK_ITEM_NAME_MAX_LENGTH, checklistNameSchema, createCheckItemSchema, NAME_MAX_LENGTH } from "@/lib/board-schemas"
 import { findPlacement, landingPlacement } from "@/lib/board/placement"
-import { cn, plural } from "@/lib/utils"
+import { cn, focusOnMount, plural } from "@/lib/utils"
 
 const SCREEN_READER_INSTRUCTIONS: ScreenReaderInstructions = {
   draggable: "Press Space to pick up. While dragging, use the arrow keys to move, Space or Enter to drop, and Escape to cancel.",
@@ -30,8 +30,6 @@ const GRIP_CLASS = "flex w-6 shrink-0 cursor-grab items-center justify-center se
 const HOVER_REVEAL_CLASS = "pointer-fine:opacity-0 pointer-fine:group-focus-within/item:opacity-100 pointer-fine:group-hover/item:opacity-100 pointer-fine:aria-expanded:opacity-100"
 
 const checkItemId = (item: CheckItem) => item.id
-
-const focusOnMount = (element: HTMLInputElement | null) => element?.focus()
 
 type Columns = Record<string, CheckItem[]>
 

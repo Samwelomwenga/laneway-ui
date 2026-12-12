@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { COMMENT_MAX_LENGTH } from "@/lib/board-schemas"
 import { formatEntryTime } from "@/lib/dates"
-import { cn } from "@/lib/utils"
+import { cn, focusOnMount } from "@/lib/utils"
 
 type RowProps = Readonly<{
   comment: ConversationComment
@@ -18,10 +18,6 @@ type RowProps = Readonly<{
 }>
 
 type Mode = { kind: "reading" } | { kind: "editing", draft: string } | { kind: "confirming" }
-
-function focusOnMount(field: HTMLTextAreaElement | null) {
-  field?.focus()
-}
 
 function revealOnMount(node: HTMLElement | null) {
   node?.scrollIntoView({ block: "nearest" })
