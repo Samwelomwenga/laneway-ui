@@ -3,8 +3,8 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/r
 import { invalidateBoardAbilities } from "@/hooks/use-abilities"
 import { useBoardGone } from "@/hooks/use-boards"
 import { getBoardSettings, updateBoardSettings } from "@/lib/api/boards"
-import { readBoard } from "@/lib/board/board-writes"
-import { boardKeys, boardSettingsKeys } from "@/lib/queries/keys"
+import { readBoard, refetchBoard } from "@/lib/board/board-writes"
+import { boardSettingsKeys } from "@/lib/queries/keys"
 
 const boardSettingsQueries = {
   detail: (boardId: string) => queryOptions({
@@ -28,9 +28,7 @@ export function useUpdateBoardSettings(boardId: string) {
     },
     onSuccess: (settings) => {
       queryClient.setQueryData(boardSettingsKeys.detail(boardId), settings)
-      void queryClient.invalidateQueries({
-        queryKey: boardKeys.detail(boardId),
-      })
+      refetchBoard(queryClient, boardId)
       invalidateBoardAbilities(queryClient, boardId)
     },
     onError: (error) => {

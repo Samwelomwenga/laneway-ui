@@ -9,10 +9,10 @@ import { toastManager } from "@/components/ui/toast"
 import { invalidateBoardAbilities, invalidateWorkspaceAbilities, refetchFindsBoardGone } from "@/hooks/use-abilities"
 import { profileQueries } from "@/hooks/use-profile"
 import { createBoard, deleteBoard, getBoard, listBoards, moveBoard, setBoardArchived, updateBoard } from "@/lib/api/boards"
-import { ApiError } from "@/lib/api/errors"
+import { ApiError, isGone } from "@/lib/api/errors"
 import { toBoardPages } from "@/lib/board/board-pages"
 import { toBoardData } from "@/lib/board/board-view"
-import { isBoardGone, patchBoard, readBoard, restoreBoard, updateBoard as setBoardView, toastWriteFailure } from "@/lib/board/board-writes"
+import { patchBoard, readBoard, refetchBoard, restoreBoard, updateBoard as setBoardView, toastWriteFailure } from "@/lib/board/board-writes"
 import { boardKeys } from "@/lib/queries/keys"
 import { FIRST_PAGE, nextPageNumber } from "@/lib/queries/paging"
 import { removeWhenUnused } from "@/lib/queries/remove-when-unused"
@@ -97,7 +97,7 @@ export function useBoard(boardId: string) {
 export function useBoardGone() {
   const router = useRouter()
   return (error: Error, workspaceId: string | undefined): boolean => {
-    if (!isBoardGone(error))
+    if (!isGone(error))
       return false
     toastManager.add({
       title: "This board is gone or you lost access.",
@@ -176,9 +176,7 @@ export function useSetBoardArchived(boardId: string) {
     },
     onSuccess: () => {
       const workspaceId = readBoard(queryClient, boardId)?.workspaceId
-      void queryClient.invalidateQueries({
-        queryKey: boardKeys.detail(boardId),
-      })
+      refetchBoard(queryClient, boardId)
       invalidateBoardAbilities(queryClient, boardId)
       if (workspaceId !== undefined)
         void invalidateWorkspaceBoards(queryClient, workspaceId)

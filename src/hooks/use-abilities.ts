@@ -3,7 +3,7 @@ import type { Abilities } from "@/types/api/membership"
 import { queryOptions, skipToken, useQueries, useQuery } from "@tanstack/react-query"
 import { toAbility } from "@/lib/abilities"
 import { getBoardAbilities, getWorkspaceAbilities } from "@/lib/api/abilities"
-import { isBoardGone } from "@/lib/board/board-writes"
+import { isGone } from "@/lib/api/errors"
 import { boardAbilityKeys, workspaceAbilityKeys } from "@/lib/queries/keys"
 
 const boardAbilityQueries = {
@@ -35,7 +35,7 @@ export async function refetchFindsBoardGone(queryClient: QueryClient, boardId: s
     return false
   }
   catch (error) {
-    return isBoardGone(error)
+    return isGone(error)
   }
 }
 

@@ -9,6 +9,7 @@ import { listArchivedCards } from "@/lib/api/boards"
 import { deleteCard, restoreCard } from "@/lib/api/cards"
 import { deleteList, listArchivedLists, restoreList } from "@/lib/api/lists"
 import { refetchBoard, toastWriteFailure } from "@/lib/board/board-writes"
+import { refetchCard } from "@/lib/board/card-writes"
 import { archivedKeys, boardKeys, cardKeys } from "@/lib/queries/keys"
 import { FIRST_PAGE, nextPageNumber } from "@/lib/queries/paging"
 import { removeWhenUnused } from "@/lib/queries/remove-when-unused"
@@ -105,11 +106,8 @@ export function useRestoreArchived(boardId: string) {
       onMutate: async variables => dropItem(queryClient, boardId, variables),
       onSuccess: (_reply, { kind, id }) => {
         refetchBoard(queryClient, boardId)
-        if (kind === "cards") {
-          void queryClient.invalidateQueries({
-            queryKey: cardKeys.detail(id),
-          })
-        }
+        if (kind === "cards")
+          refetchCard(queryClient, id)
       },
       onError: (error, { kind, name }, snapshot) => {
         putBack(queryClient, boardId, kind, snapshot)
@@ -151,9 +149,7 @@ export function useRestoreArchivedCard(boardId: string, cardId: string) {
       await queryClient.invalidateQueries({
         queryKey: boardKeys.detail(boardId),
       })
-      void queryClient.invalidateQueries({
-        queryKey: cardKeys.detail(cardId),
-      })
+      refetchCard(queryClient, cardId)
       invalidateArchived(queryClient, boardId, "cards")
       toastManager.add({ title: `Restored ${title}.` })
     },

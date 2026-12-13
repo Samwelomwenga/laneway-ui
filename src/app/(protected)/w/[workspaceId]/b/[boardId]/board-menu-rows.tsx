@@ -21,8 +21,7 @@ import { useBoardSettings, useUpdateBoardSettings } from "@/hooks/use-board-sett
 import { useDeleteBoard, useMoveBoard, useUpdateBoard } from "@/hooks/use-boards"
 import { usePanelParam } from "@/hooks/use-panel-param"
 import { useWorkspace, useWorkspaces } from "@/hooks/use-workspaces"
-import { ApiError, SessionEndedError } from "@/lib/api/errors"
-import { isBoardGone } from "@/lib/board/board-writes"
+import { ApiError, isGone, SessionEndedError } from "@/lib/api/errors"
 
 export function useBoardMenuRows(boardId: string, setArchived: ReturnType<typeof useSetBoardArchived>) {
   const updateBoard = useUpdateBoard(boardId)
@@ -131,7 +130,7 @@ function AboutContainer({ board, onSaveDescription }: AboutContainerProps) {
 }
 
 function boardWriteError(error: Error | null, fallback: string): string | undefined {
-  if (error === null || error instanceof SessionEndedError || isBoardGone(error))
+  if (error === null || error instanceof SessionEndedError || isGone(error))
     return undefined
   if (!(error instanceof ApiError))
     return fallback
