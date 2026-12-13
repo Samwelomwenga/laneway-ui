@@ -10,6 +10,7 @@ import type { CommentEdits, ComposerSlot, ConversationView, RestoreText } from "
 import { subject } from "@casl/ability"
 import { useParams, useRouter } from "next/navigation"
 import { useState } from "react"
+import { CardCopyDialog } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/card-copy"
 import { useCardHistory } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/card-history"
 import { cardOpenButton } from "@/components/board/move-motion"
 import { CardDetail } from "@/components/card-detail/card-detail"
@@ -63,6 +64,7 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
   const cardHistory = useCardHistory()
   const [openedFromBoard] = useState(() => cardHistory.openedFromBoard(cardId))
   const [open, setOpen] = useState(true)
+  const [copying, setCopying] = useState(false)
   const { board } = useBoard(boardId)
   const { ability } = useBoardAbility(boardId)
   const located = board && locateCard(board.lists, cardId)
@@ -119,6 +121,9 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
       {...(located && !missing && ability && {
         ...writesFor(board, located.card, ability),
         ...attachmentWritesFor(ability, located.card, wireAttachments ?? [], upload),
+        ...(ability.can("create", "Card") && {
+          onCopy: () => setCopying(true),
+        }),
       })}
       onOpenChange={setOpen}
       onClosed={() => {
@@ -128,7 +133,9 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
           router.replace(boardHref(workspaceId, boardId))
       }}
       finalFocus={() => cardOpenButton(cardId)}
-    />
+    >
+      {copying && <CardCopyDialog boardId={boardId} cardId={cardId} lists={board.lists} onClosed={() => setCopying(false)} />}
+    </CardDetail>
   )
 }
 

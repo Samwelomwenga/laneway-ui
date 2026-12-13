@@ -96,20 +96,20 @@ export function addPendingCard(view: CachedBoardView, listId: string, id: string
   })
 }
 
-export function settleCard(view: CachedBoardView, pendingId: string, { description, ...card }: Card): CachedBoardView {
-  return mapLists(view, (list) => {
-    const others = list.cards.filter(item => item.id !== pendingId)
-    const add = list.id === card.listId && !others.some(item => item.id === card.id)
-    return {
-      ...list,
-      cards: add
-        ? [
-            ...others,
-            { ...card, hasDescription: description !== "" },
-          ]
-        : others,
-    }
-  })
+export function addCard(view: CachedBoardView, { description, ...card }: Card): CachedBoardView {
+  return mapLists(view, list => list.id === card.listId && !list.cards.some(item => item.id === card.id)
+    ? {
+        ...list,
+        cards: [
+          ...list.cards,
+          { ...card, hasDescription: description !== "" },
+        ],
+      }
+    : list)
+}
+
+export function settleCard(view: CachedBoardView, pendingId: string, card: Card): CachedBoardView {
+  return addCard(removeCard(view, pendingId), card)
 }
 
 export function removeCard(view: CachedBoardView, cardId: string): CachedBoardView {
@@ -146,8 +146,8 @@ export function listSlot(view: CachedBoardView | undefined, listId: string): Slo
   return view && slotOf(view.lists, listId)
 }
 
-function destination<T extends CachedCard | CachedList>(items: readonly T[], id: string, requestedIndex: number): Slot<T> {
-  const siblings = inOrder(items).filter(item => item.id !== id)
+function destination<T extends CachedCard | CachedList>(items: readonly T[], movingId: string, requestedIndex: number): Slot<T> {
+  const siblings = inOrder(items).filter(item => item.id !== movingId)
   return {
     siblings,
     index: Math.min(requestedIndex, siblings.length),
@@ -156,6 +156,14 @@ function destination<T extends CachedCard | CachedList>(items: readonly T[], id:
 
 export function cardDestination(view: CachedBoardView | undefined, cardId: string, listId: string, requestedIndex: number): Slot<CachedCard> {
   return destination(view?.lists.find(list => list.id === listId)?.cards ?? [], cardId, requestedIndex)
+}
+
+export function cardCopyDestination(view: CachedBoardView | undefined, listId: string, requestedIndex: number): Slot<CachedCard> {
+  const cards = inOrder(view?.lists.find(list => list.id === listId)?.cards ?? [])
+  return {
+    siblings: cards,
+    index: Math.min(requestedIndex, cards.length),
+  }
 }
 
 export function listDestination(view: CachedBoardView | undefined, listId: string, requestedIndex: number): Slot<CachedList> {

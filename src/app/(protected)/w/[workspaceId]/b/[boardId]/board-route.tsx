@@ -9,8 +9,9 @@ import type { Adding, AddTarget } from "@/types/people"
 import { subject } from "@casl/ability"
 import { Activity01Icon } from "@hugeicons/core-free-icons"
 import { redirect, useParams, usePathname, useRouter } from "next/navigation"
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { BoardActivity } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/board-activity"
+import { CardCopyDialog } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/card-copy"
 import { useCardHistory } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/card-history"
 import { NotFound } from "@/app/(protected)/w/[workspaceId]/home-screen"
 import { ApiErrorNotice } from "@/components/api-error-notice"
@@ -60,6 +61,7 @@ function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string
   const peopleFor = usePeopleWrites(boardId)
   const join = useJoinBoard(boardId)
   const { panel, setPanel } = usePanelParam()
+  const [copying, setCopying] = useState<string>()
   const error = boardError ?? abilityError
   if (isMissingOrHidden(error)) {
     return (
@@ -109,6 +111,7 @@ function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string
           ? ability.relevantRuleFor("update", "Card")?.reason
           : undefined}
         {...writesFor(board, ability)}
+        {...(ability.can("create", "Card") && { onCopyCard: setCopying })}
         members={members.data}
         allMembersLoaded={!members.hasNextPage}
         memberEdits={memberEditsFor(viewer, ability, members.data ?? [])}
@@ -145,6 +148,15 @@ function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string
           </p>
         )}
       />
+      {copying !== undefined && (
+        <CardCopyDialog
+          key={copying}
+          boardId={boardId}
+          cardId={copying}
+          lists={board.lists}
+          onClosed={() => setCopying(undefined)}
+        />
+      )}
     </>
   )
 }

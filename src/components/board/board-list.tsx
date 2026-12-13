@@ -30,6 +30,7 @@ export function BoardList({
   onRenameList,
   onArchiveList,
   onArchiveCard,
+  onCopyCard,
 }: Readonly<{
   list: BoardListMeta
   cards: BoardCardData[]
@@ -40,6 +41,7 @@ export function BoardList({
   onRenameList?: (listId: string, name: string) => void
   onArchiveList?: (listId: string) => void
   onArchiveCard?: (cardId: string) => void
+  onCopyCard?: (cardId: string) => void
 }>) {
   const headingId = useId()
   const scrollerRef = useRef<HTMLDivElement>(null)
@@ -94,6 +96,7 @@ export function BoardList({
             onOpen={onOpenCard}
             onMove={onMoveCard}
             onArchive={onArchiveCard && (() => onArchiveCard(card.id))}
+            onCopy={onCopyCard && (() => onCopyCard(card.id))}
           />
         ))}
       </KanbanColumnContent>

@@ -1,5 +1,4 @@
 import type { InfiniteData } from "@tanstack/react-query"
-import type { MoveDestination } from "@/components/board/move-card-panel"
 import type { Placement } from "@/lib/board/placement"
 import type { CalendarDay } from "@/lib/card-fields"
 import type { LabelColor } from "@/lib/label-colors"
@@ -13,6 +12,10 @@ import type { BoardList } from "@/types/api/list"
 import type { Role, BoardMember as WireBoardMember } from "@/types/api/membership"
 import type { PagedResponse } from "@/types/api/paging"
 import type { AttachmentEdits, AttachmentTile, TileEdits } from "@/types/attachments"
+
+export type MoveDestination = Omit<Placement, "total">
+
+export type MoveList = { id: string, name: string, count: number }
 
 export type BoardSummary = {
   id: string
@@ -170,4 +173,5 @@ export type CardEdits = {
   tileEdits?: (tile: AttachmentTile) => TileEdits
   coverEdits?: CoverEdits
   onMove?: (card: BoardCardData, from: Placement, to: MoveDestination) => void
+  onCopy?: () => void
 }

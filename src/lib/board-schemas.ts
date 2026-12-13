@@ -1,5 +1,6 @@
 import type { LabelColor } from "@/lib/label-colors"
 import type { BoardVisibility } from "@/types/api/board"
+import type { CopyKeep } from "@/types/api/copy"
 import type { WorkspaceVisibility } from "@/types/api/workspace"
 import { z } from "zod"
 import { LABEL_COLOR_KEYS } from "@/lib/label-colors"
@@ -98,3 +99,16 @@ export const COMMENT_COUNTER_FROM = 9000
 export const commentSchema = z.object({
   text: textField(COMMENT_MAX_LENGTH, "Write a comment."),
 })
+
+export const COPY_KEEP_PARTS = ["labels", "checklists", "attachments"] as const satisfies readonly CopyKeep[]
+
+export const cardCopySchema = z.object({
+  title: z.string().trim().max(CARD_TITLE_MAX_LENGTH, {
+    error: nameCopy.tooLong(CARD_TITLE_MAX_LENGTH),
+  }),
+  listId: z.string(),
+  index: z.number().int().nonnegative(),
+  keep: z.array(z.enum(COPY_KEEP_PARTS)),
+})
+
+export type CardCopy = z.infer<typeof cardCopySchema>
