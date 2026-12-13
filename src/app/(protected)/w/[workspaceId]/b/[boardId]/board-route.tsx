@@ -7,8 +7,10 @@ import type { BoardRole } from "@/lib/members"
 import type { BoardData, BoardMember, MemberEdits, MemberWrite, Viewer } from "@/types/board"
 import type { Adding, AddTarget } from "@/types/people"
 import { subject } from "@casl/ability"
+import { Activity01Icon } from "@hugeicons/core-free-icons"
 import { redirect, useParams, usePathname, useRouter } from "next/navigation"
 import { useEffect } from "react"
+import { BoardActivity } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/board-activity"
 import { useBoardMenuRows } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/board-menu-rows"
 import { useCardHistory } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/card-history"
 import { NotFound } from "@/app/(protected)/w/[workspaceId]/home-screen"
@@ -104,7 +106,16 @@ function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string
         {...(ability.can("update", "Board") && {
           onRename: (name: string) => updateBoard({ name }),
         })}
-        menuRows={menuRowsFor(board, ability)}
+        menuRows={[
+          {
+            id: "activity",
+            label: "Activity",
+            icon: Activity01Icon,
+            available: true,
+            view: <BoardActivity boardId={boardId} />,
+          },
+          ...menuRowsFor(board, ability),
+        ]}
         lists={board.lists}
         onOpenCard={(cardId) => {
           cardHistory.markOpenedFromBoard(cardId)

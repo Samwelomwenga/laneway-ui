@@ -1,4 +1,4 @@
-import type { Card, CardChange, CardMove, CardView, NewCard } from "@/types/api/card"
+import type { Card, CardChange, CardMove, CardView, CoverChange, NewCard } from "@/types/api/card"
 import { apiClient } from "@/lib/api/client"
 
 function cardPath(cardId: string) {
@@ -39,4 +39,8 @@ export async function restoreCard(cardId: string): Promise<void> {
 
 export async function deleteCard(cardId: string): Promise<void> {
   await apiClient.delete(cardPath(cardId))
+}
+
+export async function setCover(cardId: string, cover: CoverChange): Promise<void> {
+  await apiClient.put(`${cardPath(cardId)}/cover`, cover)
 }

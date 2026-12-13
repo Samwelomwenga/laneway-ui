@@ -7,6 +7,9 @@ export type CardCover
   = | { attachmentId: null, color: Color, url: null }
     | { attachmentId: string, color: null, url: string }
 
+/** `{}` clears the cover. */
+export type CoverChange = { attachmentId: string } | { color: Color } | Record<string, never>
+
 export type BoardCard = {
   id: string
   title: string

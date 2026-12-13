@@ -4,6 +4,7 @@ import type { Placement } from "@/lib/board/placement"
 import type { CalendarDay } from "@/lib/card-fields"
 import type { LabelColor } from "@/lib/label-colors"
 import type { BoardRole } from "@/lib/members"
+import type { Attachment } from "@/types/api/attachment"
 import type { BoardView, BoardVisibility } from "@/types/api/board"
 import type { BoardCard, CardView } from "@/types/api/card"
 import type { CheckItem as WireCheckItem } from "@/types/api/check-item"
@@ -11,6 +12,7 @@ import type { Checklist } from "@/types/api/checklist"
 import type { BoardList } from "@/types/api/list"
 import type { Role, BoardMember as WireBoardMember } from "@/types/api/membership"
 import type { PagedResponse } from "@/types/api/paging"
+import type { AttachmentEdits, AttachmentTile, TileEdits } from "@/types/attachments"
 
 export type BoardSummary = {
   id: string
@@ -26,7 +28,7 @@ export type BoardLabel = { id: string } & (
 
 export type CardCover
   = | { kind: "color", color: LabelColor }
-    | { kind: "image", src: string }
+    | { kind: "image", attachmentId: string }
 
 export type CardFaceData = {
   title: string
@@ -40,7 +42,7 @@ export type CardFaceData = {
   attachments?: number
 }
 
-type Pending = { pending?: true }
+export type Pending = { pending?: true }
 
 export type CheckItem = Pending & { id: string, name: string, checked: boolean }
 
@@ -62,11 +64,15 @@ export type BoardListData = Pending & {
 
 export type CachedCard = BoardCard & Pending
 
+export type CardFields = Partial<Pick<CachedCard, "title" | "hasDescription" | "dueDate" | "isDueComplete" | "cover" | "checkItemCount" | "checkedItemCount" | "attachmentCount">>
+
 export type CachedList = Omit<BoardList, "cards"> & Pending & { cards: CachedCard[] }
 
 export type CachedBoardView = Omit<BoardView, "lists"> & { lists: CachedList[] }
 
 export type BoardSnapshot = { previous: CachedBoardView | undefined }
+
+export type CardWriteSnapshot = BoardSnapshot & { previousCard: CachedCardView | undefined }
 
 export type MemberPages = InfiniteData<PagedResponse<WireBoardMember>>
 
@@ -76,7 +82,9 @@ export type CachedCheckItem = WireCheckItem & Pending
 
 export type CachedChecklist = Omit<Checklist, "checkItems"> & Pending & { checkItems: CachedCheckItem[] }
 
-export type CachedCardView = Omit<CardView, "checklists"> & { checklists: CachedChecklist[] }
+export type CachedAttachment = Attachment & Pending
+
+export type CachedCardView = Omit<CardView, "checklists" | "attachments"> & { checklists: CachedChecklist[], attachments: CachedAttachment[] }
 
 export type BoardListMeta = Omit<BoardListData, "cards">
 
@@ -148,6 +156,11 @@ export type ChecklistEdits = {
   onDeleteItem: (itemId: string) => void
 }
 
+export type CoverEdits = {
+  onChange: (cover: CardCover | undefined) => void
+  onUpload?: (file: File) => void
+}
+
 export type CardEdits = {
   onRename?: (title: string) => void
   onDescriptionChange?: (description: string) => void
@@ -156,5 +169,8 @@ export type CardEdits = {
   onToggleLabel?: (label: BoardLabel, on: boolean) => void
   labelEdits?: LabelEdits
   checklistEdits?: ChecklistEdits
+  attachmentEdits?: AttachmentEdits
+  tileEdits?: (tile: AttachmentTile) => TileEdits
+  coverEdits?: CoverEdits
   onMove?: (card: BoardCardData, from: Placement, to: MoveDestination) => void
 }

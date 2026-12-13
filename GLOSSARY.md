@@ -61,3 +61,6 @@ _Avoid_: Dropdown, kebab menu, board settings
 **Archived items**:
 The board menu view that lists a board's archived lists and cards, for restore or delete.
 _Avoid_: Trash, archive, bin
+**Conversation**:
+The column of a card's comments, with its activity entries mixed in when All is on.
+_Avoid_: Chat, thread, feed

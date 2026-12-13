@@ -7,6 +7,7 @@ import type { GeneralFieldErrors } from "@/types/workspace"
 import { useQuery } from "@tanstack/react-query"
 import { redirect, useParams } from "next/navigation"
 import { ApiErrorNotice } from "@/components/api-error-notice"
+import { ActivityFeed } from "@/components/conversation/activity-feed"
 import { AddForm } from "@/components/members/add-form"
 import { InviteRows } from "@/components/members/invite-list"
 import { DeleteWorkspace } from "@/components/workspace-settings/delete-workspace"
@@ -15,10 +16,11 @@ import { LeaveWorkspace } from "@/components/workspace-settings/leave-workspace"
 import { WorkspaceMemberList } from "@/components/workspace-settings/member-list"
 import { GeneralDetails, SectionHeading } from "@/components/workspace-settings/sections"
 import { useWorkspaceAbility } from "@/hooks/use-abilities"
+import { toConversationState, useWorkspaceActivity } from "@/hooks/use-activity"
 import { useBoards } from "@/hooks/use-boards"
 import { useInvites, useRevokeInvite } from "@/hooks/use-invites"
 import { useMediaQuery } from "@/hooks/use-media-query"
-import { profileQueries } from "@/hooks/use-profile"
+import { profileQueries, useTimeZone } from "@/hooks/use-profile"
 import { useAddWorkspaceMember, useChangeWorkspaceRole, useLeaveWorkspace, useRemoveWorkspaceMember, useWorkspaceMembers } from "@/hooks/use-workspace-members"
 import { useDeleteWorkspace, useUpdateWorkspace, useWorkspace } from "@/hooks/use-workspaces"
 import { ApiError } from "@/lib/api/errors"
@@ -235,6 +237,38 @@ export function DeletePane() {
           error={deleteFailure(remove.error)}
         />
       )}
+    </>
+  )
+}
+
+const WORKSPACE_FEED = { list: "Workspace activity", empty: "Nothing has happened in this workspace yet." }
+
+function WorkspaceActivity({ workspaceId }: Readonly<{ workspaceId: string }>) {
+  const activity = useWorkspaceActivity(workspaceId)
+  const timeZone = useTimeZone()
+  return (
+    <ActivityFeed
+      state={toConversationState(activity)}
+      copy={WORKSPACE_FEED}
+      timeZone={timeZone}
+      now={new Date(activity.dataUpdatedAt)}
+    />
+  )
+}
+
+export function ActivityPane() {
+  const { workspaceId } = useParams<{ workspaceId: string }>()
+  const { ability } = useWorkspaceAbility(workspaceId)
+  const mayRead = ability?.can("read", "Activity") ?? false
+  const denial = ability?.relevantRuleFor("read", "Activity")?.reason
+  return (
+    <>
+      <SectionHeading title="Activity" description="Everything that happened in this workspace and the boards you can see." />
+      {ability === undefined && <Loading />}
+      {ability !== undefined && !mayRead && denial !== undefined && (
+        <p className="text-body text-muted-foreground">{denial}</p>
+      )}
+      {mayRead && <WorkspaceActivity workspaceId={workspaceId} />}
     </>
   )
 }

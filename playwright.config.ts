@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test"
-import { API_URL, APP_URL } from "./e2e/stack"
+import { API_URL, APP_URL, UNSERVED_STORAGE_ORIGIN } from "./e2e/stack"
 
 export default defineConfig({
   testDir: "e2e",
@@ -25,7 +25,7 @@ export default defineConfig({
   webServer: {
     command: "pnpm build && pnpm start",
     url: `${APP_URL}/api/health`,
-    env: { LANEWAY_API_URL: API_URL },
+    env: { LANEWAY_API_URL: API_URL, LANEWAY_STORAGE_ORIGIN: UNSERVED_STORAGE_ORIGIN },
     timeout: 300_000,
   },
 })

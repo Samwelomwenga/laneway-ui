@@ -5,4 +5,6 @@ export const APP_URL = "http://localhost:3000"
 
 export const API_URL = "http://127.0.0.1:8080"
 
+export const UNSERVED_STORAGE_ORIGIN = "http://127.0.0.1:54321"
+
 export const DATABASE_URL = "postgresql://laneway:laneway@127.0.0.1:55432/laneway"

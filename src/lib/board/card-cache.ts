@@ -1,6 +1,7 @@
+import type { Attachment } from "@/types/api/attachment"
 import type { CheckItem } from "@/types/api/check-item"
 import type { Checklist } from "@/types/api/checklist"
-import type { CachedCardView, CachedCheckItem, CachedChecklist } from "@/types/board"
+import type { CachedAttachment, CachedCardView, CachedCheckItem, CachedChecklist } from "@/types/board"
 import { estimatePosition, inOrder, POSITION_GAP } from "@/lib/board/placement"
 
 type Slot<T> = { siblings: T[], index: number }
@@ -225,4 +226,65 @@ export function relocateCheckItem(view: CachedCardView, itemId: string, checklis
 
 export function placeCheckItem(view: CachedCardView, itemId: string, position: number): CachedCardView {
   return mapCheckItem(view, itemId, item => ({ ...item, position }))
+}
+
+export function attachmentCountOf(view: CachedCardView): Pick<CachedCardView, "attachmentCount"> {
+  return { attachmentCount: view.attachments.length }
+}
+
+export function attachmentFace(view: CachedCardView): Pick<CachedCardView, "attachmentCount" | "cover"> {
+  return {
+    ...attachmentCountOf(view),
+    cover: view.cover,
+  }
+}
+
+export function addPendingLink(view: CachedCardView, pendingId: string, url: string, name: string): CachedCardView {
+  const link: CachedAttachment = {
+    ...auditFields(pendingId),
+    cardId: view.id,
+    kind: "Link",
+    name: name === ""
+      ? url
+      : name,
+    url,
+    fileName: null,
+    mimeType: null,
+    bytes: null,
+    pending: true,
+  }
+  return {
+    ...view,
+    attachments: [link, ...view.attachments],
+  }
+}
+
+export function settleAttachment(view: CachedCardView, attachment: Attachment, pendingId?: string): CachedCardView {
+  return {
+    ...view,
+    attachments: [
+      attachment,
+      ...view.attachments.filter(item => item.id !== attachment.id && item.id !== pendingId),
+    ],
+  }
+}
+
+export function renameAttachment(view: CachedCardView, attachmentId: string, name: string): CachedCardView {
+  return {
+    ...view,
+    attachments: view.attachments.map(item => item.id === attachmentId
+      ? { ...item, name }
+      : item),
+  }
+}
+
+/** laneway-api drops the cover with its attachment, and leaves no color behind. */
+export function removeAttachment(view: CachedCardView, attachmentId: string): CachedCardView {
+  return {
+    ...view,
+    attachments: view.attachments.filter(item => item.id !== attachmentId),
+    cover: view.cover?.attachmentId === attachmentId
+      ? null
+      : view.cover,
+  }
 }
