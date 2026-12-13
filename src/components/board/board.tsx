@@ -39,6 +39,7 @@ export type BoardCallbacks = {
   onArchiveList?: (listId: string) => void
   onArchiveCard?: (cardId: string) => void
   onCopyCard?: (cardId: string) => void
+  onCopyList?: (listId: string) => void
 }
 
 type BoardProps = Readonly<BoardCallbacks & {
@@ -46,7 +47,7 @@ type BoardProps = Readonly<BoardCallbacks & {
   onOpenCard?: (cardId: string) => void
 }>
 
-export function Board({ lists: boardLists, onOpenCard, onMoveCard, onMoveList, onAddCard, onAddList, onRenameList, onArchiveList, onArchiveCard, onCopyCard }: BoardProps) {
+export function Board({ lists: boardLists, onOpenCard, onMoveCard, onMoveList, onAddCard, onAddList, onRenameList, onArchiveList, onArchiveCard, onCopyCard, onCopyList }: BoardProps) {
   const [preview, setPreview] = useState<Preview>()
   const [dragging, setDragging] = useState(false)
   const cardsByList: CardsByList = preview && (dragging || preview.basis === boardLists)
@@ -312,6 +313,7 @@ export function Board({ lists: boardLists, onOpenCard, onMoveCard, onMoveList, o
               onArchiveList={onArchiveList}
               onArchiveCard={onArchiveCard}
               onCopyCard={onCopyCard}
+              onCopyList={onCopyList}
             />
           ))}
           {onAddList && <AddList onAdd={onAddList} />}

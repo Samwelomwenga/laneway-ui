@@ -144,3 +144,157 @@ test("an observer sees no Copy… on the face or in the card dialog", async ({ p
   await expect(detail.getByText("In the To do list")).toBeVisible()
   await expect(detail.getByRole("button", { name: "Copy…" })).toHaveCount(0)
 })
+
+const JOB_FINISH_MS = 30_000
+
+function toast(page: Page, text: string) {
+  return page.locator("[data-slot=toast]").filter({ hasText: text })
+}
+
+function listNames(page: Page) {
+  return page.getByRole("main").getByRole("heading", { level: 2 })
+}
+
+async function listBoard(page: Page, context: BrowserContext, clientIp: string) {
+  await signedInUser(page)
+  const seed = await seedAs(context, clientIp)
+  const workspaceId = await seed.workspace("Product")
+  const boardId = await seed.board(workspaceId, "Roadmap")
+  const todo = await seed.list(boardId, "To do")
+  await seed.list(boardId, "Doing")
+  for (const title of ["Fix login", "Plan sprint", "Ship it"])
+    await seed.card(todo, { title })
+  await page.goto(`/w/${workspaceId}/b/${boardId}`)
+  await expect(cards(page, "To do")).toHaveCount(3)
+  return { seed, workspaceId }
+}
+
+async function openListCopy(page: Page, name: string) {
+  await page.getByRole("button", { name: `Actions for list ${name}` }).click()
+  await page.getByRole("menuitem", { name: "Copy list…" }).click()
+  return page.getByRole("dialog", { name: `Copy ${name}` })
+}
+
+async function listCopyStarted(page: Page) {
+  return page.waitForResponse(response => response.request().method() === "POST" && response.url().includes("/lists/") && response.url().endsWith("/copies"))
+}
+
+type JobError = { field: string | null, code: string, message: string }
+
+function copyJob(status: string, errors: JobError[] | null = null) {
+  return {
+    id: "00000000-0000-4000-8000-0000000000c1",
+    kind: "List",
+    sourceId: "00000000-0000-4000-8000-0000000000c2",
+    boardId: "00000000-0000-4000-8000-0000000000c3",
+    destinationId: "00000000-0000-4000-8000-0000000000c3",
+    status,
+    resultId: null,
+    errors,
+    createdAt: "2026-12-13T10:00:00Z",
+    createdBy: "00000000-0000-4000-8000-0000000000c4",
+    startedAt: "2026-12-13T10:00:01Z",
+    finishedAt: null,
+  }
+}
+
+test("a list copied into its own board lands at the end with its cards", async ({ page, context, clientIp }) => {
+  await listBoard(page, context, clientIp)
+
+  const dialog = await openListCopy(page, "To do")
+  await expect(dialog.getByText("3 cards. A big list can take a while, so the copy runs in the background.")).toBeVisible()
+  await expect(dialog.getByRole("textbox", { name: "Name" })).toHaveValue("To do copy")
+  await expect(dialog.getByRole("combobox", { name: "Board" })).toHaveText("Roadmap (this board)")
+  for (const part of ["Labels", "Checklists", "Attachments"])
+    await expect(dialog.getByRole("checkbox", { name: part })).toBeChecked()
+  const reply = listCopyStarted(page)
+  await dialog.getByRole("button", { name: "Copy" }).click()
+  expect((await reply).status()).toBe(202)
+
+  await expect(dialog).toBeHidden()
+  await expect(toast(page, "Copying To do copy…")).toBeVisible()
+  await expect(toast(page, "List copied")).toBeVisible({ timeout: JOB_FINISH_MS })
+  await expect(listNames(page)).toHaveText([/^To do,/, /^Doing,/, /^To do copy,/])
+  await expect(cards(page, "To do copy")).toHaveText([/Fix login/, /Plan sprint/, /Ship it/])
+
+  await toast(page, "List copied").getByRole("button", { name: "Show list" }).click()
+  await expect(page.getByRole("button", { name: "Actions for list To do copy" })).toBeFocused()
+})
+
+test("a list copied into another board opens there at the end", async ({ page, context, clientIp }) => {
+  const { seed, workspaceId } = await listBoard(page, context, clientIp)
+  const launchId = await seed.board(workspaceId, "Launch")
+  await seed.list(launchId, "Backlog")
+  await page.reload()
+  await expect(page.getByRole("link", { name: "Launch" })).toBeVisible()
+
+  const dialog = await openListCopy(page, "To do")
+  await dialog.getByRole("textbox", { name: "Name" }).fill("")
+  await dialog.getByRole("combobox", { name: "Board" }).click()
+  await page.getByRole("option", { name: "Launch", exact: true }).click()
+  const copy = dialog.getByRole("button", { name: "Copy" })
+  await expect(copy).toBeEnabled()
+  const reply = listCopyStarted(page)
+  await copy.click()
+  expect((await reply).request().postDataJSON()).toEqual({
+    boardId: launchId,
+    keep: ["labels", "checklists", "attachments"],
+  })
+
+  await expect(toast(page, "Copying To do…")).toBeVisible()
+  await toast(page, "List copied").getByRole("button", { name: "Open board" }).click({ timeout: JOB_FINISH_MS })
+  await expect(page).toHaveURL(`/w/${workspaceId}/b/${launchId}`)
+  await expect(listNames(page)).toHaveText([/^Backlog,/, /^To do,/])
+  await expect(cards(page, "To do")).toHaveCount(3)
+})
+
+test("a job a poll sees fail toasts its error", async ({ page, context, clientIp }) => {
+  let status = "Running"
+  const message = "The board has reached its limit of 5000 open cards."
+  await page.route("**/api/v1/copy-jobs", async route => route.fulfill({
+    json: {
+      success: true,
+      message: "",
+      data: [
+        status === "Failed"
+          ? copyJob("Failed", [
+              { field: null, code: "limitReached", message },
+            ])
+          : copyJob("Running"),
+      ],
+      errors: null,
+    },
+  }))
+  await listBoard(page, context, clientIp)
+  await page.waitForResponse("**/api/v1/copy-jobs")
+  await expect(toast(page, message)).toHaveCount(0)
+
+  status = "Failed"
+  await expect(toast(page, message)).toBeVisible()
+})
+
+test("a job still running across a reload toasts once it lands", async ({ page, context, clientIp }) => {
+  let holding = true
+  await page.route("**/api/v1/copy-jobs", async (route) => {
+    const response = await route.fetch()
+    const json = await response.json() as { data: { status: string }[] }
+    if (holding) {
+      for (const job of json.data)
+        job.status = "Running"
+    }
+    await route.fulfill({ response, json })
+  })
+  await listBoard(page, context, clientIp)
+
+  const dialog = await openListCopy(page, "To do")
+  await dialog.getByRole("button", { name: "Copy" }).click()
+  await expect(toast(page, "Copying To do copy…")).toBeVisible()
+  const polled = page.waitForResponse("**/api/v1/copy-jobs")
+  await page.reload()
+  await polled
+  await expect(toast(page, "List copied")).toHaveCount(0)
+
+  holding = false
+  await expect(toast(page, "List copied")).toBeVisible({ timeout: JOB_FINISH_MS })
+  await expect(cards(page, "To do copy")).toHaveCount(3)
+})

@@ -24,8 +24,8 @@ export function CardCopyDialog({ boardId, cardId, lists, onClosed }: CardCopyDia
   return (
     <CopyDialog
       open={open}
+      kind="card"
       target={{
-        kind: "card",
         title: sourceAtOpen.card.title,
         from: sourceAtOpen.placement,
         lists: moveListsOf(lists),

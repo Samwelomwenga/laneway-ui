@@ -13,6 +13,7 @@ import { useEffect, useState } from "react"
 import { BoardActivity } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/board-activity"
 import { CardCopyDialog } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/card-copy"
 import { useCardHistory } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/card-history"
+import { ListCopyDialog } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/list-copy"
 import { NotFound } from "@/app/(protected)/w/[workspaceId]/home-screen"
 import { ApiErrorNotice } from "@/components/api-error-notice"
 import { BoardScreen } from "@/components/board/board-screen"
@@ -62,6 +63,7 @@ function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string
   const join = useJoinBoard(boardId)
   const { panel, setPanel } = usePanelParam()
   const [copying, setCopying] = useState<string>()
+  const [copyingList, setCopyingList] = useState<string>()
   const error = boardError ?? abilityError
   if (isMissingOrHidden(error)) {
     return (
@@ -112,6 +114,7 @@ function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string
           : undefined}
         {...writesFor(board, ability)}
         {...(ability.can("create", "Card") && { onCopyCard: setCopying })}
+        {...(ability.can("create", "List") && { onCopyList: setCopyingList })}
         members={members.data}
         allMembersLoaded={!members.hasNextPage}
         memberEdits={memberEditsFor(viewer, ability, members.data ?? [])}
@@ -155,6 +158,16 @@ function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string
           cardId={copying}
           lists={board.lists}
           onClosed={() => setCopying(undefined)}
+        />
+      )}
+      {copyingList !== undefined && (
+        <ListCopyDialog
+          key={copyingList}
+          boardId={boardId}
+          boardName={board.name}
+          listId={copyingList}
+          lists={board.lists}
+          onClosed={() => setCopyingList(undefined)}
         />
       )}
     </>

@@ -1,13 +1,13 @@
 import type { ApiFieldError } from "@/types/api/errors"
 import { ApiError, SessionEndedError } from "@/lib/api/errors"
 
-type CopyField = "title" | "listId"
+type CopyField = "title" | "listId" | "name" | "boardId"
 
 type CopyFailure
   = | { field: CopyField, message: string }
     | { notice: string }
 
-const FIELDS = new Set<string | null>(["title", "listId"] satisfies CopyField[])
+const FIELDS = new Set<string | null>(["title", "listId", "name", "boardId"] satisfies CopyField[])
 
 const REFUSAL_CODES = ["archived", "limitReached"]
 

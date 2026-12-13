@@ -31,6 +31,7 @@ export function BoardList({
   onArchiveList,
   onArchiveCard,
   onCopyCard,
+  onCopyList,
 }: Readonly<{
   list: BoardListMeta
   cards: BoardCardData[]
@@ -42,17 +43,19 @@ export function BoardList({
   onArchiveList?: (listId: string) => void
   onArchiveCard?: (cardId: string) => void
   onCopyCard?: (cardId: string) => void
+  onCopyList?: (listId: string) => void
 }>) {
   const headingId = useId()
   const scrollerRef = useRef<HTMLDivElement>(null)
   const rename = useComposerToggle()
   const settled = list.pending !== true
   const grip = settled && movable && <ListGrip listName={list.name} />
-  const menu = settled && (onRenameList || onArchiveList) && (
+  const menu = settled && (onRenameList || onArchiveList || onCopyList) && (
     <ListMenu
       listName={list.name}
       triggerRef={rename.triggerRef}
       onRename={onRenameList && rename.open}
+      onCopy={onCopyList && (() => onCopyList(list.id))}
       onArchive={onArchiveList && (() => onArchiveList(list.id))}
     />
   )
@@ -157,11 +160,13 @@ function ListMenu({
   listName,
   triggerRef,
   onRename,
+  onCopy,
   onArchive,
 }: Readonly<{
   listName: string
   triggerRef: (trigger: HTMLButtonElement | null) => void
   onRename?: () => void
+  onCopy?: () => void
   onArchive?: () => void
 }>) {
   const pendingActionRef = useRef<() => void>(undefined)
@@ -197,6 +202,15 @@ function ListMenu({
             }}
           >
             Rename list
+          </DropdownMenuItem>
+        )}
+        {onCopy && (
+          <DropdownMenuItem
+            onClick={() => {
+              pendingActionRef.current = onCopy
+            }}
+          >
+            Copy list…
           </DropdownMenuItem>
         )}
         {onArchive && (

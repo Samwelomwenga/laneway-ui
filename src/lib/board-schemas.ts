@@ -112,3 +112,13 @@ export const cardCopySchema = z.object({
 })
 
 export type CardCopy = z.infer<typeof cardCopySchema>
+
+export const listCopySchema = z.object({
+  name: z.string().trim().max(NAME_MAX_LENGTH, {
+    error: nameCopy.tooLong(NAME_MAX_LENGTH),
+  }),
+  boardId: z.string(),
+  keep: z.array(z.enum(COPY_KEEP_PARTS)),
+})
+
+export type ListCopy = z.infer<typeof listCopySchema>
