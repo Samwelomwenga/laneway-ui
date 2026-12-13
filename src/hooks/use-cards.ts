@@ -1,10 +1,15 @@
 import type { Card, CardChange, CardView } from "@/types/api/card"
-import type { BoardSnapshot } from "@/types/board"
+import type { BoardSnapshot, CardCover, CardWriteSnapshot } from "@/types/board"
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query"
-import { addCardLabel, archiveCard, createCard, getCard, moveCard, removeCardLabel, updateCard } from "@/lib/api/cards"
+import { toastManager } from "@/components/ui/toast"
+import { addCardLabel, archiveCard, createCard, getCard, moveCard, removeCardLabel, setCover, updateCard } from "@/lib/api/cards"
+import { ApiError, isGone } from "@/lib/api/errors"
+import { ALREADY_DELETED } from "@/lib/attachments"
 import { addPendingCard, cardDestination, cardSlot, findCard, patchCard, placeCard, relocateCard, removeCard, settleCard, settleCardEdit, toggleCardLabel } from "@/lib/board/board-cache"
+import { toCoverChange, toWireCover } from "@/lib/board/board-view"
 import { patchBoard, readBoard, refetchBoard, restoreBoard, toastWriteFailure, updateBoard } from "@/lib/board/board-writes"
 import { toCardBody } from "@/lib/board/card-view"
+import { readCard, restoreCardAndFace, updateCard as updateCachedCard } from "@/lib/board/card-writes"
 import { anchorFor, wasRenumbered } from "@/lib/board/placement"
 import { cardKeys } from "@/lib/queries/keys"
 import { runScoped } from "@/lib/queries/scoped-mutation"
@@ -22,6 +27,14 @@ export function useCardBody(cardId: string, enabled: boolean) {
     enabled,
     select: toCardBody,
   })
+}
+
+export function useCardAttachments(cardId: string, enabled: boolean) {
+  return useQuery({
+    ...cardQueries.detail(cardId),
+    enabled,
+    select: view => view.attachments,
+  }).data
 }
 
 type CardEdit = Partial<Pick<CardChange, "title" | "description" | "dueDate" | "isDueComplete">>
@@ -227,6 +240,46 @@ export function useArchiveCard(boardId: string) {
       onError: (error, { title }, snapshot) => {
         restoreBoard(queryClient, boardId, snapshot)
         toastWriteFailure(error, `Couldn't archive ${title}.`)
+      },
+    }, variables)
+  }
+}
+
+type CoverRequest = { cover: CardCover | undefined, cardTitle: string }
+
+function toastCoverFailure(error: Error) {
+  if (isGone(error)) {
+    toastManager.add({ title: ALREADY_DELETED, type: "error" })
+    return
+  }
+  if (error instanceof ApiError && (error.hasCode("notImage") || error.hasCode("notOnCard"))) {
+    toastManager.add({ title: error.message, type: "error" })
+    return
+  }
+  toastWriteFailure(error, "Couldn't change the cover.")
+}
+
+export function useSetCover(boardId: string, cardId: string) {
+  const queryClient = useQueryClient()
+  return (variables: CoverRequest) => {
+    runScoped<void, CoverRequest, CardWriteSnapshot>(queryClient, `card:${cardId}`, {
+      mutationFn: async ({ cover }) => setCover(cardId, toCoverChange(cover)),
+      meta: {
+        lostChange: ({ cardTitle }: CoverRequest) => `Change the cover of ${cardTitle}`,
+      },
+      onMutate: async ({ cover }) => {
+        const wire = toWireCover(cover)
+        await queryClient.cancelQueries({
+          queryKey: cardKeys.detail(cardId),
+        })
+        const previousCard = readCard(queryClient, cardId)
+        updateCachedCard(queryClient, cardId, view => ({ ...view, cover: wire }))
+        const snapshot = await patchBoard(queryClient, boardId, view => patchCard(view, cardId, { cover: wire }))
+        return { ...snapshot, previousCard }
+      },
+      onError: (error, _variables, snapshot) => {
+        restoreCardAndFace(queryClient, boardId, cardId, snapshot)
+        toastCoverFailure(error)
       },
     }, variables)
   }

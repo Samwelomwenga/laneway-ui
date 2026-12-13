@@ -2,9 +2,12 @@
 
 import type { MoveDestination, MoveList } from "@/components/board/move-card-panel"
 import type { Placement } from "@/lib/board/placement"
+import type { AttachmentTile, Uploads } from "@/types/attachments"
 import type { BoardCardData, BoardLabel, CardEdits, ChecklistData, DescriptionState } from "@/types/board"
-import Image from "next/image"
 import { useRef, useState } from "react"
+import { ApiImage } from "@/components/api-image"
+import { AttachmentsSection } from "@/components/attachments/attachments-section"
+import { CoverPopover } from "@/components/attachments/cover-popover"
 import { MoveCardPanel } from "@/components/board/move-card-panel"
 import { Checklists } from "@/components/card-detail/checklists"
 import { DescriptionField } from "@/components/card-detail/description-field"
@@ -19,11 +22,18 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 
+const floatOnCover = "absolute end-2 bottom-2 shadow-card"
+
+const floatWhileImageShows = "group-has-[img]/cover:absolute group-has-[img]/cover:end-2 group-has-[img]/cover:bottom-2 group-has-[img]/cover:shadow-card"
+
 type CardDetailProps = Readonly<CardEdits & {
   open: boolean
   card: BoardCardData | undefined
   description: DescriptionState
   checklists: ChecklistData[]
+  attachments: AttachmentTile[]
+  uploads?: Uploads
+  onOpenFile?: (tile: AttachmentTile) => void
   placement: Placement | undefined
   lists: MoveList[]
   boardLabels: BoardLabel[]
@@ -101,6 +111,12 @@ function CardSections({
   card,
   description,
   checklists,
+  attachments,
+  uploads,
+  attachmentEdits,
+  tileEdits,
+  coverEdits,
+  onOpenFile,
   placement,
   lists,
   boardLabels,
@@ -115,6 +131,7 @@ function CardSections({
   onChecklistDraggingChange,
 }: CardSectionsProps) {
   const moveButtonRef = useRef<HTMLButtonElement>(null)
+  const coverTriggerRef = useRef<HTMLButtonElement>(null)
   const pendingMoveRef = useRef<MoveDestination>(undefined)
   const [moveOpen, setMoveOpen] = useState(false)
   const listName = lists.find(list => list.id === placement?.listId)?.name
@@ -126,9 +143,26 @@ function CardSections({
       onMove(card, placement, to)
   }
 
+  const coverPopover = (className?: string) => coverEdits && (
+    <CoverPopover
+      cover={card.cover}
+      images={attachments.filter(tile => tile.kind === "file" && tile.image && tile.pending !== true)}
+      edits={coverEdits}
+      className={className}
+      triggerRef={coverTriggerRef}
+    />
+  )
+
   return (
     <>
-      {card.cover && <DetailCover cover={card.cover} />}
+      {card.cover && (
+        <div className="group/cover relative">
+          <DetailCover cover={card.cover} />
+          {coverPopover(card.cover.kind === "color"
+            ? floatOnCover
+            : floatWhileImageShows)}
+        </div>
+      )}
       <header className="flex flex-col items-start gap-1 pe-8">
         <DialogTitle className={cn(onRename && "sr-only")}>{card.title}</DialogTitle>
         {onRename && <TitleField title={card.title} onRename={onRename} />}
@@ -139,6 +173,7 @@ function CardSections({
           </Button>
         )}
       </header>
+      {!card.cover && coverPopover("-mt-4 self-start")}
       {onMove && placement && (
         <MoveCardPanel
           open={moveOpen}
@@ -172,6 +207,13 @@ function CardSections({
       {checklistEdits
         ? <Checklists checklists={checklists} edits={checklistEdits} onDraggingChange={onChecklistDraggingChange} />
         : <ReadOnlyChecklists checklists={checklists} />}
+      <AttachmentsSection
+        attachments={attachments}
+        uploads={uploads}
+        edits={attachmentEdits}
+        tileEdits={tileEdits}
+        onOpenFile={onOpenFile}
+      />
     </>
   )
 }
@@ -198,8 +240,8 @@ function DetailCover({ cover }: Readonly<{ cover: NonNullable<BoardCardData["cov
     )
   }
   return (
-    <div className={cn(bleed, "relative aspect-video max-h-48")}>
-      <Image src={cover.src} alt="" fill sizes="35rem" className="object-cover object-center" />
+    <div className={cn(bleed, "relative hidden aspect-video max-h-48 has-[img]:block")}>
+      <ApiImage attachmentId={cover.attachmentId} alt="" fill sizes="35rem" className="object-cover object-center" />
     </div>
   )
 }

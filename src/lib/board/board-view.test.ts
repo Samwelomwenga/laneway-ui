@@ -136,6 +136,36 @@ describe("toBoardData", () => {
 
     expect(board.lists[0]?.cards[0]?.due).toEqual({ date: "2026-11-01", complete: true, overdue: false })
   })
+
+  it("draws an image cover from its attachment and a color cover from its color", () => {
+    const board = toBoardData(view([
+      list({
+        id: "list-1",
+        cards: [
+          card({
+            id: "card-image",
+            position: 1,
+            cover: { attachmentId: "attachment-1", color: null, url: "https://storage.test/signed" },
+          }),
+          card({
+            id: "card-color",
+            position: 2,
+            cover: { attachmentId: null, color: "Sky", url: null },
+          }),
+          card({ id: "card-bare", position: 3 }),
+        ],
+      }),
+    ]), {
+      timeZone: "UTC",
+      now: new Date("2026-11-10T12:00:00Z"),
+    })
+
+    expect(board.lists[0]?.cards.map(item => item.cover)).toEqual([
+      { kind: "image", attachmentId: "attachment-1" },
+      { kind: "color", color: "sky" },
+      undefined,
+    ])
+  })
 })
 
 describe("toWireDueDate", () => {

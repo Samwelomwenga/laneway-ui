@@ -1,7 +1,7 @@
-import type { CardChange, ChecklistSnapshot } from "@/lib/board/card-writes"
+import type { CardChange } from "@/lib/board/card-writes"
 import type { CheckItem } from "@/types/api/check-item"
 import type { Checklist } from "@/types/api/checklist"
-import type { CachedCardView } from "@/types/board"
+import type { CachedCardView, CardWriteSnapshot } from "@/types/board"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { createCheckItem, createChecklist, deleteCheckItem, deleteChecklist, moveCheckItem, moveChecklist, renameCheckItem, renameChecklist, setCheckItemChecked, setChecklistArchived } from "@/lib/api/checklists"
 import { toastWriteFailure } from "@/lib/board/board-writes"
@@ -26,7 +26,7 @@ import {
   settleCheckItem,
   settleChecklist,
 } from "@/lib/board/card-cache"
-import { patchChecklistsAndCounts, readCard, refetchCard, restoreChecklists, updateCard } from "@/lib/board/card-writes"
+import { patchChecklistsAndCounts, readCard, refetchCard, restoreCardAndFace, updateCard } from "@/lib/board/card-writes"
 import { anchorFor, wasRenumbered } from "@/lib/board/placement"
 
 type ChecklistWrite<TData, TVariables> = {
@@ -34,21 +34,21 @@ type ChecklistWrite<TData, TVariables> = {
   mutationFn: (variables: TVariables) => Promise<TData>
   lostChange: (variables: TVariables) => string
   patch: (variables: TVariables) => CardChange
-  failure: (variables: TVariables, snapshot: ChecklistSnapshot | undefined) => string
+  failure: (variables: TVariables, snapshot: CardWriteSnapshot | undefined) => string
   apiStatuses?: readonly number[]
   onSuccess?: (data: TData, variables: TVariables) => void
 }
 
 function useChecklistWrite<TData, TVariables>(boardId: string, cardId: string, write: ChecklistWrite<TData, TVariables>) {
   const queryClient = useQueryClient()
-  return useMutation<TData, Error, TVariables, ChecklistSnapshot>({
+  return useMutation<TData, Error, TVariables, CardWriteSnapshot>({
     mutationKey: write.mutationKey,
     mutationFn: write.mutationFn,
     meta: { lostChange: write.lostChange },
     onMutate: async variables => patchChecklistsAndCounts(queryClient, boardId, cardId, write.patch(variables)),
     onSuccess: write.onSuccess,
     onError: (error, variables, snapshot) => {
-      restoreChecklists(queryClient, boardId, cardId, snapshot)
+      restoreCardAndFace(queryClient, boardId, cardId, snapshot)
       toastWriteFailure(error, write.failure(variables, snapshot), write.apiStatuses)
     },
   })

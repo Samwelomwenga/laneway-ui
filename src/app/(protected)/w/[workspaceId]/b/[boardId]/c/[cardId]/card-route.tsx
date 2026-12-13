@@ -3,8 +3,11 @@
 import type { AppAbility } from "@/lib/abilities"
 import type { Placement } from "@/lib/board/placement"
 import type { CalendarDay } from "@/lib/card-fields"
-import type { BoardCardData, BoardData, BoardLabel, CardEdits, ChecklistEdits, DescriptionState, LabelEdits } from "@/types/board"
+import type { Attachment } from "@/types/api/attachment"
+import type { AttachmentTile } from "@/types/attachments"
+import type { BoardCardData, BoardData, BoardLabel, CardCover, CardEdits, ChecklistEdits, DescriptionState, LabelEdits } from "@/types/board"
 import type { CommentEdits, ComposerSlot, ConversationView, RestoreText } from "@/types/conversation"
+import { subject } from "@casl/ability"
 import { useParams, useRouter } from "next/navigation"
 import { useState } from "react"
 import { useCardHistory } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/card-history"
@@ -14,8 +17,9 @@ import { ConversationColumn } from "@/components/conversation/conversation-colum
 import { useToastManager } from "@/components/ui/toast"
 import { useBoardAbility } from "@/hooks/use-abilities"
 import { toConversationState, useCardConversation } from "@/hooks/use-activity"
+import { useAddLink, useDeleteAttachment, useOpenAttachment, useRenameAttachment, useUploadAttachment, useUploads } from "@/hooks/use-attachments"
 import { useBoard } from "@/hooks/use-boards"
-import { useCardBody, useMoveCard, useToggleCardLabel, useUpdateCard } from "@/hooks/use-cards"
+import { useCardAttachments, useCardBody, useMoveCard, useSetCover, useToggleCardLabel, useUpdateCard } from "@/hooks/use-cards"
 import { useCreateCheckItem, useCreateChecklist, useDeleteCheckItem, useDeleteChecklist, useMoveCheckItem, useMoveChecklist, useRenameCheckItem, useRenameChecklist, useSetChecklistArchived, useToggleCheckItem } from "@/hooks/use-checklists"
 import { useCreateComment, useDeleteComment, useEditComment } from "@/hooks/use-comments"
 import { duplicateLabelRefusal, useCreateLabel, useDeleteLabel, useRenameLabel } from "@/hooks/use-labels"
@@ -64,6 +68,11 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
   const located = board && locateCard(board.lists, cardId)
   const body = useCardBody(cardId, located !== undefined)
   const writesFor = useCardWrites(boardId, cardId)
+  const openAttachment = useOpenAttachment(cardId)
+  const wireAttachments = useCardAttachments(cardId, located !== undefined)
+  const uploads = useUploads(cardId)
+  const upload = useUploadAttachment(boardId, cardId)
+  const attachmentWritesFor = useAttachmentWrites(boardId, cardId)
   const [view, setView] = useState<ConversationView>("comments")
   const conversation = useCardConversation(boardId, cardId, view)
   const postComment = useCreateComment(boardId, cardId)
@@ -88,6 +97,9 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
         : located.card}
       description={descriptionState(body)}
       checklists={body.data?.checklists ?? []}
+      attachments={body.data?.attachments ?? []}
+      uploads={{ tiles: uploads, onRetry: upload.retry, onDismiss: upload.dismiss }}
+      onOpenFile={tile => void openAttachment(tile)}
       placement={located?.placement}
       lists={moveListsOf(board.lists)}
       boardLabels={board.labels}
@@ -104,7 +116,10 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
           now={new Date(conversation.dataUpdatedAt)}
         />
       )}
-      {...(located && !missing && ability && writesFor(board, located.card, ability))}
+      {...(located && !missing && ability && {
+        ...writesFor(board, located.card, ability),
+        ...attachmentWritesFor(ability, located.card, wireAttachments ?? [], upload),
+      })}
       onOpenChange={setOpen}
       onClosed={() => {
         if (openedFromBoard)
@@ -236,6 +251,57 @@ function useCardWrites(boardId: string, cardId: string) {
           })
         }) satisfies CardEdits["onMove"],
       }),
+    }
+  }
+}
+
+type UploadActions = Pick<ReturnType<typeof useUploadAttachment>, "upload" | "uploadCover">
+
+function useAttachmentWrites(boardId: string, cardId: string) {
+  const addLink = useAddLink(boardId, cardId)
+  const rename = useRenameAttachment(boardId, cardId)
+  const remove = useDeleteAttachment(boardId, cardId)
+  const setCover = useSetCover(boardId, cardId)
+
+  return (ability: AppAbility, card: BoardCardData, attachments: readonly Attachment[], { upload, uploadCover }: UploadActions): Pick<CardEdits, "attachmentEdits" | "tileEdits" | "coverEdits"> => {
+    const editsCover = ability.can("update", "Card")
+    const changeCover = (cover: CardCover | undefined) => setCover({ cover, cardTitle: card.title })
+    const isCover = (attachmentId: string) => card.cover?.kind === "image" && card.cover.attachmentId === attachmentId
+
+    return {
+      ...(ability.can("create", "Attachment") && {
+        attachmentEdits: { onUpload: upload, onAddLink: addLink },
+      }),
+      ...(editsCover && {
+        coverEdits: {
+          onChange: changeCover,
+          ...(ability.can("create", "Attachment") && {
+            onUpload: (file: File) => uploadCover(file, attachment => changeCover({ kind: "image", attachmentId: attachment.id })),
+          }),
+        },
+      }),
+      tileEdits: (tile: AttachmentTile) => {
+        const attachment = attachments.find(item => item.id === tile.id)
+        if (!attachment)
+          return {}
+        const ref = { attachmentId: tile.id, name: tile.name }
+        const coverItem = isCover(tile.id)
+          ? {
+              onRemoveCover: () => changeCover(undefined),
+            }
+          : {
+              onMakeCover: () => changeCover({ kind: "image", attachmentId: tile.id }),
+            }
+        return {
+          ...(editsCover && tile.kind === "file" && tile.image && coverItem),
+          ...(ability.can("update", subject("Attachment", attachment)) && {
+            onRename: (name: string, restore: RestoreText) => rename(ref, name, restore),
+          }),
+          ...(ability.can("delete", subject("Attachment", attachment)) && {
+            onDelete: () => remove(ref),
+          }),
+        }
+      },
     }
   }
 }

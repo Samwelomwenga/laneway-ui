@@ -227,6 +227,7 @@ export function FixtureBoard({ viewer, initialLists = FIXTURE_LISTS }: Readonly<
           card={located?.card}
           description={{ status: "loaded", text: descriptions[openCardId] ?? "" }}
           checklists={checklists[openCardId] ?? []}
+          attachments={[]}
           placement={located?.placement}
           lists={moveListsOf(lists)}
           boardLabels={labels}

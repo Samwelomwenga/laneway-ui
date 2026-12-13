@@ -45,7 +45,7 @@ function prepare(method: Method, path: string, body: unknown, { params, signal, 
   const outgoing = new Headers(headers)
   outgoing.set("accept", "application/json")
   outgoing.set("x-laneway-csrf", "1")
-  if (body !== undefined) {
+  if (body !== undefined && !(body instanceof FormData)) {
     outgoing.set("content-type", "application/json")
   }
   return {
@@ -53,12 +53,17 @@ function prepare(method: Method, path: string, body: unknown, { params, signal, 
     init: {
       method,
       headers: outgoing,
-      body: body === undefined
-        ? undefined
-        : JSON.stringify(body),
+      body: encodeBody(body),
       signal,
     },
   }
+}
+
+/** The browser writes a `FormData` body's content type itself, because it holds the multipart boundary. */
+function encodeBody(body: unknown): BodyInit | undefined {
+  return body === undefined || body instanceof FormData
+    ? body
+    : JSON.stringify(body)
 }
 
 function queryString(params: Params | undefined): string {

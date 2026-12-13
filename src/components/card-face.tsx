@@ -8,7 +8,7 @@ import {
   TextAlignLeftIcon,
 } from "@hugeicons/core-free-icons"
 import { format } from "date-fns"
-import Image from "next/image"
+import { ApiImage } from "@/components/api-image"
 import { Icon } from "@/components/icon"
 import { LabelChip } from "@/components/label-chip"
 import { Button } from "@/components/ui/button"
@@ -97,8 +97,8 @@ function CoverStrip({ cover }: Readonly<{ cover: CardCover }>) {
     )
   }
   return (
-    <div className="relative aspect-video">
-      <Image src={cover.src} alt="" fill sizes="18rem" className="object-cover object-center" />
+    <div className="relative hidden aspect-video has-[img]:block">
+      <ApiImage attachmentId={cover.attachmentId} alt="" fill sizes="18rem" className="object-cover object-center" />
     </div>
   )
 }

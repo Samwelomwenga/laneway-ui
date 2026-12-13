@@ -42,6 +42,10 @@ export function isMissingOrHidden(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 404 || error.status === 403)
 }
 
+export function isGone(error: unknown): error is ApiError {
+  return error instanceof ApiError && error.status === 404
+}
+
 export class SessionEndedError extends Error {
   constructor() {
     super("The session ended")

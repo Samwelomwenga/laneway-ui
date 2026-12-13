@@ -6,10 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import { CARD_DESCRIPTION_MAX_LENGTH } from "@/lib/board-schemas"
-
-function focusOnMount(field: HTMLTextAreaElement | null) {
-  field?.focus()
-}
+import { focusOnMount } from "@/lib/utils"
 
 export function DescriptionField({
   description,

@@ -8,7 +8,7 @@ import { toastManager } from "@/components/ui/toast"
 import { cardFeedsKey } from "@/hooks/use-activity"
 import { pendingCommentId } from "@/lib/activity/conversation"
 import { createComment, deleteComment, editComment } from "@/lib/api/comments"
-import { ApiError } from "@/lib/api/errors"
+import { ApiError, isGone } from "@/lib/api/errors"
 import { shiftCommentCount } from "@/lib/board/board-cache"
 import { patchBoard, readBoard, restoreBoard, toastWriteFailure } from "@/lib/board/board-writes"
 import { profileKeys } from "@/lib/queries/keys"
@@ -54,10 +54,6 @@ function dropComment(queryClient: QueryClient, cardId: string, commentId: string
 
 function isRefusal(error: unknown): error is ApiError {
   return error instanceof ApiError && (error.status === 403 || (error.status === 409 && error.hasCode("archived")))
-}
-
-function isGone(error: unknown): error is ApiError {
-  return error instanceof ApiError && error.status === 404
 }
 
 function toastFailure(error: Error, fallback: string): void {
