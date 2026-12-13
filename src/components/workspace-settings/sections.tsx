@@ -6,7 +6,7 @@ import { Mascot } from "@/components/mascot"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 
-const VISIBILITY: Record<WorkspaceVisibility, { icon: typeof LockIcon, help: string }> = {
+export const VISIBILITY: Record<WorkspaceVisibility, { icon: typeof LockIcon, help: string }> = {
   Private: { icon: LockIcon, help: "Only members of the workspace and of its boards find it." },
   Public: { icon: Globe02Icon, help: "Anyone signed in to Laneway can read it and its Public boards." },
 }

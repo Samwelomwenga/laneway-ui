@@ -83,6 +83,7 @@ export type Seeder = Readonly<{
   workspace: (name: string) => Promise<string>
   board: (workspaceId: string, name: string, visibility?: BoardVisibility, description?: string) => Promise<string>
   archiveBoard: (boardId: string) => Promise<void>
+  deleteBoard: (boardId: string) => Promise<void>
   boardSettings: (boardId: string, settings: { addingMembers?: "Admins" | "Members", selfJoin?: boolean }) => Promise<void>
   list: (boardId: string, name: string) => Promise<string>
   card: (listId: string, card: NewCard) => Promise<string>
@@ -131,6 +132,14 @@ function seeder(cookie: string, clientIp: string): Seeder {
     },
     archiveChecklist: async checklistId => archive(`/api/v1/checklists/${checklistId}/archived`, "the checklist"),
     archiveBoard: async boardId => archive(`/api/v1/boards/${boardId}/archived`, "the board"),
+    deleteBoard: async (boardId) => {
+      const response = await callAsProxy(`/api/v1/boards/${boardId}`, {
+        clientIp,
+        cookie,
+        method: "DELETE",
+      })
+      expect(response.ok, "deleting the board failed").toBe(true)
+    },
     archiveList: async listId => archive(`/api/v1/lists/${listId}/archived`, "the list"),
     archiveCard: async cardId => archive(`/api/v1/cards/${cardId}/archived`, "the card"),
     boardSettings: async (boardId, settings) => {

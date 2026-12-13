@@ -36,9 +36,17 @@ function nameField(limit: number) {
   return textField(limit, nameCopy.empty)
 }
 
+export const WORKSPACE_DESCRIPTION_MAX_LENGTH = 1000
+
 export const createWorkspaceSchema = z.object({
   name: nameField(NAME_MAX_LENGTH),
   visibility: z.enum(["Private", "Public"] as const satisfies readonly WorkspaceVisibility[]),
+})
+
+export const workspaceSchema = createWorkspaceSchema.extend({
+  description: z.string().max(WORKSPACE_DESCRIPTION_MAX_LENGTH, {
+    error: nameCopy.tooLong(WORKSPACE_DESCRIPTION_MAX_LENGTH),
+  }),
 })
 
 export const createBoardSchema = z.object({

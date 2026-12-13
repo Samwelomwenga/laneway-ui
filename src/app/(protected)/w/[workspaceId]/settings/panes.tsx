@@ -3,23 +3,29 @@
 import type { AppAbility } from "@/lib/abilities"
 import type { WorkspaceRole } from "@/types/api/membership"
 import type { Adding, WorkspaceMember, WorkspaceMemberEdits } from "@/types/people"
+import type { GeneralFieldErrors } from "@/types/workspace"
 import { useQuery } from "@tanstack/react-query"
 import { redirect, useParams } from "next/navigation"
 import { ApiErrorNotice } from "@/components/api-error-notice"
 import { AddForm } from "@/components/members/add-form"
 import { InviteRows } from "@/components/members/invite-list"
+import { DeleteWorkspace } from "@/components/workspace-settings/delete-workspace"
+import { GeneralForm } from "@/components/workspace-settings/general-form"
 import { LeaveWorkspace } from "@/components/workspace-settings/leave-workspace"
 import { WorkspaceMemberList } from "@/components/workspace-settings/member-list"
 import { GeneralDetails, SectionHeading } from "@/components/workspace-settings/sections"
 import { useWorkspaceAbility } from "@/hooks/use-abilities"
+import { useBoards } from "@/hooks/use-boards"
 import { useInvites, useRevokeInvite } from "@/hooks/use-invites"
 import { useMediaQuery } from "@/hooks/use-media-query"
 import { profileQueries } from "@/hooks/use-profile"
 import { useAddWorkspaceMember, useChangeWorkspaceRole, useLeaveWorkspace, useRemoveWorkspaceMember, useWorkspaceMembers } from "@/hooks/use-workspace-members"
-import { useWorkspace } from "@/hooks/use-workspaces"
+import { useDeleteWorkspace, useUpdateWorkspace, useWorkspace } from "@/hooks/use-workspaces"
+import { ApiError } from "@/lib/api/errors"
+import { writeFailureMessage } from "@/lib/board/board-writes"
 import { WORKSPACE_ROLE_ITEMS } from "@/lib/members"
 import { showsLeaveInNav, workspaceMemberSubject } from "@/lib/people/workspace-members"
-import { workspaceSettingsHref } from "@/lib/routes"
+import { boardHref, workspaceSettingsHref } from "@/lib/routes"
 
 const DESKTOP = "(min-width: 64rem)"
 
@@ -39,17 +45,46 @@ export function RedirectDesktopToGeneral() {
   return null
 }
 
+function generalFailure(error: Error | null): { fieldErrors?: GeneralFieldErrors, error?: string } {
+  if (error === null)
+    return {}
+  if (error instanceof ApiError && error.status === 400) {
+    const fieldErrors: GeneralFieldErrors = {}
+    for (const { field, message } of error.errors) {
+      if (field === "name" || field === "description")
+        fieldErrors[field] ??= message
+    }
+    if (Object.keys(fieldErrors).length > 0)
+      return { fieldErrors }
+  }
+  return {
+    error: writeFailureMessage(error, "Couldn't save the workspace.", [400, 403, 409]),
+  }
+}
+
 export function GeneralPane() {
   const { workspaceId } = useParams<{ workspaceId: string }>()
   const workspace = useWorkspace(workspaceId)
+  const { ability } = useWorkspaceAbility(workspaceId)
+  const save = useUpdateWorkspace(workspaceId)
+  const data = workspace.data !== undefined && "visibility" in workspace.data
+    ? workspace.data
+    : undefined
   return (
     <>
       <SectionHeading title="General" description="The name, description, and who can find this workspace." />
       {workspace.isPending && <Loading />}
       <ApiErrorNotice state={workspace.error} onRetry={() => void workspace.refetch()} />
-      {workspace.data !== undefined && "visibility" in workspace.data && (
-        <GeneralDetails name={workspace.data.name} description={workspace.data.description} visibility={workspace.data.visibility} />
-      )}
+      {data !== undefined && (ability?.can("update", "Workspace")
+        ? (
+            <GeneralForm
+              workspace={{ name: data.name, description: data.description, visibility: data.visibility }}
+              onSave={async change => save.mutateAsync(change).then(() => "saved" as const, () => "failed" as const)}
+              saving={save.isPending}
+              {...generalFailure(save.error)}
+            />
+          )
+        : <GeneralDetails name={data.name} description={data.description} visibility={data.visibility} />)}
     </>
   )
 }
@@ -149,6 +184,56 @@ export function InvitesPane() {
               : undefined}
           />
         </div>
+      )}
+    </>
+  )
+}
+
+/** `DELETE /workspaces/{id}` counts the boards in its `notEmpty` field error, which says more than the envelope's message. */
+function deleteFailure(error: Error | null): string | undefined {
+  if (error === null)
+    return undefined
+  const notEmpty = error instanceof ApiError
+    ? error.errors.find(entry => entry.code === "notEmpty")
+    : undefined
+  return notEmpty?.message ?? writeFailureMessage(error, "Couldn't delete the workspace.", [403, 409])
+}
+
+export function DeletePane() {
+  const { workspaceId } = useParams<{ workspaceId: string }>()
+  const workspace = useWorkspace(workspaceId)
+  const { ability } = useWorkspaceAbility(workspaceId)
+  const mayDelete = ability?.can("delete", "Workspace") ?? false
+  const boards = useBoards(mayDelete
+    ? { workspaceId, archived: "Include" }
+    : undefined)
+  const remove = useDeleteWorkspace(workspaceId)
+  const name = workspace.data?.name
+  return (
+    <>
+      <SectionHeading title="Delete workspace" description="A workspace can go once it holds no boards, archived ones included." />
+      <ApiErrorNotice state={boards.error} onRetry={() => void boards.refetch()} />
+      {mayDelete && name !== undefined && (
+        <DeleteWorkspace
+          name={name}
+          boards={boards.data?.boards.map(board => ({
+            id: board.id,
+            name: board.name,
+            href: boardHref(workspaceId, board.id),
+            isArchived: board.isArchived,
+          })) ?? "loading"}
+          hasNextPage={boards.hasNextPage}
+          isFetchingNextPage={boards.isFetchingNextPage}
+          onLoadMore={() => void boards.fetchNextPage()}
+          onDelete={() => remove.mutate({ name }, {
+            onError: (error) => {
+              if (error instanceof ApiError && error.hasCode("notEmpty"))
+                void boards.refetch()
+            },
+          })}
+          deleting={remove.isPending || remove.isSuccess}
+          error={deleteFailure(remove.error)}
+        />
       )}
     </>
   )

@@ -1,7 +1,7 @@
 "use client"
 
 import type { WorkspaceSection } from "@/types/workspace"
-import { ArrowLeft01Icon, ArrowRight01Icon, Logout03Icon, Mail01Icon, SlidersHorizontalIcon, UserGroupIcon } from "@hugeicons/core-free-icons"
+import { ArrowLeft01Icon, ArrowRight01Icon, Delete02Icon, Logout03Icon, Mail01Icon, SlidersHorizontalIcon, UserGroupIcon } from "@hugeicons/core-free-icons"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Icon } from "@/components/icon"
@@ -22,6 +22,8 @@ const MEMBERS: NavItem = { section: "members", label: "Members", icon: UserGroup
 const INVITES: NavItem = { section: "invites", label: "Invites", icon: Mail01Icon }
 
 const LEAVE: NavItem = { section: "leave", label: "Leave workspace", icon: Logout03Icon }
+
+const DELETE: NavItem = { section: "delete", label: "Delete workspace", icon: Delete02Icon }
 
 type HeaderProps = Readonly<{
   workspaceId: string
@@ -56,10 +58,11 @@ type FrameProps = Readonly<{
   memberCount: number | undefined
   showInvites: boolean
   showLeave: boolean
+  showDelete: boolean
   children: React.ReactNode
 }>
 
-export function WorkspaceSettingsFrame({ workspaceId, memberCount, showInvites, showLeave, children }: FrameProps) {
+export function WorkspaceSettingsFrame({ workspaceId, memberCount, showInvites, showLeave, showDelete, children }: FrameProps) {
   const pathname = usePathname()
   const index = workspaceSettingsHref(workspaceId)
   const onIndex = pathname === index
@@ -75,9 +78,14 @@ export function WorkspaceSettingsFrame({ workspaceId, memberCount, showInvites, 
     },
     {
       name: "Danger",
-      items: showLeave
-        ? [LEAVE]
-        : [],
+      items: [
+        ...(showLeave
+          ? [LEAVE]
+          : []),
+        ...(showDelete
+          ? [DELETE]
+          : []),
+      ],
     },
   ].filter(group => group.items.length > 0)
 
