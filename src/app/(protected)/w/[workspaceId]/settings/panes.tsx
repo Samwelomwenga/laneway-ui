@@ -24,7 +24,7 @@ import { profileQueries, useTimeZone } from "@/hooks/use-profile"
 import { useAddWorkspaceMember, useChangeWorkspaceRole, useLeaveWorkspace, useRemoveWorkspaceMember, useWorkspaceMembers } from "@/hooks/use-workspace-members"
 import { useDeleteWorkspace, useUpdateWorkspace, useWorkspace } from "@/hooks/use-workspaces"
 import { ApiError } from "@/lib/api/errors"
-import { writeFailureMessage } from "@/lib/board/board-writes"
+import { visibleWriteFailure } from "@/lib/board/board-writes"
 import { WORKSPACE_ROLE_ITEMS } from "@/lib/members"
 import { showsLeaveInNav, workspaceMemberSubject } from "@/lib/people/workspace-members"
 import { boardHref, workspaceSettingsHref } from "@/lib/routes"
@@ -60,7 +60,7 @@ function generalFailure(error: Error | null): { fieldErrors?: GeneralFieldErrors
       return { fieldErrors }
   }
   return {
-    error: writeFailureMessage(error, "Couldn't save the workspace.", [400, 403, 409]),
+    error: visibleWriteFailure(error, "Couldn't save the workspace.", [400, 403, 409]),
   }
 }
 
@@ -198,7 +198,7 @@ function deleteFailure(error: Error | null): string | undefined {
   const notEmpty = error instanceof ApiError
     ? error.errors.find(entry => entry.code === "notEmpty")
     : undefined
-  return notEmpty?.message ?? writeFailureMessage(error, "Couldn't delete the workspace.", [403, 409])
+  return notEmpty?.message ?? visibleWriteFailure(error, "Couldn't delete the workspace.", [403, 409])
 }
 
 export function DeletePane() {

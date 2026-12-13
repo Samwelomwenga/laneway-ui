@@ -122,7 +122,6 @@ export function useArchiveList(boardId: string) {
   }
 }
 
-/** The name is `null` when the list sits on another board. */
 export function useListNameOnBoard(boardId: string, listId: string | undefined) {
   return useQuery({
     queryKey: listKeys.detail(listId ?? ""),

@@ -94,7 +94,6 @@ export function useBoard(boardId: string) {
   }
 }
 
-/** A 404 on a board write means the board is gone or the caller lost access, so they go to the workspace. */
 export function useBoardGone() {
   const router = useRouter()
   return (error: Error, workspaceId: string | undefined): boolean => {

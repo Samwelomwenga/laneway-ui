@@ -28,7 +28,7 @@ import { useListNameOnBoard } from "@/hooks/use-lists"
 import { useTimeZone } from "@/hooks/use-profile"
 import { isMissingOrHidden, SessionEndedError } from "@/lib/api/errors"
 import { toWireColor, toWireDueDate } from "@/lib/board/board-view"
-import { writeFailureMessage } from "@/lib/board/board-writes"
+import { visibleWriteFailure } from "@/lib/board/board-writes"
 import { locateCard, moveListsOf } from "@/lib/board/card-lookup"
 import { labelName } from "@/lib/label-colors"
 import { boardHref } from "@/lib/routes"
@@ -167,7 +167,7 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
 function barError(error: Error | null, fallback: string): string | undefined {
   return error === null
     ? undefined
-    : writeFailureMessage(error, fallback, [400, 403, 409])
+    : visibleWriteFailure(error, fallback, [400, 403, 409])
 }
 
 async function labelWrite(write: Promise<unknown>) {

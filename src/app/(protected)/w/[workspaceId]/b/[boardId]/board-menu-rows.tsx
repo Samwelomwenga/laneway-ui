@@ -155,16 +155,15 @@ function SettingsContainer({ boardId, ability }: Readonly<{ boardId: string, abi
       </div>
     )
   }
-  const canSave = ability.can("update", "BoardSettings")
   return (
     <SettingsView
       settings={settings.data}
-      onSave={canSave
-        ? values => save.mutate(values)
-        : undefined}
-      refusal={canSave
-        ? undefined
-        : ability.relevantRuleFor("update", "BoardSettings")?.reason}
+      access={ability.can("update", "BoardSettings")
+        ? {
+            kind: "edit",
+            onSave: values => save.mutate(values),
+          }
+        : { kind: "read", refusal: ability.relevantRuleFor("update", "BoardSettings")?.reason }}
       saving={save.isPending}
       error={boardWriteError(save.error, "Couldn't save the settings.")}
     />
@@ -241,7 +240,7 @@ function ArchivedContainer({ boardId, board, ability }: Readonly<{ boardId: stri
       onKindChange={next => void setKind(next)}
       searchTerm={searchTerm}
       onSearch={setSearchTerm}
-      items={items.data}
+      items={items.data ?? "loading"}
       failure={items.error === null
         ? undefined
         : <ApiErrorNotice state={items.error} onRetry={() => void items.refetch()} />}

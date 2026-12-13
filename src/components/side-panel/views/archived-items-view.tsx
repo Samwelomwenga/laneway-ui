@@ -26,9 +26,7 @@ type ArchivedItemsViewProps = Readonly<{
   onKindChange: (kind: ArchivedKind) => void
   searchTerm: string
   onSearch: (searchTerm: string) => void
-  /** `undefined` while the first page loads. */
-  items: readonly ArchivedItem[] | undefined
-  /** Shows in place of the rows when they failed to load. */
+  items: readonly ArchivedItem[] | "loading"
   failure?: React.ReactNode
   listName?: (listId: string) => string | undefined
   onRestore?: (item: ArchivedItem) => void
@@ -69,15 +67,15 @@ export function ArchivedItemsView({ kind, onKindChange, searchTerm, onSearch, it
       <TabsContent value={kind} className="flex flex-col gap-3">
         {failure ?? (
           <>
-            {items === undefined && <RowSkeletons />}
-            {items?.length === 0 && (
+            {items === "loading" && <RowSkeletons />}
+            {items !== "loading" && items.length === 0 && (
               <p className="py-6 text-center text-body text-muted-foreground">
                 {searchTerm === ""
                   ? `No archived ${kind}.`
                   : `Nothing archived matches ${searchTerm}.`}
               </p>
             )}
-            {items !== undefined && items.length > 0 && (
+            {items !== "loading" && items.length > 0 && (
               <ul aria-label={`Archived ${kind}`} className="flex flex-col gap-2">
                 {items.map(item => (
                   <ArchivedRow

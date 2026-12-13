@@ -15,9 +15,7 @@ import { useUnsaved } from "@/hooks/use-unsaved"
 
 type SettingsViewProps = Readonly<{
   settings: BoardSettings
-  /** Without `onSave` the form shows disabled, under `refusal`. */
-  onSave?: (settings: BoardSettings) => void
-  refusal?: string
+  access: { kind: "edit", onSave: (settings: BoardSettings) => void } | { kind: "read", refusal: string | undefined }
   saving?: boolean
   error?: string
 }>
@@ -32,8 +30,8 @@ const COMMENTING_ITEMS = toItems(BOARD_COMMENTING)
 
 const ADDING_ITEMS = toItems(BOARD_ADDING_MEMBERS)
 
-export function SettingsView({ settings, onSave, refusal, saving = false, error }: SettingsViewProps) {
-  const disabled = onSave === undefined
+export function SettingsView({ settings, access, saving = false, error }: SettingsViewProps) {
+  const disabled = access.kind === "read"
   const commentingId = useId()
   const addingId = useId()
   const selfJoinId = useId()
@@ -51,10 +49,13 @@ export function SettingsView({ settings, onSave, refusal, saving = false, error 
       noValidate
       className="flex min-h-0 flex-1 flex-col gap-section-gap overflow-y-auto px-6 pt-2 pb-6"
       onSubmit={(event) => {
-        void form.handleSubmit(values => onSave?.(values))(event)
+        void form.handleSubmit((values) => {
+          if (access.kind === "edit")
+            access.onSave(values)
+        })(event)
       }}
     >
-      {disabled && refusal !== undefined && <p className="text-body text-muted-foreground">{refusal}</p>}
+      {access.kind === "read" && access.refusal !== undefined && <p className="text-body text-muted-foreground">{access.refusal}</p>}
       <FieldSet disabled={disabled || saving}>
         <FieldGroup>
           <Controller
