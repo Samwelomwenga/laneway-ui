@@ -176,7 +176,7 @@ export function useSetBoardArchived(boardId: string) {
     },
     onSuccess: () => {
       const workspaceId = readBoard(queryClient, boardId)?.workspaceId
-      refetchBoard(queryClient, boardId)
+      void refetchBoard(queryClient, boardId)
       invalidateBoardAbilities(queryClient, boardId)
       if (workspaceId !== undefined)
         void invalidateWorkspaceBoards(queryClient, workspaceId)

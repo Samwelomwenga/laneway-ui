@@ -28,7 +28,7 @@ export function useUpdateBoardSettings(boardId: string) {
     },
     onSuccess: (settings) => {
       queryClient.setQueryData(boardSettingsKeys.detail(boardId), settings)
-      refetchBoard(queryClient, boardId)
+      void refetchBoard(queryClient, boardId)
       invalidateBoardAbilities(queryClient, boardId)
     },
     onError: (error) => {

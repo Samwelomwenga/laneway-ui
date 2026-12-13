@@ -63,7 +63,7 @@ function restoreMembers(queryClient: QueryClient, boardId: string, snapshot: Mem
   if (snapshot?.previous !== undefined)
     queryClient.setQueryData(queryKey, snapshot.previous)
   void queryClient.invalidateQueries({ queryKey })
-  refetchBoard(queryClient, boardId)
+  void refetchBoard(queryClient, boardId)
 }
 
 function failMemberWrite(error: Error, fallback: string): void {
@@ -85,7 +85,7 @@ export function useChangeMemberRole(boardId: string) {
     onMutate: async ({ memberId, role }) => patchMembers(queryClient, boardId, members => withMemberRole(members, memberId, toWireRole(role))),
     onSuccess: (_member, { memberId }) => {
       if (isViewer(queryClient, memberId)) {
-        refetchBoard(queryClient, boardId)
+        void refetchBoard(queryClient, boardId)
         invalidateBoardAbilities(queryClient, boardId)
       }
     },
@@ -182,7 +182,7 @@ export function useJoinBoard(boardId: string) {
       void queryClient.invalidateQueries({
         queryKey: boardMemberKeys.infinite({ boardId }),
       })
-      refetchBoard(queryClient, boardId)
+      void refetchBoard(queryClient, boardId)
     },
     onError: (error) => {
       toastWriteFailure(error, "Couldn't join the board.", [400, 403, 409, 429])

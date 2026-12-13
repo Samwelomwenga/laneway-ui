@@ -3,7 +3,7 @@ import type { BoardLabel, BoardSnapshot, CardCover, CardWriteSnapshot } from "@/
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toastManager } from "@/components/ui/toast"
 import { invalidateArchived } from "@/hooks/use-archived"
-import { profileQueries } from "@/hooks/use-profile"
+import { useTimeZone } from "@/hooks/use-profile"
 import { addCardLabel, archiveCard, createCard, getCard, moveCard, removeCardLabel, setCover, updateCard } from "@/lib/api/cards"
 import { ApiError, isGone } from "@/lib/api/errors"
 import { ALREADY_DELETED } from "@/lib/attachments"
@@ -32,14 +32,11 @@ export function useCardBody(cardId: string, enabled: boolean) {
 }
 
 export function useArchivedCard(cardId: string, enabled: boolean, labels: readonly BoardLabel[]) {
-  const timeZone = useQuery({
-    ...profileQueries.me(),
-    select: profile => profile.timeZone,
-  }).data
+  const timeZone = useTimeZone()
   return useQuery({
     ...cardQueries.detail(cardId),
-    enabled: enabled && timeZone !== undefined,
-    select: view => view.isArchived && timeZone !== undefined
+    enabled,
+    select: view => view.isArchived
       ? {
           listId: view.listId,
           card: toArchivedCardFace(view, labels, {
@@ -207,7 +204,7 @@ export function useMoveCard(boardId: string) {
         if (!slot)
           return
         if (slot.list.id !== card.listId || wasRenumbered(slot.siblings, slot.index, card.position))
-          refetchBoard(queryClient, boardId)
+          void refetchBoard(queryClient, boardId)
         else
           updateBoard(queryClient, boardId, view => placeCard(view, cardId, card.position))
       },
@@ -243,7 +240,7 @@ export function useCreateCard(boardId: string) {
         if (context !== undefined) {
           updateBoard(queryClient, boardId, view => removeCard(view, context.pendingId))
         }
-        refetchBoard(queryClient, boardId)
+        void refetchBoard(queryClient, boardId)
         toastWriteFailure(error, `Couldn't add ${title}.`)
       },
     }, variables)

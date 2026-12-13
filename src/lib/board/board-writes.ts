@@ -27,11 +27,11 @@ export function restoreBoard(queryClient: QueryClient, boardId: string, snapshot
   if (snapshot?.previous !== undefined) {
     queryClient.setQueryData(boardKeys.detail(boardId), snapshot.previous)
   }
-  refetchBoard(queryClient, boardId)
+  void refetchBoard(queryClient, boardId)
 }
 
-export function refetchBoard(queryClient: QueryClient, boardId: string): void {
-  void queryClient.invalidateQueries({
+export async function refetchBoard(queryClient: QueryClient, boardId: string): Promise<void> {
+  return queryClient.invalidateQueries({
     queryKey: boardKeys.detail(boardId),
   })
 }

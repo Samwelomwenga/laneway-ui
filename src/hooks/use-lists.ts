@@ -45,7 +45,7 @@ export function useMoveList(boardId: string) {
         if (!slot)
           return
         if (wasRenumbered(slot.siblings, slot.index, list.position))
-          refetchBoard(queryClient, boardId)
+          void refetchBoard(queryClient, boardId)
         else
           updateBoard(queryClient, boardId, view => placeList(view, listId, list.position))
       },
@@ -77,7 +77,7 @@ export function useCreateList(boardId: string) {
         if (context !== undefined) {
           updateBoard(queryClient, boardId, view => removeList(view, context.pendingId))
         }
-        refetchBoard(queryClient, boardId)
+        void refetchBoard(queryClient, boardId)
         toastWriteFailure(error, `Couldn't add ${name}.`)
       },
     }, variables)

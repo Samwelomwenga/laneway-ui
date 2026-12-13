@@ -101,7 +101,7 @@ export function useUploadAttachment(boardId: string, cardId: string) {
         if (view)
           updateBoard(queryClient, boardId, board => patchCard(board, cardId, attachmentCountOf(view)))
         else
-          refetchBoard(queryClient, boardId)
+          void refetchBoard(queryClient, boardId)
         onUploaded?.(attachment)
       },
       onError: (error, { uploadId }) => {
