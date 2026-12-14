@@ -7,6 +7,7 @@ import { useId } from "react"
 import { Controller, FormProvider, useForm } from "react-hook-form"
 import { TextField } from "@/components/auth/text-field"
 import { CopyFooter, KeepFields, noticeOf, serverErrors } from "@/components/copies/copy-form-parts"
+import { Button } from "@/components/ui/button"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select"
 import { BOARD_COPY_KEEP_PARTS, boardCopySchema, dropPartsMissingCards, NAME_MAX_LENGTH, needsCards } from "@/lib/board-schemas"
@@ -18,11 +19,13 @@ type CopyBoardFormProps = Readonly<CopyFormState & {
   workspaces: WorkspaceChoice[]
   access: DestinationAccess
   onWorkspaceChange: (workspaceId: string) => void
+  onLoadMore?: () => void
+  loadingMore?: boolean
   onSubmit: (copy: BoardCopy) => void
   onCancel: () => void
 }>
 
-export function CopyBoardForm({ name, workspaceId, workspaces, access, onWorkspaceChange, pending, error, onSubmit, onCancel }: CopyBoardFormProps) {
+export function CopyBoardForm({ name, workspaceId, workspaces, access, onWorkspaceChange, onLoadMore, loadingMore = false, pending, error, onSubmit, onCancel }: CopyBoardFormProps) {
   const failure = copyFailure(error, "Couldn't start the copy.")
   const form = useForm<BoardCopy>({
     resolver: zodResolver(boardCopySchema),
@@ -60,6 +63,8 @@ export function CopyBoardForm({ name, workspaceId, workspaces, access, onWorkspa
                   onWorkspaceChange(next)
                 }}
                 error={fieldState.error?.message}
+                onLoadMore={onLoadMore}
+                loadingMore={loadingMore}
               />
             )}
           />
@@ -90,9 +95,11 @@ type WorkspaceFieldProps = Readonly<{
   value: string
   onChange: (workspaceId: string) => void
   error: string | undefined
+  onLoadMore: (() => void) | undefined
+  loadingMore: boolean
 }>
 
-function WorkspaceField({ workspaces, value, onChange, error }: WorkspaceFieldProps) {
+function WorkspaceField({ workspaces, value, onChange, error, onLoadMore, loadingMore }: WorkspaceFieldProps) {
   const fieldId = useId()
   const items = workspaces.map(workspace => ({ value: workspace.id, label: workspace.name }))
   return (
@@ -110,6 +117,13 @@ function WorkspaceField({ workspaces, value, onChange, error }: WorkspaceFieldPr
           {items.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
         </SelectContent>
       </Select>
+      {onLoadMore && (
+        <Button type="button" variant="link" size="inline" className="self-start" disabled={loadingMore} onClick={onLoadMore}>
+          {loadingMore
+            ? "Loading…"
+            : "Load more workspaces"}
+        </Button>
+      )}
       <FieldError>{error}</FieldError>
     </Field>
   )

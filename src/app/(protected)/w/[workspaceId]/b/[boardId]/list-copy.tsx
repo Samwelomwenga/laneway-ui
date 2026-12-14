@@ -42,7 +42,7 @@ export function ListCopyDialog({ boardId, boardName, listId, lists, onClosed }: 
         otherBoards: workspaces.map((workspace, index): WorkspaceBoardChoices => ({
           workspaceId: workspace.id,
           workspaceName: workspace.name,
-          boards: boards[index] ?? [],
+          boards: (boards[index] ?? []).filter(board => !board.isArchived),
         })),
         access: destinationAccess(destination.ability, destination.error, "List"),
         onBoardChange: setDestinationId,

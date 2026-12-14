@@ -248,6 +248,19 @@ test("a list copied into another board opens there at the end", async ({ page, c
   await expect(cards(page, "To do")).toHaveCount(3)
 })
 
+test("an archived board isn't offered as a list copy destination", async ({ page, context, clientIp }) => {
+  const { seed, workspaceId } = await listBoard(page, context, clientIp)
+  await seed.board(workspaceId, "Launch")
+  await seed.archiveBoard(await seed.board(workspaceId, "Old launch"))
+  await page.reload()
+  await expect(page.getByRole("link", { name: "Launch" })).toBeVisible()
+
+  const dialog = await openListCopy(page, "To do")
+  await dialog.getByRole("combobox", { name: "Board" }).click()
+  await expect(page.getByRole("option", { name: "Launch", exact: true })).toBeVisible()
+  await expect(page.getByRole("option", { name: "Old launch" })).toHaveCount(0)
+})
+
 test("a job a poll sees fail toasts its error", async ({ page, context, clientIp }) => {
   let status = "Running"
   const message = "The board has reached its limit of 5000 open cards."

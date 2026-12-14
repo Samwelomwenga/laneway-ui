@@ -4,7 +4,9 @@ import type { CopyJob } from "@/types/api/copy"
 import type { BoardData } from "@/types/board"
 import type { CopyJobRow, DestinationAccess, MenuDot, WorkspaceChoice } from "@/types/copies"
 import { useState } from "react"
+import { ApiErrorNotice } from "@/components/api-error-notice"
 import { CopyBoardForm } from "@/components/copies/copy-board-form"
+import { Skeleton } from "@/components/ui/skeleton"
 import { useWorkspaceAbility } from "@/hooks/use-abilities"
 import { useFirstBoardPages } from "@/hooks/use-boards"
 import { useCopyBoard, useCopyJobList, useDismissCopyJob, useSeenCopyJobs } from "@/hooks/use-copies"
@@ -101,9 +103,18 @@ export function CopyBoardPanel({ boardId, boardName, workspaceId, onDone }: Copy
   const access: DestinationAccess = destination === undefined
     ? { state: "denied", reason: "You need a workspace of your own to copy this board into." }
     : destinationAccess(ability.ability, ability.error, "Board")
-  const copy = useCopyBoard(boardId)
-  if (workspaces.data === undefined)
-    return null
+  const copy = useCopyBoard(boardId, workspaceId)
+  if (workspaces.error !== null) {
+    return <ApiErrorNotice state={workspaces.error} onRetry={() => void workspaces.refetch()} className="mx-6" />
+  }
+  if (workspaces.data === undefined) {
+    return (
+      <div className="flex flex-col gap-form-gap px-6 pt-2">
+        <Skeleton className="h-control" />
+        <Skeleton className="h-control" />
+      </div>
+    )
+  }
 
   return (
     <CopyBoardForm
@@ -112,6 +123,10 @@ export function CopyBoardPanel({ boardId, boardName, workspaceId, onDone }: Copy
       workspaces={choices}
       access={access}
       onWorkspaceChange={setChosen}
+      {...(workspaces.hasNextPage && {
+        onLoadMore: () => void workspaces.fetchNextPage(),
+        loadingMore: workspaces.isFetchingNextPage,
+      })}
       pending={copy.isPending}
       error={isGone(copy.error)
         ? null

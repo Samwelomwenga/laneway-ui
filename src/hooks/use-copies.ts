@@ -5,8 +5,8 @@ import type { CopyJob } from "@/types/api/copy"
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useEffectEvent, useRef, useSyncExternalStore } from "react"
 import { toastManager } from "@/components/ui/toast"
-import { invalidateBoardAbilities, invalidateWorkspaceAbilities } from "@/hooks/use-abilities"
-import { invalidateWorkspaceBoards } from "@/hooks/use-boards"
+import { invalidateBoardAbilities, invalidateWorkspaceAbilities, refetchFindsBoardGone } from "@/hooks/use-abilities"
+import { invalidateWorkspaceBoards, useBoardGone } from "@/hooks/use-boards"
 import { copyBoard, copyCard, copyList, dismissCopyJob, listCopyJobs } from "@/lib/api/copies"
 import { ApiError, isGone } from "@/lib/api/errors"
 import { addCard, cardCopyDestination } from "@/lib/board/board-cache"
@@ -15,7 +15,7 @@ import { anchorFor, wasRenumbered } from "@/lib/board/placement"
 import { newlyFinished } from "@/lib/copies/newly-finished"
 import { attemptsSince, NO_POLLS, pollInterval } from "@/lib/copies/poll-interval"
 import { forgetSeen, seenSnapshot, subscribeSeen } from "@/lib/copies/seen"
-import { copyJobKeys } from "@/lib/queries/keys"
+import { copyJobKeys, workspaceKeys } from "@/lib/queries/keys"
 import { runScoped } from "@/lib/queries/scoped-mutation"
 
 const copyJobQueries = {
@@ -96,8 +96,9 @@ export function useCopyList(boardId: string, listId: string) {
 
 type BoardCopyWrite = BoardCopy & { sourceName: string }
 
-export function useCopyBoard(boardId: string) {
+export function useCopyBoard(boardId: string, sourceWorkspaceId: string) {
   const queryClient = useQueryClient()
+  const gone = useBoardGone()
   return useMutation<CopyJob, Error, BoardCopyWrite>({
     scope: { id: `board:${boardId}` },
     mutationFn: async ({ name, workspaceId, keep }) => copyBoard(boardId, {
@@ -113,13 +114,19 @@ export function useCopyBoard(boardId: string) {
         ? sourceName
         : name)
     },
-    onError: (error, { workspaceId }) => {
+    onError: async (error, { workspaceId }) => {
       if (error instanceof ApiError && error.status === 403)
         invalidateWorkspaceAbilities(queryClient, workspaceId)
-      if (isGone(error)) {
-        toastManager.add({ title: error.message, type: "error" })
-        void refetchBoard(queryClient, boardId)
+      if (!isGone(error))
+        return
+      if (await refetchFindsBoardGone(queryClient, boardId)) {
+        gone(error, sourceWorkspaceId)
+        return
       }
+      toastManager.add({ title: error.message, type: "error" })
+      void queryClient.invalidateQueries({
+        queryKey: workspaceKeys.infinite(),
+      })
     },
   })
 }
