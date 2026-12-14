@@ -1,47 +1,26 @@
-const keptWhenWritesFail = new Map<string, Set<string>>()
-
 const listeners = new Set<() => void>()
 
 function storageKey(userId: string) {
   return `laneway:copy-jobs-seen:${userId}`
 }
 
-function stored(userId: string): string[] {
-  try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(storageKey(userId)) ?? "[]")
-    return Array.isArray(parsed)
-      ? parsed.filter(id => typeof id === "string")
-      : []
-  }
-  catch {
-    return []
-  }
+/** Sorted ids joined by spaces, so `useSyncExternalStore` sees the same snapshot until the ids change. */
+export function seenSnapshot(userId: string): string {
+  return localStorage.getItem(storageKey(userId)) ?? ""
 }
 
-function store(userId: string, ids: ReadonlySet<string>) {
-  try {
-    localStorage.setItem(storageKey(userId), JSON.stringify([...ids]))
-  }
-  catch {}
-}
-
-function notify() {
-  for (const listener of listeners)
-    listener()
+export function idsOf(snapshot: string): Set<string> {
+  return new Set(snapshot.split(" ").filter(id => id !== ""))
 }
 
 function readSeen(userId: string): Set<string> {
-  return new Set([
-    ...stored(userId),
-    ...(keptWhenWritesFail.get(userId) ?? []),
-  ])
+  return idsOf(seenSnapshot(userId))
 }
 
-/** One string per set of ids, so `useSyncExternalStore` sees the same snapshot until the ids change. */
-export function seenSnapshot(userId: string): string {
-  return [
-    ...readSeen(userId),
-  ].sort((a, b) => a.localeCompare(b)).join(" ")
+function writeSeen(userId: string, ids: ReadonlySet<string>) {
+  localStorage.setItem(storageKey(userId), [...ids].sort((a, b) => a.localeCompare(b)).join(" "))
+  for (const listener of listeners)
+    listener()
 }
 
 export function subscribeSeen(listener: () => void): () => void {
@@ -54,24 +33,18 @@ export function subscribeSeen(listener: () => void): () => void {
 }
 
 export function markSeen(userId: string, ids: readonly string[], listedJobIds: readonly string[]): void {
-  const stillListed = new Set(listedJobIds)
   const seen = readSeen(userId)
   if (ids.every(id => seen.has(id)))
     return
-  const next = new Set([
+  const stillListed = new Set(listedJobIds)
+  writeSeen(userId, new Set([
     ...[...seen].filter(id => stillListed.has(id)),
     ...ids,
-  ])
-  keptWhenWritesFail.set(userId, next)
-  store(userId, next)
-  notify()
+  ]))
 }
 
 export function forgetSeen(userId: string, id: string): void {
   const seen = readSeen(userId)
-  if (!seen.delete(id))
-    return
-  keptWhenWritesFail.set(userId, seen)
-  store(userId, seen)
-  notify()
+  if (seen.delete(id))
+    writeSeen(userId, seen)
 }

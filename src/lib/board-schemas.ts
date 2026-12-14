@@ -141,12 +141,15 @@ export const commentSchema = z.object({
 
 export const COPY_KEEP_PARTS = ["labels", "checklists", "attachments"] as const satisfies readonly CopyKeep[]
 
-export const cardCopySchema = z.object({
+export const cardPlacementSchema = z.object({
+  listId: z.string(),
+  index: z.number().int().nonnegative(),
+})
+
+export const cardCopySchema = cardPlacementSchema.extend({
   title: z.string().trim().max(CARD_TITLE_MAX_LENGTH, {
     error: nameCopy.tooLong(CARD_TITLE_MAX_LENGTH),
   }),
-  listId: z.string(),
-  index: z.number().int().nonnegative(),
   keep: z.array(z.enum(COPY_KEEP_PARTS)),
 })
 
@@ -170,7 +173,7 @@ export function needsCards(part: BoardCopyKeep): boolean {
   return NEEDS_CARDS.has(part)
 }
 
-export function dropPartsMissingCards(keep: readonly BoardCopyKeep[]): BoardCopyKeep[] {
+function dropPartsMissingCards(keep: readonly BoardCopyKeep[]): BoardCopyKeep[] {
   return keep.includes("cards")
     ? [...keep]
     : keep.filter(part => !needsCards(part))
@@ -181,7 +184,9 @@ export const boardCopySchema = z.object({
     error: nameCopy.tooLong(NAME_MAX_LENGTH),
   }),
   workspaceId: z.string().min(1, { error: "Pick a workspace." }),
-  keep: z.array(z.enum(BOARD_COPY_KEEP_PARTS)),
+  keep: z.array(z.enum(BOARD_COPY_KEEP_PARTS)).transform(dropPartsMissingCards),
 })
 
-export type BoardCopy = z.infer<typeof boardCopySchema>
+export type BoardCopyFields = z.input<typeof boardCopySchema>
+
+export type BoardCopy = z.output<typeof boardCopySchema>

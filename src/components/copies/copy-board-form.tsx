@@ -1,16 +1,15 @@
 "use client"
 
-import type { BoardCopy } from "@/lib/board-schemas"
+import type { BoardCopy, BoardCopyFields } from "@/lib/board-schemas"
 import type { CopyFormState, DestinationAccess, WorkspaceChoice } from "@/types/copies"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useId } from "react"
 import { Controller, FormProvider, useForm } from "react-hook-form"
 import { TextField } from "@/components/auth/text-field"
 import { CopyFooter, KeepFields, noticeOf, serverErrors } from "@/components/copies/copy-form-parts"
 import { Button } from "@/components/ui/button"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select"
-import { BOARD_COPY_KEEP_PARTS, boardCopySchema, dropPartsMissingCards, NAME_MAX_LENGTH, needsCards } from "@/lib/board-schemas"
+import { BOARD_COPY_KEEP_PARTS, boardCopySchema, NAME_MAX_LENGTH, needsCards } from "@/lib/board-schemas"
 import { copyFailure } from "@/lib/copies/copy-failure"
 
 type CopyBoardFormProps = Readonly<CopyFormState & {
@@ -27,7 +26,7 @@ type CopyBoardFormProps = Readonly<CopyFormState & {
 
 export function CopyBoardForm({ name, workspaceId, workspaces, access, onWorkspaceChange, onLoadMore, loadingMore = false, pending, error, onSubmit, onCancel }: CopyBoardFormProps) {
   const failure = copyFailure(error, "Couldn't start the copy.")
-  const form = useForm<BoardCopy>({
+  const form = useForm<BoardCopyFields, unknown, BoardCopy>({
     resolver: zodResolver(boardCopySchema),
     defaultValues: {
       name: `${name} copy`,
@@ -43,10 +42,7 @@ export function CopyBoardForm({ name, workspaceId, workspaces, access, onWorkspa
         noValidate
         className="flex flex-col px-6 pt-2 pb-6"
         onSubmit={(event) => {
-          void form.handleSubmit(copy => onSubmit({
-            ...copy,
-            keep: dropPartsMissingCards(copy.keep),
-          }))(event)
+          void form.handleSubmit(onSubmit)(event)
         }}
       >
         <FieldGroup>
@@ -56,6 +52,7 @@ export function CopyBoardForm({ name, workspaceId, workspaces, access, onWorkspa
             name="workspaceId"
             render={({ field, fieldState }) => (
               <WorkspaceField
+                id={field.name}
                 workspaces={workspaces}
                 value={field.value}
                 onChange={(next) => {
@@ -91,6 +88,7 @@ export function CopyBoardForm({ name, workspaceId, workspaces, access, onWorkspa
 }
 
 type WorkspaceFieldProps = Readonly<{
+  id: string
   workspaces: WorkspaceChoice[]
   value: string
   onChange: (workspaceId: string) => void
@@ -99,12 +97,11 @@ type WorkspaceFieldProps = Readonly<{
   loadingMore: boolean
 }>
 
-function WorkspaceField({ workspaces, value, onChange, error, onLoadMore, loadingMore }: WorkspaceFieldProps) {
-  const fieldId = useId()
+function WorkspaceField({ id, workspaces, value, onChange, error, onLoadMore, loadingMore }: WorkspaceFieldProps) {
   const items = workspaces.map(workspace => ({ value: workspace.id, label: workspace.name }))
   return (
     <Field data-invalid={error !== undefined || undefined}>
-      <FieldLabel htmlFor={fieldId}>Workspace</FieldLabel>
+      <FieldLabel htmlFor={id}>Workspace</FieldLabel>
       <Select
         items={items}
         value={value === ""
@@ -112,7 +109,7 @@ function WorkspaceField({ workspaces, value, onChange, error, onLoadMore, loadin
           : value}
         onValueChange={next => next !== null && onChange(next)}
       >
-        <SelectTrigger id={fieldId} aria-invalid={error !== undefined || undefined} />
+        <SelectTrigger id={id} aria-invalid={error !== undefined || undefined} />
         <SelectContent>
           {items.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
         </SelectContent>

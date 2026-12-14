@@ -5,8 +5,7 @@ import type { Placement } from "@/lib/board/placement"
 import type { MoveList } from "@/types/board"
 import type { CopyFormState, DestinationAccess, WorkspaceBoardChoices } from "@/types/copies"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useId } from "react"
-import { Controller, FormProvider, useForm, useWatch } from "react-hook-form"
+import { Controller, FormProvider, useForm } from "react-hook-form"
 import { TextField } from "@/components/auth/text-field"
 import { cardCount } from "@/components/board/board-list"
 import { CardPlacementFields, copySlots } from "@/components/board/card-placement-fields"
@@ -96,10 +95,6 @@ function CardCopyForm({ target, pending, error, onSubmit, onCancel }: CopyFormPr
     },
     errors: serverErrors(failure),
   })
-  const [listId, index] = useWatch({
-    control: form.control,
-    name: ["listId", "index"],
-  })
 
   return (
     <FormProvider {...form}>
@@ -112,16 +107,7 @@ function CardCopyForm({ target, pending, error, onSubmit, onCancel }: CopyFormPr
       >
         <FieldGroup>
           <TextField name="title" label="Title" autoComplete="off" maxLength={CARD_TITLE_MAX_LENGTH} />
-          <CardPlacementFields
-            lists={target.lists}
-            value={{ listId, index }}
-            onChange={(to) => {
-              form.setValue("listId", to.listId)
-              form.setValue("index", to.index)
-            }}
-            slotsIn={copySlots(target.from, target.lists)}
-            listError={form.formState.errors.listId?.message}
-          />
+          <CardPlacementFields lists={target.lists} slotsIn={copySlots(target.from, target.lists)} />
           <Controller
             control={form.control}
             name="keep"
@@ -167,6 +153,7 @@ function ListCopyForm({ target, pending, error, onSubmit, onCancel }: CopyFormPr
             name="boardId"
             render={({ field, fieldState }) => (
               <BoardField
+                id={field.name}
                 target={target}
                 value={field.value}
                 onChange={(boardId) => {
@@ -195,14 +182,14 @@ function ListCopyForm({ target, pending, error, onSubmit, onCancel }: CopyFormPr
 }
 
 type BoardFieldProps = Readonly<{
+  id: string
   target: ListCopyTarget
   value: string
   onChange: (boardId: string) => void
   error: string | undefined
 }>
 
-function BoardField({ target, value, onChange, error }: BoardFieldProps) {
-  const fieldId = useId()
+function BoardField({ id, target, value, onChange, error }: BoardFieldProps) {
   const groups = target.otherBoards
     .map(group => ({
       ...group,
@@ -217,9 +204,9 @@ function BoardField({ target, value, onChange, error }: BoardFieldProps) {
 
   return (
     <Field data-invalid={error !== undefined || undefined}>
-      <FieldLabel htmlFor={fieldId}>Board</FieldLabel>
+      <FieldLabel htmlFor={id}>Board</FieldLabel>
       <Select items={items} value={value} onValueChange={next => next !== null && onChange(next)}>
-        <SelectTrigger id={fieldId} aria-invalid={error !== undefined || undefined} />
+        <SelectTrigger id={id} aria-invalid={error !== undefined || undefined} />
         <SelectContent>
           <SelectItem value={target.boardId}>{thisBoard}</SelectItem>
           {groups.map(group => (

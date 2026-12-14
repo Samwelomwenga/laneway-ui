@@ -5,16 +5,16 @@ import type { CopyJob } from "@/types/api/copy"
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useEffectEvent, useRef, useSyncExternalStore } from "react"
 import { toastManager } from "@/components/ui/toast"
-import { invalidateBoardAbilities, invalidateWorkspaceAbilities, refetchFindsBoardGone } from "@/hooks/use-abilities"
+import { refetchFindsBoardGone } from "@/hooks/use-abilities"
 import { invalidateWorkspaceBoards, useBoardGone } from "@/hooks/use-boards"
 import { copyBoard, copyCard, copyList, dismissCopyJob, listCopyJobs } from "@/lib/api/copies"
-import { ApiError, isGone } from "@/lib/api/errors"
+import { isGone } from "@/lib/api/errors"
 import { addCard, cardCopyDestination } from "@/lib/board/board-cache"
 import { readBoard, refetchBoard, toastWriteFailure, updateBoard } from "@/lib/board/board-writes"
 import { anchorFor, wasRenumbered } from "@/lib/board/placement"
 import { newlyFinished } from "@/lib/copies/newly-finished"
 import { attemptsSince, NO_POLLS, pollInterval } from "@/lib/copies/poll-interval"
-import { forgetSeen, seenSnapshot, subscribeSeen } from "@/lib/copies/seen"
+import { forgetSeen, idsOf, seenSnapshot, subscribeSeen } from "@/lib/copies/seen"
 import { copyJobKeys, workspaceKeys } from "@/lib/queries/keys"
 import { runScoped } from "@/lib/queries/scoped-mutation"
 
@@ -48,8 +48,6 @@ export function useCopyCard(boardId: string, cardId: string) {
       updateBoard(queryClient, boardId, view => addCard(view, card))
     },
     onError: (error) => {
-      if (error instanceof ApiError && error.status === 403)
-        invalidateBoardAbilities(queryClient, boardId)
       if (isGone(error)) {
         toastManager.add({ title: error.message, type: "error" })
         void refetchBoard(queryClient, boardId)
@@ -114,9 +112,7 @@ export function useCopyBoard(boardId: string, sourceWorkspaceId: string) {
         ? sourceName
         : name)
     },
-    onError: async (error, { workspaceId }) => {
-      if (error instanceof ApiError && error.status === 403)
-        invalidateWorkspaceAbilities(queryClient, workspaceId)
+    onError: async (error) => {
       if (!isGone(error))
         return
       if (await refetchFindsBoardGone(queryClient, boardId)) {
@@ -138,7 +134,7 @@ export function useCopyJobList() {
 
 export function useSeenCopyJobs(userId: string): ReadonlySet<string> {
   const snapshot = useSyncExternalStore(subscribeSeen, () => seenSnapshot(userId), () => "")
-  return new Set(snapshot.split(" ").filter(id => id !== ""))
+  return idsOf(snapshot)
 }
 
 export function useDismissCopyJob(userId: string) {
@@ -146,15 +142,7 @@ export function useDismissCopyJob(userId: string) {
   const { queryKey } = copyJobQueries.list()
   return (jobId: string) => {
     runScoped<void, string, { previous: CopyJob[] | undefined }>(queryClient, `copyJob:${jobId}`, {
-      mutationFn: async (id) => {
-        try {
-          await dismissCopyJob(id)
-        }
-        catch (error) {
-          if (!isGone(error))
-            throw error
-        }
-      },
+      mutationFn: dismissCopyJob,
       meta: {
         lostChange: () => "Dismiss a copy",
       },
@@ -165,7 +153,11 @@ export function useDismissCopyJob(userId: string) {
         return { previous }
       },
       onSuccess: (_data, id) => forgetSeen(userId, id),
-      onError: (error, _id, snapshot) => {
+      onError: (error, id, snapshot) => {
+        if (isGone(error)) {
+          forgetSeen(userId, id)
+          return
+        }
         if (snapshot?.previous !== undefined)
           queryClient.setQueryData(queryKey, snapshot.previous)
         void queryClient.invalidateQueries({ queryKey })
