@@ -10,6 +10,30 @@ function Select<Value>(props: Readonly<SelectPrimitive.Root.Props<Value>>) {
   return <SelectPrimitive.Root data-slot="select" {...props} />
 }
 
+function SelectGroup({ className, ...props }: Readonly<SelectPrimitive.Group.Props>) {
+  return <SelectPrimitive.Group data-slot="select-group" className={cn("scroll-my-1", className)} {...props} />
+}
+
+function SelectLabel({ className, ...props }: Readonly<SelectPrimitive.GroupLabel.Props>) {
+  return (
+    <SelectPrimitive.GroupLabel
+      data-slot="select-label"
+      className={cn("px-2.5 pt-1 pb-0.5 text-meta text-muted-foreground", className)}
+      {...props}
+    />
+  )
+}
+
+function SelectSeparator({ className, ...props }: Readonly<SelectPrimitive.Separator.Props>) {
+  return (
+    <SelectPrimitive.Separator
+      data-slot="select-separator"
+      className={cn("pointer-events-none -mx-1.5 my-1.5 h-px bg-border", className)}
+      {...props}
+    />
+  )
+}
+
 function SelectTrigger({ className, ...props }: Readonly<SelectPrimitive.Trigger.Props>) {
   return (
     <SelectPrimitive.Trigger
@@ -60,4 +84,4 @@ function SelectItem({ className, children, ...props }: Readonly<SelectPrimitive.
   )
 }
 
-export { Select, SelectContent, SelectItem, SelectTrigger }
+export { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger }

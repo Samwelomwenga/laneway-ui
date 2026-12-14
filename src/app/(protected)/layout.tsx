@@ -1,4 +1,5 @@
 import { Suspense } from "react"
+import { CopyJobWatch } from "@/app/(protected)/copy-job-watch"
 import { SessionWatch } from "@/app/(protected)/session-watch"
 import { AppSidebar } from "@/components/app-shell/app-sidebar"
 import { SignedInUserMenu, UserMenuSkeleton } from "@/components/app-shell/user-menu"
@@ -10,6 +11,9 @@ export default function ProtectedLayout({ children }: LayoutProps<"/">) {
   return (
     <>
       <SessionWatch />
+      <Suspense>
+        <CopyJobWatch />
+      </Suspense>
       <SidebarProvider>
         <Suspense fallback={<AppSidebar footer={<UserMenuSkeleton />} />}>
           <WorkspaceSidebar

@@ -1,10 +1,9 @@
 "use client"
 
-import type { MoveDestination, MoveList } from "@/components/board/move-card-panel"
 import type { ArchivedCardBarProps } from "@/components/card-detail/archived-card-bar"
 import type { Placement } from "@/lib/board/placement"
 import type { AttachmentTile, Uploads } from "@/types/attachments"
-import type { BoardCardData, BoardLabel, CardEdits, ChecklistData, DescriptionState } from "@/types/board"
+import type { BoardCardData, BoardLabel, CardEdits, ChecklistData, DescriptionState, MoveDestination, MoveList } from "@/types/board"
 import { useRef, useState } from "react"
 import { ApiImage } from "@/components/api-image"
 import { AttachmentsSection } from "@/components/attachments/attachments-section"
@@ -41,12 +40,14 @@ type CardDetailProps = Readonly<CardEdits & {
   boardLabels: BoardLabel[]
   archived?: ArchivedCardBarProps & { listName: string }
   conversation: React.ReactNode
+  /** Dialogs that open over the card. They render inside its popup, so Base UI nests them. */
+  children?: React.ReactNode
   onOpenChange: (open: boolean) => void
   onClosed: () => void
   finalFocus: () => HTMLElement | null
 }>
 
-export function CardDetail({ open, card, conversation, onOpenChange, onClosed, finalFocus, ...detail }: CardDetailProps) {
+export function CardDetail({ open, card, conversation, children, onOpenChange, onClosed, finalFocus, ...detail }: CardDetailProps) {
   const checklistDraggingRef = useRef(false)
   const popupRef = useRef<HTMLDivElement>(null)
 
@@ -100,12 +101,13 @@ export function CardDetail({ open, card, conversation, onOpenChange, onClosed, f
               </div>
             )
           : <NoCardHere onBack={() => onOpenChange(false)} />}
+        {children}
       </DialogContent>
     </Dialog>
   )
 }
 
-type CardSectionsProps = Readonly<Omit<CardDetailProps, "open" | "conversation" | "onOpenChange" | "onClosed" | "finalFocus"> & {
+type CardSectionsProps = Readonly<Omit<CardDetailProps, "open" | "conversation" | "children" | "onOpenChange" | "onClosed" | "finalFocus"> & {
   card: BoardCardData
   onChecklistDraggingChange: (dragging: boolean) => void
 }>
@@ -132,6 +134,7 @@ function CardSections({
   labelEdits,
   checklistEdits,
   onMove,
+  onCopy,
   onChecklistDraggingChange,
 }: CardSectionsProps) {
   const moveButtonRef = useRef<HTMLButtonElement>(null)
@@ -172,10 +175,15 @@ function CardSections({
         <DialogTitle className={cn(onRename && "sr-only")}>{card.title}</DialogTitle>
         {onRename && <TitleField title={card.title} onRename={onRename} />}
         <DialogDescription>{`In the ${listName} list`}</DialogDescription>
-        {onMove && (
-          <Button ref={moveButtonRef} variant="secondary" className="mt-2" onClick={() => setMoveOpen(true)}>
-            Move…
-          </Button>
+        {(onMove || onCopy) && (
+          <div className="mt-2 flex gap-2">
+            {onMove && (
+              <Button ref={moveButtonRef} variant="secondary" onClick={() => setMoveOpen(true)}>
+                Move…
+              </Button>
+            )}
+            {onCopy && <Button variant="secondary" onClick={onCopy}>Copy…</Button>}
+          </div>
         )}
       </header>
       {!card.cover && coverPopover("-mt-4 self-start")}

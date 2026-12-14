@@ -1,5 +1,6 @@
 import type { LabelColor } from "@/lib/label-colors"
 import type { BoardAddingMembers, BoardCommenting, BoardVisibility } from "@/types/api/board"
+import type { BoardCopyKeep, CopyKeep } from "@/types/api/copy"
 import type { WorkspaceVisibility } from "@/types/api/workspace"
 import { z } from "zod"
 import { LABEL_COLOR_KEYS } from "@/lib/label-colors"
@@ -137,3 +138,55 @@ export const COMMENT_COUNTER_FROM = 9000
 export const commentSchema = z.object({
   text: textField(COMMENT_MAX_LENGTH, "Write a comment."),
 })
+
+export const COPY_KEEP_PARTS = ["labels", "checklists", "attachments"] as const satisfies readonly CopyKeep[]
+
+export const cardPlacementSchema = z.object({
+  listId: z.string(),
+  index: z.number().int().nonnegative(),
+})
+
+export const cardCopySchema = cardPlacementSchema.extend({
+  title: z.string().trim().max(CARD_TITLE_MAX_LENGTH, {
+    error: nameCopy.tooLong(CARD_TITLE_MAX_LENGTH),
+  }),
+  keep: z.array(z.enum(COPY_KEEP_PARTS)),
+})
+
+export type CardCopy = z.infer<typeof cardCopySchema>
+
+export const listCopySchema = z.object({
+  name: z.string().trim().max(NAME_MAX_LENGTH, {
+    error: nameCopy.tooLong(NAME_MAX_LENGTH),
+  }),
+  boardId: z.string(),
+  keep: z.array(z.enum(COPY_KEEP_PARTS)),
+})
+
+export type ListCopy = z.infer<typeof listCopySchema>
+
+export const BOARD_COPY_KEEP_PARTS = ["cards", ...COPY_KEEP_PARTS] as const satisfies readonly BoardCopyKeep[]
+
+const NEEDS_CARDS = new Set<BoardCopyKeep>(["checklists", "attachments"])
+
+export function needsCards(part: BoardCopyKeep): boolean {
+  return NEEDS_CARDS.has(part)
+}
+
+function dropPartsMissingCards(keep: readonly BoardCopyKeep[]): BoardCopyKeep[] {
+  return keep.includes("cards")
+    ? [...keep]
+    : keep.filter(part => !needsCards(part))
+}
+
+export const boardCopySchema = z.object({
+  name: z.string().trim().max(NAME_MAX_LENGTH, {
+    error: nameCopy.tooLong(NAME_MAX_LENGTH),
+  }),
+  workspaceId: z.string().min(1, { error: "Pick a workspace." }),
+  keep: z.array(z.enum(BOARD_COPY_KEEP_PARTS)).transform(dropPartsMissingCards),
+})
+
+export type BoardCopyFields = z.input<typeof boardCopySchema>
+
+export type BoardCopy = z.output<typeof boardCopySchema>

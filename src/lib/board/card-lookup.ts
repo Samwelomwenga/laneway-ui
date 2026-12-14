@@ -1,6 +1,5 @@
-import type { MoveList } from "@/components/board/move-card-panel"
 import type { Placement } from "@/lib/board/placement"
-import type { BoardCardData, BoardListData } from "@/types/board"
+import type { BoardCardData, BoardListData, MoveList } from "@/types/board"
 import { findPlacement } from "@/lib/board/placement"
 
 export function locateCard(lists: BoardListData[], cardId: string): { card: BoardCardData, placement: Placement } | undefined {

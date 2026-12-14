@@ -10,6 +10,7 @@ import type { CommentEdits, ComposerSlot, ConversationView, RestoreText } from "
 import { subject } from "@casl/ability"
 import { useParams, useRouter } from "next/navigation"
 import { useState } from "react"
+import { CardCopyDialog } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/card-copy"
 import { useCardHistory } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/card-history"
 import { cardOpenButton } from "@/components/board/move-motion"
 import { CardDetail } from "@/components/card-detail/card-detail"
@@ -66,6 +67,7 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
   const cardHistory = useCardHistory()
   const [openedFromBoard] = useState(() => cardHistory.openedFromBoard(cardId))
   const [open, setOpen] = useState(true)
+  const [copying, setCopying] = useState(false)
   const { board } = useBoard(boardId)
   const { ability } = useBoardAbility(boardId)
   const located = board && locateCard(board.lists, cardId)
@@ -111,21 +113,7 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
       open={open}
       card={card}
       {...(archived && ability && {
-        archived: {
-          listName: archived.listName,
-          ...(ability.can("archive", "Card") && {
-            onRestore: () => restore.mutate(archived.card.title),
-          }),
-          restoring: restore.isPending,
-          ...(ability.can("delete", "Card") && {
-            onDelete: () => remove.mutate(archived.card.title, {
-              onSuccess: () => setOpen(false),
-            }),
-          }),
-          deleting: remove.isPending,
-          error: barError(restore.error, `Couldn't restore ${archived.card.title}.`)
-            ?? barError(remove.error, `Couldn't delete ${archived.card.title}.`),
-        },
+        archived: archivedBar(archived, ability, restore, remove, () => setOpen(false)),
       })}
       description={descriptionState(body)}
       checklists={body.data?.checklists ?? []}
@@ -151,6 +139,9 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
       {...(located && !missing && ability && {
         ...writesFor(board, located.card, ability),
         ...attachmentWritesFor(ability, located.card, wireAttachments ?? [], upload),
+        ...(ability.can("create", "Card") && {
+          onCopy: () => setCopying(true),
+        }),
       })}
       onOpenChange={setOpen}
       onClosed={() => {
@@ -160,8 +151,29 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
           router.replace(boardHref(workspaceId, boardId))
       }}
       finalFocus={() => cardOpenButton(cardId)}
-    />
+    >
+      {copying && <CardCopyDialog boardId={boardId} cardId={cardId} lists={board.lists} onClosed={() => setCopying(false)} />}
+    </CardDetail>
   )
+}
+
+type ArchivedWrite = ReturnType<typeof useRestoreArchivedCard>
+
+function archivedBar(archived: { card: BoardCardData, listName: string }, ability: AppAbility, restore: ArchivedWrite, remove: ArchivedWrite, onDeleted: () => void) {
+  const { title } = archived.card
+  return {
+    listName: archived.listName,
+    ...(ability.can("archive", "Card") && {
+      onRestore: () => restore.mutate(title),
+    }),
+    restoring: restore.isPending,
+    ...(ability.can("delete", "Card") && {
+      onDelete: () => remove.mutate(title, { onSuccess: onDeleted }),
+    }),
+    deleting: remove.isPending,
+    error: barError(restore.error, `Couldn't restore ${title}.`)
+      ?? barError(remove.error, `Couldn't delete ${title}.`),
+  }
 }
 
 function barError(error: Error | null, fallback: string): string | undefined {

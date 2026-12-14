@@ -160,10 +160,10 @@ test("home makes one request each for workspaces, boards, abilities, and members
   await seed.board(workspaceId, "Roadmap")
   const home = await context.newPage()
   const requests: string[] = []
+  const appShellReads = new Set(["/api/v1/profile", "/api/v1/copy-jobs"])
   home.on("request", (request) => {
     const { pathname } = new URL(request.url())
-    // The user menu's profile read belongs to the app shell, not to home.
-    if (pathname.startsWith("/api/v1/") && pathname !== "/api/v1/profile") {
+    if (pathname.startsWith("/api/v1/") && !appShellReads.has(pathname)) {
       requests.push(pathname)
     }
   })

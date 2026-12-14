@@ -16,6 +16,7 @@ type BoardCardProps = Readonly<{
   onOpen?: (card: BoardCardData) => void
   onMove?: (card: BoardCardData, anchor: HTMLElement | null) => void
   onArchive?: () => void
+  onCopy?: () => void
 }>
 
 export function BoardCard({ card, ...actions }: BoardCardProps) {
@@ -29,10 +30,10 @@ export function BoardCard({ card, ...actions }: BoardCardProps) {
   return <SettledCard card={card} {...actions} />
 }
 
-function SettledCard({ card, onOpen, onMove, onArchive }: BoardCardProps) {
+function SettledCard({ card, onOpen, onMove, onArchive, onCopy }: BoardCardProps) {
   const toastManager = useToastManager()
   const menuButtonRef = useRef<HTMLButtonElement>(null)
-  const pendingActionRef = useRef<"open" | "move" | "archive">(undefined)
+  const pendingActionRef = useRef<"open" | "move" | "copy" | "archive">(undefined)
 
   function runActionOnceClosed(open: boolean) {
     const action = pendingActionRef.current
@@ -43,6 +44,8 @@ function SettledCard({ card, onOpen, onMove, onArchive }: BoardCardProps) {
       onOpen?.(card)
     else if (action === "move")
       onMove?.(card, menuButtonRef.current)
+    else if (action === "copy")
+      onCopy?.()
     else
       archive()
   }
@@ -85,6 +88,15 @@ function SettledCard({ card, onOpen, onMove, onArchive }: BoardCardProps) {
           }}
         >
           Move…
+        </DropdownMenuItem>
+      )}
+      {onCopy && (
+        <DropdownMenuItem
+          onClick={() => {
+            pendingActionRef.current = "copy"
+          }}
+        >
+          Copy…
         </DropdownMenuItem>
       )}
       {onArchive && (

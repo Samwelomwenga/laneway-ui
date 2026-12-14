@@ -3,7 +3,7 @@ import type { BoardSearch } from "@/lib/api/boards"
 import type { Board, BoardChange, NewBoard } from "@/types/api/board"
 import type { Profile } from "@/types/api/user"
 import type { BoardSnapshot, CachedBoardView } from "@/types/board"
-import { infiniteQueryOptions, queryOptions, skipToken, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { infiniteQueryOptions, queryOptions, skipToken, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
 import { toastManager } from "@/components/ui/toast"
 import { invalidateBoardAbilities, invalidateWorkspaceAbilities, refetchFindsBoardGone } from "@/hooks/use-abilities"
@@ -52,6 +52,25 @@ export function useBoards(filters: WorkspaceBoardFilters | undefined) {
       : options.queryFn,
     select: toBoardPages,
   })
+}
+
+export function useFirstBoardPages(workspaceIds: readonly string[]) {
+  const queryClient = useQueryClient()
+  return useQueries({
+    queries: workspaceIds.map(workspaceId => ({
+      queryKey: [
+        ...boardKeys.infinite({ workspaceId }),
+        "loaded",
+      ] as const,
+      queryFn: async () => toBoardPages(await queryClient.infiniteQuery(boardQueries.infinite({ workspaceId }))).boards,
+    })),
+    combine: results => results.map(result => result.data ?? []),
+  })
+}
+
+export async function boardWorkspace(queryClient: QueryClient, boardId: string): Promise<string> {
+  const view = await queryClient.query(boardQueries.detail(boardId))
+  return view.workspaceId
 }
 
 export function useCreateBoard(workspaceId: string) {

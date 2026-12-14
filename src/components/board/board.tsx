@@ -1,10 +1,9 @@
 "use client"
 
 import type { Announcements, DragStartEvent, DropAnimation, DropAnimationKeyframeResolver, ScreenReaderInstructions } from "@dnd-kit/core"
-import type { MoveDestination } from "@/components/board/move-card-panel"
 import type { CardSnapshot } from "@/components/board/move-motion"
 import type { Placement } from "@/lib/board/placement"
-import type { BoardCardData, BoardListData, BoardListMeta } from "@/types/board"
+import type { BoardCardData, BoardListData, BoardListMeta, MoveDestination } from "@/types/board"
 import { defaultDropAnimationSideEffects } from "@dnd-kit/core"
 import { CSS } from "@dnd-kit/utilities"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
@@ -39,6 +38,8 @@ export type BoardCallbacks = {
   onRenameList?: (listId: string, name: string) => void
   onArchiveList?: (listId: string) => void
   onArchiveCard?: (cardId: string) => void
+  onCopyCard?: (cardId: string) => void
+  onCopyList?: (listId: string) => void
 }
 
 type BoardProps = Readonly<BoardCallbacks & {
@@ -46,7 +47,7 @@ type BoardProps = Readonly<BoardCallbacks & {
   onOpenCard?: (cardId: string) => void
 }>
 
-export function Board({ lists: boardLists, onOpenCard, onMoveCard, onMoveList, onAddCard, onAddList, onRenameList, onArchiveList, onArchiveCard }: BoardProps) {
+export function Board({ lists: boardLists, onOpenCard, onMoveCard, onMoveList, onAddCard, onAddList, onRenameList, onArchiveList, onArchiveCard, onCopyCard, onCopyList }: BoardProps) {
   const [preview, setPreview] = useState<Preview>()
   const [dragging, setDragging] = useState(false)
   const cardsByList: CardsByList = preview && (dragging || preview.basis === boardLists)
@@ -311,6 +312,8 @@ export function Board({ lists: boardLists, onOpenCard, onMoveCard, onMoveList, o
               onRenameList={onRenameList}
               onArchiveList={onArchiveList}
               onArchiveCard={onArchiveCard}
+              onCopyCard={onCopyCard}
+              onCopyList={onCopyList}
             />
           ))}
           {onAddList && <AddList onAdd={onAddList} />}
