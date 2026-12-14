@@ -64,6 +64,12 @@ export const boardDescriptionSchema = z.object({
   }),
 })
 
+export function deleteWorkspaceSchema(name: string) {
+  return z.object({
+    confirmation: z.literal(name),
+  })
+}
+
 export const boardSettingsSchema = z.object({
   visibility: createBoardSchema.shape.visibility,
   commenting: z.enum([

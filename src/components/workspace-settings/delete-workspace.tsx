@@ -1,12 +1,14 @@
 "use client"
 
+import { zodResolver } from "@hookform/resolvers/zod"
 import Link from "next/link"
-import { useId, useState } from "react"
+import { Controller, useForm, useFormState } from "react-hook-form"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { deleteWorkspaceSchema } from "@/lib/board-schemas"
 
 type RemainingBoard = {
   id: string
@@ -27,8 +29,12 @@ type DeleteWorkspaceProps = Readonly<{
 }>
 
 export function DeleteWorkspace({ name, boards, hasNextPage, isFetchingNextPage, onLoadMore, onDelete, deleting, error }: DeleteWorkspaceProps) {
-  const inputId = useId()
-  const [typed, setTyped] = useState("")
+  const form = useForm({
+    resolver: zodResolver(deleteWorkspaceSchema(name)),
+    mode: "onChange",
+    defaultValues: { confirmation: "" },
+  })
+  const { isValid } = useFormState({ control: form.control })
   const blocked = boards === "loading" || boards.length > 0
 
   return (
@@ -56,19 +62,26 @@ export function DeleteWorkspace({ name, boards, hasNextPage, isFetchingNextPage,
         noValidate
         className="flex w-full flex-col items-start gap-2"
         onSubmit={(event) => {
-          event.preventDefault()
-          if (!blocked && typed === name)
-            onDelete()
+          void form.handleSubmit(() => {
+            if (!blocked)
+              onDelete()
+          })(event)
         }}
       >
         {!blocked && (
           <>
-            <Label htmlFor={inputId}>{`Type ${name} to confirm`}</Label>
-            <Input id={inputId} autoComplete="off" value={typed} disabled={deleting} onChange={event => setTyped(event.target.value)} />
+            <Label htmlFor="workspace-delete-confirmation">{`Type ${name} to confirm`}</Label>
+            <Controller
+              control={form.control}
+              name="confirmation"
+              render={({ field }) => (
+                <Input {...field} id="workspace-delete-confirmation" autoComplete="off" disabled={deleting} />
+              )}
+            />
           </>
         )}
         {error !== undefined && <FieldError>{error}</FieldError>}
-        <Button type="submit" variant="destructive" disabled={blocked || typed !== name || deleting}>
+        <Button type="submit" variant="destructive" disabled={blocked || !isValid || deleting}>
           {deleting ? "Deleting…" : "Delete workspace"}
         </Button>
       </form>
