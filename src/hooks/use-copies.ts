@@ -1,19 +1,22 @@
-import type { CardCopy, ListCopy } from "@/lib/board-schemas"
+import type { QueryClient } from "@tanstack/react-query"
+import type { BoardCopy, CardCopy, ListCopy } from "@/lib/board-schemas"
 import type { Card } from "@/types/api/card"
 import type { CopyJob } from "@/types/api/copy"
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useEffect, useEffectEvent, useRef } from "react"
+import { useEffect, useEffectEvent, useRef, useSyncExternalStore } from "react"
 import { toastManager } from "@/components/ui/toast"
-import { invalidateBoardAbilities } from "@/hooks/use-abilities"
+import { invalidateBoardAbilities, invalidateWorkspaceAbilities } from "@/hooks/use-abilities"
 import { invalidateWorkspaceBoards } from "@/hooks/use-boards"
-import { copyCard, copyList, listCopyJobs } from "@/lib/api/copies"
+import { copyBoard, copyCard, copyList, dismissCopyJob, listCopyJobs } from "@/lib/api/copies"
 import { ApiError, isGone } from "@/lib/api/errors"
 import { addCard, cardCopyDestination } from "@/lib/board/board-cache"
-import { readBoard, refetchBoard, updateBoard } from "@/lib/board/board-writes"
+import { readBoard, refetchBoard, toastWriteFailure, updateBoard } from "@/lib/board/board-writes"
 import { anchorFor, wasRenumbered } from "@/lib/board/placement"
 import { newlyFinished } from "@/lib/copies/newly-finished"
 import { attemptsSince, NO_POLLS, pollInterval } from "@/lib/copies/poll-interval"
+import { forgetSeen, seenSnapshot, subscribeSeen } from "@/lib/copies/seen"
 import { copyJobKeys } from "@/lib/queries/keys"
+import { runScoped } from "@/lib/queries/scoped-mutation"
 
 const copyJobQueries = {
   list: () => queryOptions({
@@ -55,6 +58,14 @@ export function useCopyCard(boardId: string, cardId: string) {
   })
 }
 
+function started(queryClient: QueryClient, job: CopyJob, name: string) {
+  queryClient.setQueryData(copyJobQueries.list().queryKey, jobs => [
+    job,
+    ...(jobs ?? []).filter(known => known.id !== job.id),
+  ])
+  toastManager.add({ title: `Copying ${name}…` })
+}
+
 type ListCopyWrite = ListCopy & { sourceName: string }
 
 export function useCopyList(boardId: string, listId: string) {
@@ -70,15 +81,9 @@ export function useCopyList(boardId: string, listId: string) {
       lostChange: () => "Copy the list",
     },
     onSuccess: (job, { name, sourceName }) => {
-      queryClient.setQueryData(copyJobQueries.list().queryKey, jobs => [
-        job,
-        ...(jobs ?? []).filter(known => known.id !== job.id),
-      ])
-      toastManager.add({
-        title: `Copying ${name === ""
-          ? sourceName
-          : name}…`,
-      })
+      started(queryClient, job, name === ""
+        ? sourceName
+        : name)
     },
     onError: (error) => {
       if (isGone(error)) {
@@ -87,6 +92,80 @@ export function useCopyList(boardId: string, listId: string) {
       }
     },
   })
+}
+
+type BoardCopyWrite = BoardCopy & { sourceName: string }
+
+export function useCopyBoard(boardId: string) {
+  const queryClient = useQueryClient()
+  return useMutation<CopyJob, Error, BoardCopyWrite>({
+    scope: { id: `board:${boardId}` },
+    mutationFn: async ({ name, workspaceId, keep }) => copyBoard(boardId, {
+      workspaceId,
+      ...(name !== "" && { name }),
+      keep,
+    }),
+    meta: {
+      lostChange: () => "Copy the board",
+    },
+    onSuccess: (job, { name, sourceName }) => {
+      started(queryClient, job, name === ""
+        ? sourceName
+        : name)
+    },
+    onError: (error, { workspaceId }) => {
+      if (error instanceof ApiError && error.status === 403)
+        invalidateWorkspaceAbilities(queryClient, workspaceId)
+      if (isGone(error)) {
+        toastManager.add({ title: error.message, type: "error" })
+        refetchBoard(queryClient, boardId)
+      }
+    },
+  })
+}
+
+/** Reads the jobs `CopyJobWatch` polls, without polling again. */
+export function useCopyJobList() {
+  return useQuery(copyJobQueries.list()).data
+}
+
+export function useSeenCopyJobs(userId: string): ReadonlySet<string> {
+  const snapshot = useSyncExternalStore(subscribeSeen, () => seenSnapshot(userId), () => "")
+  return new Set(snapshot.split(" ").filter(id => id !== ""))
+}
+
+export function useDismissCopyJob(userId: string) {
+  const queryClient = useQueryClient()
+  const { queryKey } = copyJobQueries.list()
+  return (jobId: string) => {
+    runScoped<void, string, { previous: CopyJob[] | undefined }>(queryClient, `copyJob:${jobId}`, {
+      mutationFn: async (id) => {
+        try {
+          await dismissCopyJob(id)
+        }
+        catch (error) {
+          if (!isGone(error))
+            throw error
+        }
+      },
+      meta: {
+        lostChange: () => "Dismiss a copy",
+      },
+      onMutate: async (id) => {
+        await queryClient.cancelQueries({ queryKey })
+        const previous = queryClient.getQueryData(queryKey)
+        queryClient.setQueryData(queryKey, jobs => jobs?.filter(job => job.id !== id))
+        return { previous }
+      },
+      onSuccess: (_data, id) => forgetSeen(userId, id),
+      onError: (error, _id, snapshot) => {
+        if (snapshot?.previous !== undefined)
+          queryClient.setQueryData(queryKey, snapshot.previous)
+        void queryClient.invalidateQueries({ queryKey })
+        toastWriteFailure(error, "Couldn't dismiss the copy.", [])
+      },
+    }, jobId)
+  }
 }
 
 export function useCopyJobs(onFinished: (job: CopyJob) => void) {

@@ -3,6 +3,7 @@
 import type { BoardCallbacks } from "@/components/board/board"
 import type { InviteListProps } from "@/components/members/invite-list"
 import type { BoardListData, BoardMember, MemberEdits, Viewer } from "@/types/board"
+import type { MenuDot } from "@/types/copies"
 import type { Adding } from "@/types/people"
 import type { BoardMenuRow } from "@/types/side-panel"
 import { MoreHorizontalIcon, Share08Icon, UserGroupIcon } from "@hugeicons/core-free-icons"
@@ -16,6 +17,7 @@ import { BoardMenu } from "@/components/side-panel/board-menu"
 import { SidePanel } from "@/components/side-panel/side-panel"
 import { Button } from "@/components/ui/button"
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
+import { cn } from "@/lib/utils"
 
 type BoardScreenProps = Readonly<BoardCallbacks & {
   memberEdits?: MemberEdits
@@ -29,6 +31,8 @@ type BoardScreenProps = Readonly<BoardCallbacks & {
   panel: string | null
   onPanelChange: (panel: string | null) => void
   menuRows?: BoardMenuRow[]
+  menuJobs?: React.ReactNode
+  menuDot?: MenuDot
   observerNote?: string
   adding?: Adding
   invites?: InviteListProps
@@ -36,10 +40,15 @@ type BoardScreenProps = Readonly<BoardCallbacks & {
   joining?: boolean
 }>
 
-const MENU = "menu"
+export const MENU_PANEL = "menu"
 const PEOPLE = "people"
 
-export function BoardScreen({ name, viewer, members, membersNotice, memberEdits, allMembersLoaded = true, panel, onPanelChange, menuRows = [], observerNote, adding, invites, onJoin, joining = false, ...board }: BoardScreenProps) {
+const DOTS = {
+  running: { className: "bg-muted-foreground animate-pulse motion-reduce:animate-none", label: ", a copy is running" },
+  finished: { className: "bg-success", label: ", a copy finished" },
+} as const satisfies Record<MenuDot, object>
+
+export function BoardScreen({ name, viewer, members, membersNotice, memberEdits, allMembersLoaded = true, panel, onPanelChange, menuRows = [], menuJobs, menuDot, observerNote, adding, invites, onJoin, joining = false, ...board }: BoardScreenProps) {
   const rows: BoardMenuRow[] = [
     {
       id: PEOPLE,
@@ -59,7 +68,7 @@ export function BoardScreen({ name, viewer, members, membersNotice, memberEdits,
     },
     ...menuRows,
   ].filter(row => row.available)
-  const panelOpen = panel === MENU || rows.some(row => row.id === panel)
+  const panelOpen = panel === MENU_PANEL || rows.some(row => row.id === panel)
   const [shownPanel, setShownPanel] = useState(panel)
   if (panelOpen && panel !== shownPanel) {
     setShownPanel(panel)
@@ -92,9 +101,10 @@ export function BoardScreen({ name, viewer, members, membersNotice, memberEdits,
             <span className="max-sm:sr-only">Share</span>
           </Button>
         )}
-        <Button variant="ghost" size="icon" aria-expanded={panelOpen && panel !== PEOPLE} onClick={() => onPanelChange(MENU)}>
+        <Button variant="ghost" size="icon" className="relative" aria-expanded={panelOpen && panel !== PEOPLE} onClick={() => onPanelChange(MENU_PANEL)}>
           <Icon icon={MoreHorizontalIcon} />
-          <span className="sr-only">Board menu</span>
+          {menuDot && <span data-dot={menuDot} className={cn("absolute end-1 top-1 size-2 rounded-full", DOTS[menuDot].className)} />}
+          <span className="sr-only">{`Board menu${menuDot ? DOTS[menuDot].label : ""}`}</span>
         </Button>
       </header>
       <div className="flex min-h-0 flex-1">
@@ -109,14 +119,14 @@ export function BoardScreen({ name, viewer, members, membersNotice, memberEdits,
       <SidePanel
         open={panelOpen}
         title={openRow?.label ?? "Board menu"}
-        onBack={openRow && (() => onPanelChange(MENU))}
+        onBack={openRow && (() => onPanelChange(MENU_PANEL))}
         onOpenChange={(open) => {
           if (!open)
             onPanelChange(null)
         }}
         panelSlot={panelSlotRef}
       >
-        {openRow?.view ?? <BoardMenu rows={rows} onOpen={onPanelChange} />}
+        {openRow?.view ?? <BoardMenu rows={rows} onOpen={onPanelChange} jobs={menuJobs} />}
       </SidePanel>
     </SidebarInset>
   )

@@ -17,7 +17,16 @@ export type CopyListRequest = {
   keep: CopyKeep[]
 }
 
-type CopyJobKind = "List" | "Board"
+export type BoardCopyKeep = CopyKeep | "cards"
+
+/** laneway-api refuses `checklists` or `attachments` in `keep` without `cards`. */
+export type CopyBoardRequest = {
+  workspaceId: string
+  name?: string
+  keep: BoardCopyKeep[]
+}
+
+export type CopyJobKind = "List" | "Board"
 
 export type CopyJobStatus = "Queued" | "Running" | "Succeeded" | "Failed"
 

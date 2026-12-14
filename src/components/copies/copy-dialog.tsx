@@ -2,28 +2,20 @@
 
 import type { CardCopy, ListCopy } from "@/lib/board-schemas"
 import type { Placement } from "@/lib/board/placement"
-import type { CopyKeep } from "@/types/api/copy"
 import type { MoveList } from "@/types/board"
-import type { DestinationAccess, WorkspaceBoardChoices } from "@/types/copies"
+import type { CopyFormState, DestinationAccess, WorkspaceBoardChoices } from "@/types/copies"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useId } from "react"
 import { Controller, FormProvider, useForm, useWatch } from "react-hook-form"
 import { TextField } from "@/components/auth/text-field"
 import { cardCount } from "@/components/board/board-list"
 import { CardPlacementFields, copySlots } from "@/components/board/card-placement-fields"
-import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
+import { CopyFooter, KeepFields, noticeOf, serverErrors } from "@/components/copies/copy-form-parts"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
-import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field"
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger } from "@/components/ui/select"
 import { CARD_TITLE_MAX_LENGTH, cardCopySchema, COPY_KEEP_PARTS, listCopySchema, NAME_MAX_LENGTH } from "@/lib/board-schemas"
 import { copyFailure } from "@/lib/copies/copy-failure"
-
-const KEEP_LABELS: Record<CopyKeep, string> = {
-  labels: "Labels",
-  checklists: "Checklists",
-  attachments: "Attachments",
-}
 
 type CardCopyTarget = Readonly<{
   title: string
@@ -41,12 +33,7 @@ type ListCopyTarget = Readonly<{
   onBoardChange: (boardId: string) => void
 }>
 
-type FormState = Readonly<{
-  pending: boolean
-  error: Error | null
-}>
-
-type CopyDialogProps = Readonly<FormState & {
+type CopyDialogProps = Readonly<CopyFormState & {
   open: boolean
   onOpenChange: (open: boolean) => void
   onClosed: () => void
@@ -91,25 +78,11 @@ export function CopyDialog({ open, pending, error, onOpenChange, onClosed, ...fo
   )
 }
 
-type CopyFormProps<Target, Copy> = Readonly<FormState & {
+type CopyFormProps<Target, Copy> = Readonly<CopyFormState & {
   target: Target
   onSubmit: (copy: Copy) => void
   onCancel: () => void
 }>
-
-function serverErrors(failure: ReturnType<typeof copyFailure>) {
-  return failure && "field" in failure
-    ? {
-        [failure.field]: { type: "server", message: failure.message },
-      }
-    : undefined
-}
-
-function noticeOf(failure: ReturnType<typeof copyFailure>) {
-  return failure && "notice" in failure
-    ? failure.notice
-    : undefined
-}
 
 function CardCopyForm({ target, pending, error, onSubmit, onCancel }: CopyFormProps<CardCopyTarget, CardCopy>) {
   const failure = copyFailure(error, "Couldn't copy the card.")
@@ -152,7 +125,7 @@ function CardCopyForm({ target, pending, error, onSubmit, onCancel }: CopyFormPr
           <Controller
             control={form.control}
             name="keep"
-            render={({ field }) => <KeepFields value={field.value} onChange={field.onChange} />}
+            render={({ field }) => <KeepFields parts={COPY_KEEP_PARTS} value={field.value} onChange={field.onChange} />}
           />
           <CopyFooter
             notice={noticeOf(failure)}
@@ -207,14 +180,11 @@ function ListCopyForm({ target, pending, error, onSubmit, onCancel }: CopyFormPr
           <Controller
             control={form.control}
             name="keep"
-            render={({ field }) => <KeepFields value={field.value} onChange={field.onChange} />}
+            render={({ field }) => <KeepFields parts={COPY_KEEP_PARTS} value={field.value} onChange={field.onChange} />}
           />
           <CopyFooter
             notice={noticeOf(failure)}
-            refusal={access.state === "denied"
-              ? access.reason
-              : undefined}
-            blocked={access.state === "checking" || access.state === "denied"}
+            access={access}
             pending={pending}
             onCancel={onCancel}
           />
@@ -263,51 +233,5 @@ function BoardField({ target, value, onChange, error }: BoardFieldProps) {
       </Select>
       <FieldError>{error}</FieldError>
     </Field>
-  )
-}
-
-function KeepFields({ value, onChange }: Readonly<{ value: CopyKeep[], onChange: (keep: CopyKeep[]) => void }>) {
-  return (
-    <FieldSet>
-      <FieldLegend variant="label">Keep</FieldLegend>
-      {COPY_KEEP_PARTS.map(part => (
-        <FieldLabel key={part}>
-          <Field orientation="horizontal">
-            <Checkbox
-              checked={value.includes(part)}
-              onCheckedChange={checked => onChange(checked
-                ? COPY_KEEP_PARTS.filter(kept => kept === part || value.includes(kept))
-                : value.filter(kept => kept !== part))}
-            />
-            {KEEP_LABELS[part]}
-          </Field>
-        </FieldLabel>
-      ))}
-    </FieldSet>
-  )
-}
-
-type CopyFooterProps = Readonly<{
-  notice: string | undefined
-  refusal?: string
-  blocked?: boolean
-  pending: boolean
-  onCancel: () => void
-}>
-
-function CopyFooter({ notice, refusal, blocked = false, pending, onCancel }: CopyFooterProps) {
-  return (
-    <>
-      {refusal !== undefined && <p className="text-body text-muted-foreground">{refusal}</p>}
-      {notice !== undefined && <p role="alert" className="text-body text-destructive">{notice}</p>}
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" disabled={pending} onClick={onCancel}>Cancel</Button>
-        <Button type="submit" disabled={pending || blocked}>
-          {pending
-            ? "Copying…"
-            : "Copy"}
-        </Button>
-      </div>
-    </>
   )
 }

@@ -166,7 +166,7 @@ async function listBoard(page: Page, context: BrowserContext, clientIp: string) 
     await seed.card(todo, { title })
   await page.goto(`/w/${workspaceId}/b/${boardId}`)
   await expect(cards(page, "To do")).toHaveCount(3)
-  return { seed, workspaceId }
+  return { seed, workspaceId, boardId }
 }
 
 async function openListCopy(page: Page, name: string) {
@@ -297,4 +297,183 @@ test("a job still running across a reload toasts once it lands", async ({ page, 
   holding = false
   await expect(toast(page, "List copied")).toBeVisible({ timeout: JOB_FINISH_MS })
   await expect(cards(page, "To do copy")).toHaveCount(3)
+})
+
+function boardMenuButton(page: Page) {
+  return page.getByRole("button", { name: /^Board menu/ })
+}
+
+function boardMenu(page: Page) {
+  return page.getByRole("dialog", { name: "Board menu" })
+}
+
+function jobRow(page: Page, title: string) {
+  return boardMenu(page).getByRole("listitem").filter({
+    has: page.getByText(title, { exact: true }),
+  })
+}
+
+async function copiedBoardRead(page: Page, sourceId: string) {
+  return page.waitForResponse((response) => {
+    const match = /\/api\/v1\/boards\/([^/?]+)$/.exec(response.url())
+    return response.request().method() === "GET" && match !== null && match[1] !== sourceId
+  })
+}
+
+async function startBoardCopy(page: Page) {
+  await boardMenuButton(page).click()
+  await boardMenu(page).getByRole("button", { name: "Copy board" }).click()
+  const view = page.getByRole("dialog", { name: "Copy board" })
+  await expect(view.getByText("The copy is private, and you're its only member. Comments, activity, and archived items stay behind.")).toBeVisible()
+  await expect(view.getByRole("textbox", { name: "Name" })).toHaveValue("Roadmap copy")
+  return view
+}
+
+async function submitBoardCopy(page: Page) {
+  const reply = page.waitForResponse(response => response.request().method() === "POST" && /\/boards\/[^/]+\/copies$/.test(response.url()))
+  await page.getByRole("dialog", { name: "Copy board" }).getByRole("button", { name: "Copy" }).click()
+  const response = await reply
+  expect(response.status()).toBe(202)
+  return response.request().postDataJSON() as unknown
+}
+
+test("a board copy shows as a row until it's done, then opens as a private board", async ({ page, context, clientIp }) => {
+  test.slow()
+  const { workspaceId, boardId } = await listBoard(page, context, clientIp)
+
+  const view = await startBoardCopy(page)
+  await expect(view.getByRole("combobox", { name: "Workspace" })).toHaveText("Product")
+  for (const part of [
+    "Cards",
+    "Labels",
+    "Checklists",
+    "Attachments",
+  ])
+    await expect(view.getByRole("checkbox", { name: part })).toBeChecked()
+  expect(await submitBoardCopy(page)).toEqual({
+    workspaceId,
+    name: "Roadmap copy",
+    keep: [
+      "cards",
+      "labels",
+      "checklists",
+      "attachments",
+    ],
+  })
+
+  await expect(toast(page, "Copying Roadmap copy…")).toBeVisible()
+  const row = jobRow(page, "Board: Roadmap")
+  await expect(row.getByText(/^(Waiting|Copying)$/)).toBeVisible()
+  await expect(row.getByText("Into Product. Nothing shows up until the whole copy lands. You can leave this page.")).toBeVisible()
+  await expect(row.getByText("Done")).toBeVisible({ timeout: JOB_FINISH_MS })
+  await expect(row.getByText("In Product.")).toBeVisible()
+
+  const opened = copiedBoardRead(page, boardId)
+  await row.getByRole("link", { name: "Open board" }).click()
+  await expect(page.getByRole("heading", { level: 1, name: "Roadmap copy" })).toBeVisible()
+  await expect(page).toHaveURL(new RegExp(`/w/${workspaceId}/b/`))
+  const { data } = await (await opened).json() as { data: { visibility: string } }
+  expect(data.visibility).toBe("Private")
+  await expect(listNames(page)).toHaveText([/^To do,/, /^Doing,/])
+  await page.getByRole("button", { name: /^Board members/ }).click()
+  await expect(page.getByRole("dialog", { name: "People" }).getByRole("listitem")).toHaveCount(1)
+})
+
+async function finishedBoardCopy(page: Page) {
+  await startBoardCopy(page)
+  await submitBoardCopy(page)
+  const row = jobRow(page, "Board: Roadmap")
+  await expect(row.getByText("Done")).toBeVisible({ timeout: JOB_FINISH_MS })
+  return row
+}
+
+test("the dot turns green when a copy finishes and clears once the menu opens", async ({ page, context, clientIp }) => {
+  test.slow()
+  let holding = true
+  await page.route("**/api/v1/copy-jobs", async (route) => {
+    const response = await route.fetch()
+    const json = await response.json() as { data: { status: string }[] }
+    if (holding) {
+      for (const job of json.data)
+        job.status = "Running"
+    }
+    await route.fulfill({ response, json })
+  })
+  await listBoard(page, context, clientIp)
+
+  await startBoardCopy(page)
+  await submitBoardCopy(page)
+  await boardMenu(page).getByRole("button", { name: "Close" }).click()
+  await expect(boardMenu(page)).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Board menu, a copy is running" })).toBeVisible()
+
+  holding = false
+  await expect(page.getByRole("button", { name: "Board menu, a copy finished" })).toBeVisible({ timeout: JOB_FINISH_MS })
+
+  await boardMenuButton(page).click()
+  await expect(jobRow(page, "Board: Roadmap").getByText("Done")).toBeVisible()
+  await expect(page.getByRole("button", { name: "Board menu", exact: true })).toBeVisible()
+
+  await page.reload()
+  await expect(jobRow(page, "Board: Roadmap").getByText("Done")).toBeVisible()
+  await boardMenu(page).getByRole("button", { name: "Close" }).click()
+  await expect(page.getByRole("button", { name: "Board menu", exact: true })).toBeVisible()
+})
+
+test("a dismissed row puts itself back when the API fails, and stays gone once it's dismissed", async ({ page, context, clientIp }) => {
+  test.slow()
+  await listBoard(page, context, clientIp)
+  const row = await finishedBoardCopy(page)
+
+  let fail = () => {}
+  const failed = new Promise<void>((resolve) => {
+    fail = resolve
+  })
+  await page.route("**/api/v1/copy-jobs/*", async (route) => {
+    if (route.request().method() !== "DELETE")
+      return route.fallback()
+    await failed
+    return route.fulfill(apiFailure(500, "Boom", "unexpected"))
+  })
+  await row.getByRole("button", { name: "Dismiss" }).click()
+  await expect(row).toHaveCount(0)
+  fail()
+  await expect(toast(page, "Couldn't dismiss the copy.")).toBeVisible()
+  await expect(row.getByText("Done")).toBeVisible()
+
+  await page.unroute("**/api/v1/copy-jobs/*")
+  const dismissed = page.waitForResponse(response => response.request().method() === "DELETE" && response.url().includes("/copy-jobs/"))
+  await row.getByRole("button", { name: "Dismiss" }).click()
+  await expect(row).toHaveCount(0)
+  expect((await dismissed).ok()).toBe(true)
+
+  await page.reload()
+  await expect(boardMenu(page).getByRole("button", { name: "Copy board" })).toBeVisible()
+  await expect(boardMenu(page).getByRole("list", { name: "Copies" })).toHaveCount(0)
+})
+
+test("an observer copies the board into their own workspace and lands on it as its admin", async ({ page, context, clientIp }) => {
+  test.slow()
+  const user = await signedInUser(page)
+  const mine = await seedAs(context, clientIp)
+  await mine.workspace("Mine")
+  const owner = await seedAsNewUser(newUser(), clientIp)
+  const workspaceId = await owner.workspace("Partner")
+  const boardId = await owner.board(workspaceId, "Roadmap", "Private")
+  await owner.list(boardId, "To do")
+  await owner.boardMember(boardId, user.username, "Observer")
+  await page.goto(`/w/${workspaceId}/b/${boardId}`)
+  await expect(listNames(page)).toHaveText([/^To do,/])
+
+  const view = await startBoardCopy(page)
+  await expect(view.getByRole("combobox", { name: "Workspace" })).toHaveText("Mine")
+  await expect(view.getByRole("button", { name: "Copy" })).toBeEnabled()
+  await submitBoardCopy(page)
+  const row = jobRow(page, "Board: Roadmap")
+  await expect(row.getByText("Done")).toBeVisible({ timeout: JOB_FINISH_MS })
+
+  await row.getByRole("link", { name: "Open board" }).click()
+  await expect(page.getByRole("heading", { level: 1, name: "Roadmap copy" })).toBeVisible()
+  await page.getByRole("button", { name: /^Board members/ }).click()
+  await expect(page.getByRole("dialog", { name: "People" }).getByRole("region", { name: /^Admins/ }).getByText(`@${user.username}`)).toBeVisible()
 })

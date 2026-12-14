@@ -7,16 +7,18 @@ import type { BoardRole } from "@/lib/members"
 import type { BoardData, BoardMember, MemberEdits, MemberWrite, Viewer } from "@/types/board"
 import type { Adding, AddTarget } from "@/types/people"
 import { subject } from "@casl/ability"
-import { Activity01Icon } from "@hugeicons/core-free-icons"
+import { Activity01Icon, Copy01Icon } from "@hugeicons/core-free-icons"
 import { redirect, useParams, usePathname, useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import { BoardActivity } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/board-activity"
+import { CopyBoardPanel, useBoardCopyJobs } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/board-copies"
 import { CardCopyDialog } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/card-copy"
 import { useCardHistory } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/card-history"
 import { ListCopyDialog } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/list-copy"
 import { NotFound } from "@/app/(protected)/w/[workspaceId]/home-screen"
 import { ApiErrorNotice } from "@/components/api-error-notice"
-import { BoardScreen } from "@/components/board/board-screen"
+import { BoardScreen, MENU_PANEL } from "@/components/board/board-screen"
+import { CopyJobRows } from "@/components/copies/copy-job-rows"
 import { Button } from "@/components/ui/button"
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -64,6 +66,7 @@ function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string
   const { panel, setPanel } = usePanelParam()
   const [copying, setCopying] = useState<string>()
   const [copyingList, setCopyingList] = useState<string>()
+  const copyJobs = useBoardCopyJobs(boardId, board, userId, panel === MENU_PANEL)
   const error = boardError ?? abilityError
   if (isMissingOrHidden(error)) {
     return (
@@ -142,7 +145,16 @@ function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string
             available: true,
             view: <BoardActivity boardId={boardId} />,
           },
+          {
+            id: "copy-board",
+            label: "Copy board",
+            icon: Copy01Icon,
+            available: true,
+            view: <CopyBoardPanel boardId={boardId} boardName={board.name} workspaceId={workspaceId} onDone={() => setPanel(MENU_PANEL)} />,
+          },
         ]}
+        menuJobs={<CopyJobRows jobs={copyJobs.rows} onDismiss={copyJobs.onDismiss} onShown={copyJobs.markFinishedSeen} />}
+        {...(copyJobs.dot && { menuDot: copyJobs.dot })}
         membersNotice={failed(members.error) && (
           <p role="alert" className="text-meta text-destructive">
             Couldn't load the members.

@@ -1,6 +1,6 @@
 import type { LabelColor } from "@/lib/label-colors"
 import type { BoardVisibility } from "@/types/api/board"
-import type { CopyKeep } from "@/types/api/copy"
+import type { BoardCopyKeep, CopyKeep } from "@/types/api/copy"
 import type { WorkspaceVisibility } from "@/types/api/workspace"
 import { z } from "zod"
 import { LABEL_COLOR_KEYS } from "@/lib/label-colors"
@@ -122,3 +122,27 @@ export const listCopySchema = z.object({
 })
 
 export type ListCopy = z.infer<typeof listCopySchema>
+
+export const BOARD_COPY_KEEP_PARTS = ["cards", ...COPY_KEEP_PARTS] as const satisfies readonly BoardCopyKeep[]
+
+const NEEDS_CARDS = new Set<BoardCopyKeep>(["checklists", "attachments"])
+
+export function needsCards(part: BoardCopyKeep): boolean {
+  return NEEDS_CARDS.has(part)
+}
+
+export function dropPartsMissingCards(keep: readonly BoardCopyKeep[]): BoardCopyKeep[] {
+  return keep.includes("cards")
+    ? [...keep]
+    : keep.filter(part => !needsCards(part))
+}
+
+export const boardCopySchema = z.object({
+  name: z.string().trim().max(NAME_MAX_LENGTH, {
+    error: nameCopy.tooLong(NAME_MAX_LENGTH),
+  }),
+  workspaceId: z.string().min(1, { error: "Pick a workspace." }),
+  keep: z.array(z.enum(BOARD_COPY_KEEP_PARTS)),
+})
+
+export type BoardCopy = z.infer<typeof boardCopySchema>

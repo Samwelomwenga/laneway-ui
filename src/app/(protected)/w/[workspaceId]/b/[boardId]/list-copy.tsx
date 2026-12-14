@@ -1,8 +1,7 @@
 "use client"
 
-import type { AppAbility } from "@/lib/abilities"
 import type { BoardListData } from "@/types/board"
-import type { DestinationAccess, WorkspaceBoardChoices } from "@/types/copies"
+import type { WorkspaceBoardChoices } from "@/types/copies"
 import { useState } from "react"
 import { CopyDialog } from "@/components/copies/copy-dialog"
 import { useBoardAbility } from "@/hooks/use-abilities"
@@ -10,6 +9,7 @@ import { useFirstBoardPages } from "@/hooks/use-boards"
 import { useCopyList } from "@/hooks/use-copies"
 import { useWorkspaces } from "@/hooks/use-workspaces"
 import { isGone } from "@/lib/api/errors"
+import { destinationAccess } from "@/lib/copies/destination-access"
 
 type ListCopyDialogProps = Readonly<{
   boardId: string
@@ -18,16 +18,6 @@ type ListCopyDialogProps = Readonly<{
   lists: BoardListData[]
   onClosed: () => void
 }>
-
-function accessIn(ability: AppAbility | undefined, error: Error | null): DestinationAccess {
-  if (error !== null)
-    return { state: "unknown" }
-  if (ability === undefined)
-    return { state: "checking" }
-  return ability.can("create", "List")
-    ? { state: "allowed" }
-    : { state: "denied", reason: ability.relevantRuleFor("create", "List")?.reason }
-}
 
 export function ListCopyDialog({ boardId, boardName, listId, lists, onClosed }: ListCopyDialogProps) {
   const [open, setOpen] = useState(true)
@@ -54,7 +44,7 @@ export function ListCopyDialog({ boardId, boardName, listId, lists, onClosed }: 
           workspaceName: workspace.name,
           boards: boards[index] ?? [],
         })),
-        access: accessIn(destination.ability, destination.error),
+        access: destinationAccess(destination.ability, destination.error, "List"),
         onBoardChange: setDestinationId,
       }}
       pending={copy.isPending}
