@@ -1,9 +1,11 @@
 "use client"
 
-import { useCallback, useId, useRef, useState } from "react"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { useRef, useState } from "react"
+import { Controller, useForm } from "react-hook-form"
 import { FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { boardNameSchema, NAME_MAX_LENGTH } from "@/lib/board-schemas"
+import { NAME_MAX_LENGTH, renameBoardSchema } from "@/lib/board-schemas"
 
 function focusAndSelect(input: HTMLInputElement | null) {
   input?.focus()
@@ -12,16 +14,11 @@ function focusAndSelect(input: HTMLInputElement | null) {
 
 export function BoardTitle({ name, onRename }: Readonly<{ name: string, onRename?: (name: string) => void }>) {
   const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState(name)
-  const [error, setError] = useState<string>()
-  const errorId = useId()
   const refocusRef = useRef(false)
-  const buttonRef = useCallback((button: HTMLButtonElement | null) => {
-    if (button && refocusRef.current) {
-      refocusRef.current = false
-      button.focus()
-    }
-  }, [])
+  const form = useForm({
+    resolver: zodResolver(renameBoardSchema),
+    values: { name },
+  })
 
   if (!onRename)
     return <h1 className="min-w-0 flex-1 truncate text-title">{name}</h1>
@@ -29,7 +26,14 @@ export function BoardTitle({ name, onRename }: Readonly<{ name: string, onRename
   function close(returnFocus: boolean) {
     refocusRef.current = returnFocus
     setEditing(false)
-    setError(undefined)
+    form.reset()
+  }
+
+  function refocusButton(button: HTMLButtonElement | null) {
+    if (button && refocusRef.current) {
+      refocusRef.current = false
+      button.focus()
+    }
   }
 
   if (editing) {
@@ -38,39 +42,42 @@ export function BoardTitle({ name, onRename }: Readonly<{ name: string, onRename
         noValidate
         className="relative min-w-0 flex-1"
         onSubmit={(event) => {
-          event.preventDefault()
-          const parsed = boardNameSchema.safeParse(draft)
-          if (!parsed.success) {
-            setError(parsed.error.issues[0]?.message)
-            return
-          }
-          if (parsed.data !== name)
-            onRename(parsed.data)
-          close(true)
+          void form.handleSubmit((values) => {
+            if (values.name !== name)
+              onRename(values.name)
+            close(true)
+          })(event)
         }}
       >
-        <Input
-          ref={focusAndSelect}
-          aria-label="Board name"
-          aria-invalid={error !== undefined || undefined}
-          aria-describedby={error === undefined
-            ? undefined
-            : errorId}
-          value={draft}
-          maxLength={NAME_MAX_LENGTH}
-          className="text-title"
-          onChange={event => setDraft(event.target.value)}
-          onBlur={() => close(false)}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.preventDefault()
-              close(true)
-            }
-          }}
+        <Controller
+          control={form.control}
+          name="name"
+          render={({ field, fieldState }) => (
+            <>
+              <Input
+                {...field}
+                ref={focusAndSelect}
+                aria-label="Board name"
+                aria-invalid={fieldState.invalid || undefined}
+                aria-describedby={fieldState.invalid
+                  ? "board-name-error"
+                  : undefined}
+                maxLength={NAME_MAX_LENGTH}
+                className="text-title"
+                onBlur={() => close(false)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    event.preventDefault()
+                    close(true)
+                  }
+                }}
+              />
+              {fieldState.error && (
+                <FieldError id="board-name-error" className="absolute start-0 top-full mt-1 rounded-control bg-popover px-2 py-1 shadow-popover">{fieldState.error.message}</FieldError>
+              )}
+            </>
+          )}
         />
-        {error !== undefined && (
-          <FieldError id={errorId} className="absolute start-0 top-full mt-1 rounded-control bg-popover px-2 py-1 shadow-popover">{error}</FieldError>
-        )}
       </form>
     )
   }
@@ -79,14 +86,11 @@ export function BoardTitle({ name, onRename }: Readonly<{ name: string, onRename
     <div className="min-w-0 flex-1">
       <h1 className="sr-only">{name}</h1>
       <button
-        ref={buttonRef}
+        ref={refocusButton}
         type="button"
         aria-label={`${name}, rename the board`}
         className="max-w-full truncate rounded-control px-1 text-start text-title outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-        onClick={() => {
-          setDraft(name)
-          setEditing(true)
-        }}
+        onClick={() => setEditing(true)}
       >
         {name}
       </button>

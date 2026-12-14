@@ -81,7 +81,7 @@ export function GeneralPane() {
         ? (
             <GeneralForm
               workspace={{ name: data.name, description: data.description, visibility: data.visibility }}
-              onSave={async change => save.mutateAsync(change).then(() => "saved" as const, () => "failed" as const)}
+              onSave={(change, onSaved) => save.mutate(change, { onSuccess: onSaved })}
               saving={save.isPending}
               {...generalFailure(save.error)}
             />

@@ -1,7 +1,8 @@
 "use client"
 
 import type { BoardVisibility } from "@/types/api/board"
-import { useId, useState } from "react"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { Controller, useForm, useFormState } from "react-hook-form"
 import { Icon } from "@/components/icon"
 import { BOARD_VISIBILITY } from "@/components/side-panel/views/board-copy"
 import { Button } from "@/components/ui/button"
@@ -59,65 +60,62 @@ export function AboutView({ name, description, workspaceName, visibility, onSave
 }
 
 function DescriptionForm({ description, onSave }: Readonly<{ description: string, onSave: (description: string) => void }>) {
-  const id = useId()
-  const errorId = useId()
-  const [saved, setSaved] = useState(description)
-  const [draft, setDraft] = useState(description)
-  const [error, setError] = useState<string>()
-  if (description !== saved) {
-    setSaved(description)
-    if (draft === saved)
-      setDraft(description)
-  }
-  const dirty = draft !== description
-  useUnsaved(dirty
+  const form = useForm({
+    resolver: zodResolver(boardDescriptionSchema),
+    values: { description },
+    resetOptions: { keepDirtyValues: true },
+  })
+  const { isDirty } = useFormState({ control: form.control })
+  useUnsaved(isDirty
     ? "Change the board's description"
     : null)
 
   function cancel() {
-    setDraft(description)
-    setError(undefined)
+    form.reset()
   }
 
   return (
     <>
       <dt>
-        <FieldLabel htmlFor={id} className="text-meta text-muted-foreground">Description</FieldLabel>
+        <FieldLabel htmlFor="board-description" className="text-meta text-muted-foreground">Description</FieldLabel>
       </dt>
       <dd>
         <form
           noValidate
           className="flex flex-col gap-field-gap"
           onSubmit={(event) => {
-            event.preventDefault()
-            const parsed = boardDescriptionSchema.safeParse(draft)
-            if (!parsed.success) {
-              setError(parsed.error.issues[0]?.message)
-              return
-            }
-            setError(undefined)
-            onSave(parsed.data)
+            void form.handleSubmit((values) => {
+              onSave(values.description)
+              form.reset(values)
+            })(event)
           }}
         >
-          <Textarea
-            id={id}
-            value={draft}
-            maxLength={BOARD_DESCRIPTION_MAX_LENGTH}
-            placeholder="What's this board for?"
-            aria-invalid={error !== undefined || undefined}
-            aria-describedby={error === undefined
-              ? undefined
-              : errorId}
-            onChange={event => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape" && dirty) {
-                event.stopPropagation()
-                cancel()
-              }
-            }}
+          <Controller
+            control={form.control}
+            name="description"
+            render={({ field, fieldState }) => (
+              <>
+                <Textarea
+                  {...field}
+                  id="board-description"
+                  maxLength={BOARD_DESCRIPTION_MAX_LENGTH}
+                  placeholder="What's this board for?"
+                  aria-invalid={fieldState.invalid || undefined}
+                  aria-describedby={fieldState.invalid
+                    ? "board-description-error"
+                    : undefined}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape" && isDirty) {
+                      event.stopPropagation()
+                      cancel()
+                    }
+                  }}
+                />
+                {fieldState.error && <FieldError id="board-description-error">{fieldState.error.message}</FieldError>}
+              </>
+            )}
           />
-          {error !== undefined && <FieldError id={errorId}>{error}</FieldError>}
-          {dirty && (
+          {isDirty && (
             <div className="flex gap-2">
               <Button type="submit">Save</Button>
               <Button type="button" variant="ghost" onClick={cancel}>Cancel</Button>

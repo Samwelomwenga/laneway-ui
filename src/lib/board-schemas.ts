@@ -1,5 +1,5 @@
 import type { LabelColor } from "@/lib/label-colors"
-import type { BoardVisibility } from "@/types/api/board"
+import type { BoardAddingMembers, BoardCommenting, BoardVisibility } from "@/types/api/board"
 import type { WorkspaceVisibility } from "@/types/api/workspace"
 import { z } from "zod"
 import { LABEL_COLOR_KEYS } from "@/lib/label-colors"
@@ -54,10 +54,27 @@ export const createBoardSchema = z.object({
   visibility: z.enum(["Private", "Workspace", "Public"] as const satisfies readonly BoardVisibility[]),
 })
 
-export const boardNameSchema = textField(NAME_MAX_LENGTH, "Name the board.")
+export const renameBoardSchema = z.object({
+  name: textField(NAME_MAX_LENGTH, "Name the board."),
+})
 
-export const boardDescriptionSchema = z.string().max(BOARD_DESCRIPTION_MAX_LENGTH, {
-  error: nameCopy.tooLong(BOARD_DESCRIPTION_MAX_LENGTH),
+export const boardDescriptionSchema = z.object({
+  description: z.string().max(BOARD_DESCRIPTION_MAX_LENGTH, {
+    error: nameCopy.tooLong(BOARD_DESCRIPTION_MAX_LENGTH),
+  }),
+})
+
+export const boardSettingsSchema = z.object({
+  visibility: createBoardSchema.shape.visibility,
+  commenting: z.enum([
+    "Disabled",
+    "Members",
+    "Observers",
+    "Workspace",
+    "Public",
+  ] as const satisfies readonly BoardCommenting[]),
+  addingMembers: z.enum(["Admins", "Members"] as const satisfies readonly BoardAddingMembers[]),
+  selfJoin: z.boolean(),
 })
 
 export const createListSchema = z.object({

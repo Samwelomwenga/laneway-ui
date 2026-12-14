@@ -16,7 +16,7 @@ import { NAME_MAX_LENGTH, WORKSPACE_DESCRIPTION_MAX_LENGTH, workspaceSchema } fr
 
 type GeneralFormProps = Readonly<{
   workspace: WorkspaceChange
-  onSave: (change: WorkspaceChange) => Promise<"saved" | "failed">
+  onSave: (change: WorkspaceChange, onSaved: () => void) => void
   saving: boolean
   fieldErrors?: GeneralFieldErrors
   error?: string
@@ -50,9 +50,8 @@ export function GeneralForm({ workspace, onSave, saving, fieldErrors, error }: G
         aria-label="General"
         className="flex max-w-xl flex-col gap-form-gap"
         onSubmit={(event) => {
-          void form.handleSubmit(async (values) => {
-            if (await onSave(values) === "saved")
-              form.reset(values)
+          void form.handleSubmit((values) => {
+            onSave(values, () => form.reset(values))
           })(event)
         }}
       >

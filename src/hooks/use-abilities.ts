@@ -27,16 +27,9 @@ export function invalidateBoardAbilities(queryClient: QueryClient, boardId: stri
 }
 
 export async function refetchFindsBoardGone(queryClient: QueryClient, boardId: string): Promise<boolean> {
-  try {
-    await queryClient.query({
-      ...boardAbilityQueries.detail(boardId),
-      staleTime: 0,
-    })
-    return false
-  }
-  catch (error) {
-    return isGone(error)
-  }
+  const { queryKey } = boardAbilityQueries.detail(boardId)
+  await queryClient.refetchQueries({ queryKey, exact: true })
+  return isGone(queryClient.getQueryState(queryKey)?.error)
 }
 
 export function invalidateWorkspaceAbilities(queryClient: QueryClient, workspaceId: string): void {

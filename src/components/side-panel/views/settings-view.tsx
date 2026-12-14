@@ -1,7 +1,7 @@
 "use client"
 
 import type { BoardSettings } from "@/types/api/board"
-import { useId } from "react"
+import { zodResolver } from "@hookform/resolvers/zod"
 import { Controller, useForm, useFormState } from "react-hook-form"
 import { Icon } from "@/components/icon"
 import { BOARD_ADDING_MEMBERS, BOARD_COMMENTING, BOARD_VISIBILITY } from "@/components/side-panel/views/board-copy"
@@ -12,6 +12,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select"
 import { VISIBILITY_ICON } from "@/components/visibility-icon"
 import { useUnsaved } from "@/hooks/use-unsaved"
+import { boardSettingsSchema } from "@/lib/board-schemas"
 
 type SettingsViewProps = Readonly<{
   settings: BoardSettings
@@ -32,10 +33,8 @@ const ADDING_ITEMS = toItems(BOARD_ADDING_MEMBERS)
 
 export function SettingsView({ settings, access, saving = false, error }: SettingsViewProps) {
   const disabled = access.kind === "read"
-  const commentingId = useId()
-  const addingId = useId()
-  const selfJoinId = useId()
-  const form = useForm<BoardSettings>({
+  const form = useForm({
+    resolver: zodResolver(boardSettingsSchema),
     values: settings,
     resetOptions: { keepDirtyValues: true },
   })
@@ -88,9 +87,9 @@ export function SettingsView({ settings, access, saving = false, error }: Settin
             name="commenting"
             render={({ field }) => (
               <Field>
-                <FieldLabel htmlFor={commentingId}>Who can comment</FieldLabel>
+                <FieldLabel htmlFor="board-commenting">Who can comment</FieldLabel>
                 <Select items={COMMENTING_ITEMS} value={field.value} disabled={disabled} onValueChange={value => value !== null && field.onChange(value)}>
-                  <SelectTrigger id={commentingId} />
+                  <SelectTrigger id="board-commenting" />
                   <SelectContent>
                     {COMMENTING_ITEMS.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
                   </SelectContent>
@@ -104,9 +103,9 @@ export function SettingsView({ settings, access, saving = false, error }: Settin
             name="addingMembers"
             render={({ field }) => (
               <Field>
-                <FieldLabel htmlFor={addingId}>Who can add members</FieldLabel>
+                <FieldLabel htmlFor="board-adding-members">Who can add members</FieldLabel>
                 <Select items={ADDING_ITEMS} value={field.value} disabled={disabled} onValueChange={value => value !== null && field.onChange(value)}>
-                  <SelectTrigger id={addingId} />
+                  <SelectTrigger id="board-adding-members" />
                   <SelectContent>
                     {ADDING_ITEMS.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
                   </SelectContent>
@@ -120,9 +119,9 @@ export function SettingsView({ settings, access, saving = false, error }: Settin
             name="selfJoin"
             render={({ field }) => (
               <Field orientation="horizontal">
-                <Checkbox id={selfJoinId} checked={field.value} disabled={disabled} onCheckedChange={field.onChange} />
+                <Checkbox id="board-self-join" checked={field.value} disabled={disabled} onCheckedChange={field.onChange} />
                 <FieldContent>
-                  <FieldLabel htmlFor={selfJoinId}>Workspace members can join on their own</FieldLabel>
+                  <FieldLabel htmlFor="board-self-join">Workspace members can join on their own</FieldLabel>
                   <FieldDescription>They get a Join board button in the header.</FieldDescription>
                 </FieldContent>
               </Field>
