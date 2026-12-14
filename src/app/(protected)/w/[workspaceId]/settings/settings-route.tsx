@@ -67,6 +67,9 @@ export function WorkspaceSettingsRoute({ children }: Readonly<{ children: React.
               ...(showLeave
                 ? ["leave" as const]
                 : []),
+              ...(ability.can("delete", "Workspace")
+                ? ["delete" as const]
+                : []),
             ]}
           >
             {children}

@@ -1,6 +1,6 @@
 import type { CalendarDay } from "@/lib/card-fields"
 import type { LabelColor } from "@/lib/label-colors"
-import type { CoverChange, CardCover as WireCover } from "@/types/api/card"
+import type { Card, CoverChange, CardCover as WireCover } from "@/types/api/card"
 import type { Color } from "@/types/api/color"
 import type { Label } from "@/types/api/label"
 import type { BoardCardData, BoardData, BoardLabel, BoardListData, CachedBoardView, CachedCard, CachedList, CardCover, CardFaceData } from "@/types/board"
@@ -21,6 +21,9 @@ export function toBoardData(view: CachedBoardView, context: Context): BoardData 
   ]))
   return {
     name: view.name,
+    description: view.description,
+    visibility: view.visibility,
+    isArchived: view.isArchived,
     workspaceId: view.workspaceId,
     lists: inOrder(view.lists).map(list => toList(list, labels, context)),
     labels: [
@@ -39,6 +42,14 @@ function toList(list: CachedList, labels: Map<string, BoardLabel>, context: Cont
     }),
     cards: inOrder(list.cards).map(card => toCard(card, labels, context)),
   }
+}
+
+export function toArchivedCardFace(card: Card, labels: readonly BoardLabel[], context: Context): BoardCardData {
+  return toCard(
+    { ...card, hasDescription: card.description !== "" },
+    new Map(labels.map(label => [label.id, label])),
+    context,
+  )
 }
 
 function toCard(card: CachedCard, labels: Map<string, BoardLabel>, context: Context): BoardCardData {

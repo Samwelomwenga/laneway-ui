@@ -1,6 +1,7 @@
 "use client"
 
 import type { MoveDestination, MoveList } from "@/components/board/move-card-panel"
+import type { ArchivedCardBarProps } from "@/components/card-detail/archived-card-bar"
 import type { Placement } from "@/lib/board/placement"
 import type { AttachmentTile, Uploads } from "@/types/attachments"
 import type { BoardCardData, BoardLabel, CardEdits, ChecklistData, DescriptionState } from "@/types/board"
@@ -9,6 +10,7 @@ import { ApiImage } from "@/components/api-image"
 import { AttachmentsSection } from "@/components/attachments/attachments-section"
 import { CoverPopover } from "@/components/attachments/cover-popover"
 import { MoveCardPanel } from "@/components/board/move-card-panel"
+import { ArchivedCardBar } from "@/components/card-detail/archived-card-bar"
 import { Checklists } from "@/components/card-detail/checklists"
 import { DescriptionField } from "@/components/card-detail/description-field"
 import { DueDateField } from "@/components/card-detail/due-date-field"
@@ -37,6 +39,7 @@ type CardDetailProps = Readonly<CardEdits & {
   placement: Placement | undefined
   lists: MoveList[]
   boardLabels: BoardLabel[]
+  archived?: ArchivedCardBarProps & { listName: string }
   conversation: React.ReactNode
   onOpenChange: (open: boolean) => void
   onClosed: () => void
@@ -120,6 +123,7 @@ function CardSections({
   placement,
   lists,
   boardLabels,
+  archived,
   onRename,
   onDescriptionChange,
   onDueChange,
@@ -134,7 +138,7 @@ function CardSections({
   const coverTriggerRef = useRef<HTMLButtonElement>(null)
   const pendingMoveRef = useRef<MoveDestination>(undefined)
   const [moveOpen, setMoveOpen] = useState(false)
-  const listName = lists.find(list => list.id === placement?.listId)?.name
+  const listName = archived?.listName ?? lists.find(list => list.id === placement?.listId)?.name
 
   function finishMove() {
     const to = pendingMoveRef.current
@@ -163,6 +167,7 @@ function CardSections({
             : floatWhileImageShows)}
         </div>
       )}
+      {archived && <ArchivedCardBar title={card.title} {...archived} />}
       <header className="flex flex-col items-start gap-1 pe-8">
         <DialogTitle className={cn(onRename && "sr-only")}>{card.title}</DialogTitle>
         {onRename && <TitleField title={card.title} onRename={onRename} />}

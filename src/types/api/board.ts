@@ -18,6 +18,27 @@ export type Board = {
   updatedBy: string | null
 }
 
+export type BoardCommenting = "Disabled" | "Members" | "Observers" | "Workspace" | "Public"
+
+export type BoardAddingMembers = "Admins" | "Members"
+
+export type BoardSettings = {
+  commenting: BoardCommenting
+  addingMembers: BoardAddingMembers
+  selfJoin: boolean
+  visibility: BoardVisibility
+}
+
+/** `PUT /boards/{id}` replaces both fields, so a missing `description` clears it. */
+export type BoardChange = {
+  name: string
+  description: string
+}
+
+export type BoardMoveRequest = {
+  workspaceId: string
+}
+
 export type NewBoard = {
   name: string
   visibility: BoardVisibility

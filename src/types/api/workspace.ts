@@ -19,3 +19,9 @@ export type NewWorkspace = {
   name: string
   visibility: WorkspaceVisibility
 }
+
+export type WorkspaceChange = {
+  name: string
+  description: string
+  visibility: WorkspaceVisibility
+}

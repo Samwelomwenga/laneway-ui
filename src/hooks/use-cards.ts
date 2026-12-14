@@ -1,12 +1,14 @@
 import type { Card, CardChange, CardView } from "@/types/api/card"
-import type { BoardSnapshot, CardCover, CardWriteSnapshot } from "@/types/board"
+import type { BoardLabel, BoardSnapshot, CardCover, CardWriteSnapshot } from "@/types/board"
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toastManager } from "@/components/ui/toast"
+import { invalidateArchived } from "@/hooks/use-archived"
+import { useTimeZone } from "@/hooks/use-profile"
 import { addCardLabel, archiveCard, createCard, getCard, moveCard, removeCardLabel, setCover, updateCard } from "@/lib/api/cards"
 import { ApiError, isGone } from "@/lib/api/errors"
 import { ALREADY_DELETED } from "@/lib/attachments"
 import { addPendingCard, cardDestination, cardSlot, findCard, patchCard, placeCard, relocateCard, removeCard, settleCard, settleCardEdit, toggleCardLabel } from "@/lib/board/board-cache"
-import { toCoverChange, toWireCover } from "@/lib/board/board-view"
+import { toArchivedCardFace, toCoverChange, toWireCover } from "@/lib/board/board-view"
 import { patchBoard, readBoard, refetchBoard, restoreBoard, toastWriteFailure, updateBoard } from "@/lib/board/board-writes"
 import { toCardBody } from "@/lib/board/card-view"
 import { readCard, restoreCardAndFace, updateCard as updateCachedCard } from "@/lib/board/card-writes"
@@ -26,6 +28,23 @@ export function useCardBody(cardId: string, enabled: boolean) {
     ...cardQueries.detail(cardId),
     enabled,
     select: toCardBody,
+  })
+}
+
+export function useArchivedCard(cardId: string, enabled: boolean, labels: readonly BoardLabel[]) {
+  const timeZone = useTimeZone()
+  return useQuery({
+    ...cardQueries.detail(cardId),
+    enabled,
+    select: view => view.isArchived
+      ? {
+          listId: view.listId,
+          card: toArchivedCardFace(view, labels, {
+            timeZone,
+            now: new Date(),
+          }),
+        }
+      : null,
   })
 }
 
@@ -185,7 +204,7 @@ export function useMoveCard(boardId: string) {
         if (!slot)
           return
         if (slot.list.id !== card.listId || wasRenumbered(slot.siblings, slot.index, card.position))
-          refetchBoard(queryClient, boardId)
+          void refetchBoard(queryClient, boardId)
         else
           updateBoard(queryClient, boardId, view => placeCard(view, cardId, card.position))
       },
@@ -221,7 +240,7 @@ export function useCreateCard(boardId: string) {
         if (context !== undefined) {
           updateBoard(queryClient, boardId, view => removeCard(view, context.pendingId))
         }
-        refetchBoard(queryClient, boardId)
+        void refetchBoard(queryClient, boardId)
         toastWriteFailure(error, `Couldn't add ${title}.`)
       },
     }, variables)
@@ -237,6 +256,7 @@ export function useArchiveCard(boardId: string) {
         lostChange: ({ title }: CardRef) => `Archive the card ${title}`,
       },
       onMutate: async ({ cardId }) => patchBoard(queryClient, boardId, view => removeCard(view, cardId)),
+      onSuccess: () => invalidateArchived(queryClient, boardId, "cards"),
       onError: (error, { title }, snapshot) => {
         restoreBoard(queryClient, boardId, snapshot)
         toastWriteFailure(error, `Couldn't archive ${title}.`)

@@ -1,5 +1,5 @@
 import type { LabelColor } from "@/lib/label-colors"
-import type { BoardVisibility } from "@/types/api/board"
+import type { BoardAddingMembers, BoardCommenting, BoardVisibility } from "@/types/api/board"
 import type { WorkspaceVisibility } from "@/types/api/workspace"
 import { z } from "zod"
 import { LABEL_COLOR_KEYS } from "@/lib/label-colors"
@@ -14,6 +14,8 @@ export const CHECK_ITEM_NAME_MAX_LENGTH = 500
 export const CARD_DESCRIPTION_MAX_LENGTH = 10_000
 
 export const LABEL_NAME_MAX_LENGTH = 50
+
+export const BOARD_DESCRIPTION_MAX_LENGTH = 1000
 
 export const nameCopy = {
   empty: "Enter a name.",
@@ -34,14 +36,51 @@ function nameField(limit: number) {
   return textField(limit, nameCopy.empty)
 }
 
+export const WORKSPACE_DESCRIPTION_MAX_LENGTH = 1000
+
 export const createWorkspaceSchema = z.object({
   name: nameField(NAME_MAX_LENGTH),
   visibility: z.enum(["Private", "Public"] as const satisfies readonly WorkspaceVisibility[]),
 })
 
+export const workspaceSchema = createWorkspaceSchema.extend({
+  description: z.string().max(WORKSPACE_DESCRIPTION_MAX_LENGTH, {
+    error: nameCopy.tooLong(WORKSPACE_DESCRIPTION_MAX_LENGTH),
+  }),
+})
+
 export const createBoardSchema = z.object({
   name: nameField(NAME_MAX_LENGTH),
   visibility: z.enum(["Private", "Workspace", "Public"] as const satisfies readonly BoardVisibility[]),
+})
+
+export const renameBoardSchema = z.object({
+  name: textField(NAME_MAX_LENGTH, "Name the board."),
+})
+
+export const boardDescriptionSchema = z.object({
+  description: z.string().max(BOARD_DESCRIPTION_MAX_LENGTH, {
+    error: nameCopy.tooLong(BOARD_DESCRIPTION_MAX_LENGTH),
+  }),
+})
+
+export function deleteWorkspaceSchema(name: string) {
+  return z.object({
+    confirmation: z.literal(name),
+  })
+}
+
+export const boardSettingsSchema = z.object({
+  visibility: createBoardSchema.shape.visibility,
+  commenting: z.enum([
+    "Disabled",
+    "Members",
+    "Observers",
+    "Workspace",
+    "Public",
+  ] as const satisfies readonly BoardCommenting[]),
+  addingMembers: z.enum(["Admins", "Members"] as const satisfies readonly BoardAddingMembers[]),
+  selfJoin: z.boolean(),
 })
 
 export const createListSchema = z.object({

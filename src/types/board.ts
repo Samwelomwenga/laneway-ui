@@ -103,6 +103,9 @@ export type Viewer = {
 
 export type BoardData = {
   name: string
+  description: string
+  visibility: BoardVisibility
+  isArchived: boolean
   workspaceId: string
   lists: BoardListData[]
   labels: BoardLabel[]

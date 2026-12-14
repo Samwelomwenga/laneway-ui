@@ -82,14 +82,17 @@ type NewCard = Readonly<{
 export type Seeder = Readonly<{
   workspace: (name: string) => Promise<string>
   renameWorkspace: (workspaceId: string, name: string) => Promise<void>
-  board: (workspaceId: string, name: string, visibility?: BoardVisibility) => Promise<string>
+  board: (workspaceId: string, name: string, visibility?: BoardVisibility, description?: string) => Promise<string>
   archiveBoard: (boardId: string) => Promise<void>
+  deleteBoard: (boardId: string) => Promise<void>
   boardSettings: (boardId: string, settings: { addingMembers?: "Admins" | "Members", selfJoin?: boolean }) => Promise<void>
   list: (boardId: string, name: string) => Promise<string>
   card: (listId: string, card: NewCard) => Promise<string>
   label: (boardId: string, label: { name?: string, color?: LabelColor }) => Promise<string>
   checklist: (cardId: string, name: string, items: [name: string, checked: boolean][]) => Promise<string>
   archiveChecklist: (checklistId: string) => Promise<void>
+  archiveList: (listId: string) => Promise<void>
+  archiveCard: (cardId: string) => Promise<void>
   link: (cardId: string, url: string, name?: string) => Promise<string>
   comment: (cardId: string, text: string) => Promise<string>
   boardMember: (boardId: string, username: string, role: BoardRole) => Promise<{ userId: string }>
@@ -106,10 +109,19 @@ function seeder(cookie: string, clientIp: string): Seeder {
     const { data } = await response.json() as { data: { id: string } }
     return data.id
   }
+  async function archive(path: string, what: string): Promise<void> {
+    const response = await callAsProxy(path, {
+      clientIp,
+      cookie,
+      method: "PUT",
+      body: { value: true },
+    })
+    expect(response.ok, `archiving ${what} failed`).toBe(true)
+  }
   return {
     workspace: async name => create("/api/v1/workspaces", { name, visibility: "Private" }, `workspace ${name}`),
-    board: async (workspaceId, name, visibility = "Workspace") =>
-      create(`/api/v1/workspaces/${workspaceId}/boards`, { name, visibility }, `board ${name}`),
+    board: async (workspaceId, name, visibility = "Workspace", description = "") =>
+      create(`/api/v1/workspaces/${workspaceId}/boards`, { name, visibility, description }, `board ${name}`),
     list: async (boardId, name) => create(`/api/v1/boards/${boardId}/lists`, { name }, `list ${name}`),
     card: async (listId, { isDueComplete = false, ...card }) =>
       create(`/api/v1/lists/${listId}/cards`, { ...card, isDueComplete }, `card ${card.title}`),
@@ -121,16 +133,19 @@ function seeder(cookie: string, clientIp: string): Seeder {
       }
       return checklistId
     },
-    link: async (cardId, url, name) => create(`/api/v1/cards/${cardId}/attachments`, { url, name }, `link ${url}`),
-    archiveChecklist: async (checklistId) => {
-      const response = await callAsProxy(`/api/v1/checklists/${checklistId}/archived`, {
+    archiveChecklist: async checklistId => archive(`/api/v1/checklists/${checklistId}/archived`, "the checklist"),
+    archiveBoard: async boardId => archive(`/api/v1/boards/${boardId}/archived`, "the board"),
+    deleteBoard: async (boardId) => {
+      const response = await callAsProxy(`/api/v1/boards/${boardId}`, {
         clientIp,
         cookie,
-        method: "PUT",
-        body: { value: true },
+        method: "DELETE",
       })
-      expect(response.ok, "archiving the checklist failed").toBe(true)
+      expect(response.ok, "deleting the board failed").toBe(true)
     },
+    archiveList: async listId => archive(`/api/v1/lists/${listId}/archived`, "the list"),
+    archiveCard: async cardId => archive(`/api/v1/cards/${cardId}/archived`, "the card"),
+    link: async (cardId, url, name) => create(`/api/v1/cards/${cardId}/attachments`, { url, name }, `link ${url}`),
     comment: async (cardId, text) => create(`/api/v1/cards/${cardId}/comments`, { text }, `comment ${text}`),
     renameWorkspace: async (workspaceId, name) => {
       const response = await callAsProxy(`/api/v1/workspaces/${workspaceId}`, {
@@ -140,15 +155,6 @@ function seeder(cookie: string, clientIp: string): Seeder {
         body: { name, visibility: "Private" },
       })
       expect(response.ok, "renaming the workspace failed").toBe(true)
-    },
-    archiveBoard: async (boardId) => {
-      const response = await callAsProxy(`/api/v1/boards/${boardId}/archived`, {
-        clientIp,
-        cookie,
-        method: "PUT",
-        body: { value: true },
-      })
-      expect(response.ok, "archiving the board failed").toBe(true)
     },
     boardSettings: async (boardId, settings) => {
       const current = await callAsProxy(`/api/v1/boards/${boardId}/settings`, { clientIp, cookie, method: "GET" })
