@@ -33,6 +33,14 @@ export async function archiveCard(cardId: string): Promise<void> {
   await apiClient.put(`${cardPath(cardId)}/archived`, { value: true })
 }
 
+export async function restoreCard(cardId: string): Promise<void> {
+  await apiClient.put(`${cardPath(cardId)}/archived`, { value: false })
+}
+
+export async function deleteCard(cardId: string): Promise<void> {
+  await apiClient.delete(cardPath(cardId))
+}
+
 export async function setCover(cardId: string, cover: CoverChange): Promise<void> {
   await apiClient.put(`${cardPath(cardId)}/cover`, cover)
 }

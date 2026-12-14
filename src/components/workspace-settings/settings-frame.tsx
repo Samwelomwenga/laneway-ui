@@ -1,7 +1,7 @@
 "use client"
 
 import type { WorkspaceSection } from "@/types/workspace"
-import { Activity01Icon, ArrowLeft01Icon, ArrowRight01Icon, Logout03Icon, Mail01Icon, SlidersHorizontalIcon, UserGroupIcon } from "@hugeicons/core-free-icons"
+import { Activity01Icon, ArrowLeft01Icon, ArrowRight01Icon, Delete02Icon, Logout03Icon, Mail01Icon, SlidersHorizontalIcon, UserGroupIcon } from "@hugeicons/core-free-icons"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Icon } from "@/components/icon"
@@ -29,6 +29,7 @@ const NAV_GROUPS: Array<{ name: string, items: NavItem[] }> = [
     name: "Danger",
     items: [
       { section: "leave", label: "Leave workspace", icon: Logout03Icon },
+      { section: "delete", label: "Delete workspace", icon: Delete02Icon },
     ],
   },
 ]

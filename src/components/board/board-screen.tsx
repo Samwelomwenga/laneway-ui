@@ -8,7 +8,9 @@ import type { Adding } from "@/types/people"
 import type { BoardMenuRow } from "@/types/side-panel"
 import { MoreHorizontalIcon, Share08Icon, UserGroupIcon } from "@hugeicons/core-free-icons"
 import { useRef, useState } from "react"
+import { ArchivedBanner } from "@/components/board/archived-banner"
 import { Board } from "@/components/board/board"
+import { BoardTitle } from "@/components/board/board-title"
 import { ObserverNote } from "@/components/board/observer-note"
 import { Icon } from "@/components/icon"
 import { MemberStack } from "@/components/members/member-stack"
@@ -23,6 +25,7 @@ type BoardScreenProps = Readonly<BoardCallbacks & {
   memberEdits?: MemberEdits
   allMembersLoaded?: boolean
   name: string
+  onRename?: (name: string) => void
   lists: BoardListData[]
   onOpenCard?: (cardId: string) => void
   viewer: Viewer
@@ -34,6 +37,7 @@ type BoardScreenProps = Readonly<BoardCallbacks & {
   menuJobs?: React.ReactNode
   menuDot?: MenuDot
   observerNote?: string
+  archived?: React.ComponentProps<typeof ArchivedBanner>
   adding?: Adding
   invites?: InviteListProps
   onJoin?: () => void
@@ -48,7 +52,7 @@ const DOTS = {
   finished: { className: "bg-success", label: ", a copy finished" },
 } as const satisfies Record<MenuDot, object>
 
-export function BoardScreen({ name, viewer, members, membersNotice, memberEdits, allMembersLoaded = true, panel, onPanelChange, menuRows = [], menuJobs, menuDot, observerNote, adding, invites, onJoin, joining = false, ...board }: BoardScreenProps) {
+export function BoardScreen({ name, onRename, viewer, members, membersNotice, memberEdits, allMembersLoaded = true, panel, onPanelChange, menuRows = [], menuJobs, menuDot, observerNote, archived, adding, invites, onJoin, joining = false, ...board }: BoardScreenProps) {
   const rows: BoardMenuRow[] = [
     {
       id: PEOPLE,
@@ -89,7 +93,7 @@ export function BoardScreen({ name, viewer, members, membersNotice, memberEdits,
     <SidebarInset>
       <header className="flex items-center gap-2 px-list-gap py-3">
         <SidebarTrigger label="Workspace and boards" />
-        <h1 className="min-w-0 flex-1 truncate text-title">{name}</h1>
+        <BoardTitle name={name} onRename={onRename} />
         {membersNotice}
         {members && <MemberStack members={members} label="Board members" aria-expanded={panel === PEOPLE} onClick={() => onPanelChange(PEOPLE)} />}
         {onJoin && (
@@ -109,6 +113,7 @@ export function BoardScreen({ name, viewer, members, membersNotice, memberEdits,
       </header>
       <div className="flex min-h-0 flex-1">
         <div ref={boardColumnRef} tabIndex={-1} className="flex min-h-0 min-w-0 flex-1 flex-col outline-none">
+          {archived && <ArchivedBanner {...archived} />}
           {observerNote !== undefined && !noteDismissed && (
             <ObserverNote text={observerNote} onDismiss={dismissNote} />
           )}

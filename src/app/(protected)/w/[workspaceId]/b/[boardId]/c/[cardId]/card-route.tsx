@@ -18,15 +18,18 @@ import { ConversationColumn } from "@/components/conversation/conversation-colum
 import { useToastManager } from "@/components/ui/toast"
 import { useBoardAbility } from "@/hooks/use-abilities"
 import { toConversationState, useCardConversation } from "@/hooks/use-activity"
+import { useDeleteArchivedCard, useRestoreArchivedCard } from "@/hooks/use-archived"
 import { useAddLink, useDeleteAttachment, useOpenAttachment, useRenameAttachment, useUploadAttachment, useUploads } from "@/hooks/use-attachments"
 import { useBoard } from "@/hooks/use-boards"
-import { useCardAttachments, useCardBody, useMoveCard, useSetCover, useToggleCardLabel, useUpdateCard } from "@/hooks/use-cards"
+import { useArchivedCard, useCardAttachments, useCardBody, useMoveCard, useSetCover, useToggleCardLabel, useUpdateCard } from "@/hooks/use-cards"
 import { useCreateCheckItem, useCreateChecklist, useDeleteCheckItem, useDeleteChecklist, useMoveCheckItem, useMoveChecklist, useRenameCheckItem, useRenameChecklist, useSetChecklistArchived, useToggleCheckItem } from "@/hooks/use-checklists"
 import { useCreateComment, useDeleteComment, useEditComment } from "@/hooks/use-comments"
 import { duplicateLabelRefusal, useCreateLabel, useDeleteLabel, useRenameLabel } from "@/hooks/use-labels"
+import { useListNameOnBoard } from "@/hooks/use-lists"
 import { useTimeZone } from "@/hooks/use-profile"
 import { isMissingOrHidden, SessionEndedError } from "@/lib/api/errors"
 import { toWireColor, toWireDueDate } from "@/lib/board/board-view"
+import { visibleWriteFailure } from "@/lib/board/board-writes"
 import { locateCard, moveListsOf } from "@/lib/board/card-lookup"
 import { labelName } from "@/lib/label-colors"
 import { boardHref } from "@/lib/routes"
@@ -69,6 +72,17 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
   const { ability } = useBoardAbility(boardId)
   const located = board && locateCard(board.lists, cardId)
   const body = useCardBody(cardId, located !== undefined)
+  const archivedCard = useArchivedCard(cardId, board !== undefined && located === undefined, board?.labels ?? [])
+  const listOnBoard = board?.lists.find(list => list.id === archivedCard.data?.listId)?.name
+  const archivedList = useListNameOnBoard(boardId, archivedCard.data && listOnBoard === undefined
+    ? archivedCard.data.listId
+    : undefined)
+  const archivedListName = listOnBoard ?? archivedList.data ?? undefined
+  const archived = located === undefined && archivedCard.data && archivedListName !== undefined
+    ? { card: archivedCard.data.card, listName: archivedListName }
+    : undefined
+  const restore = useRestoreArchivedCard(boardId, cardId)
+  const remove = useDeleteArchivedCard(boardId, cardId)
   const writesFor = useCardWrites(boardId, cardId)
   const openAttachment = useOpenAttachment(cardId)
   const wireAttachments = useCardAttachments(cardId, located !== undefined)
@@ -82,10 +96,13 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
   const deleteComment = useDeleteComment(boardId, cardId)
   const timeZone = useTimeZone()
 
-  if (!board)
+  if (!board || (located === undefined && (archivedCard.isPending || archivedList.isLoading)))
     return null
 
   const missing = located === undefined || isMissingOrHidden(body.error)
+  const card = missing
+    ? archived?.card
+    : located.card
   const commentEdits: CommentEdits = {
     onEdit: (commentId, text, restore) => editComment({ commentId, text, restore }),
     onDelete: deleteComment,
@@ -94,9 +111,10 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
   return (
     <CardDetail
       open={open}
-      card={missing
-        ? undefined
-        : located.card}
+      card={card}
+      {...(archived && ability && {
+        archived: archivedBar(archived, ability, restore, remove, () => setOpen(false)),
+      })}
       description={descriptionState(body)}
       checklists={body.data?.checklists ?? []}
       attachments={body.data?.attachments ?? []}
@@ -137,6 +155,31 @@ function CardContainer({ workspaceId, boardId, cardId }: Readonly<{ workspaceId:
       {copying && <CardCopyDialog boardId={boardId} cardId={cardId} lists={board.lists} onClosed={() => setCopying(false)} />}
     </CardDetail>
   )
+}
+
+type ArchivedWrite = ReturnType<typeof useRestoreArchivedCard>
+
+function archivedBar(archived: { card: BoardCardData, listName: string }, ability: AppAbility, restore: ArchivedWrite, remove: ArchivedWrite, onDeleted: () => void) {
+  const { title } = archived.card
+  return {
+    listName: archived.listName,
+    ...(ability.can("archive", "Card") && {
+      onRestore: () => restore.mutate(title),
+    }),
+    restoring: restore.isPending,
+    ...(ability.can("delete", "Card") && {
+      onDelete: () => remove.mutate(title, { onSuccess: onDeleted }),
+    }),
+    deleting: remove.isPending,
+    error: barError(restore.error, `Couldn't restore ${title}.`)
+      ?? barError(remove.error, `Couldn't delete ${title}.`),
+  }
+}
+
+function barError(error: Error | null, fallback: string): string | undefined {
+  return error === null
+    ? undefined
+    : visibleWriteFailure(error, fallback, [400, 403, 409])
 }
 
 async function labelWrite(write: Promise<unknown>) {

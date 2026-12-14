@@ -5,4 +5,6 @@ export type WorkspaceItem = {
   boardOnly: boolean
 }
 
-export type WorkspaceSection = "general" | "members" | "invites" | "activity" | "leave"
+export type WorkspaceSection = "general" | "members" | "invites" | "activity" | "leave" | "delete"
+
+export type GeneralFieldErrors = Partial<Record<"name" | "description", string>>

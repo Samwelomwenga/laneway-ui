@@ -44,7 +44,7 @@ export function useCopyCard(boardId: string, cardId: string) {
     onSuccess: (card, { listId, index }) => {
       const { siblings, index: at } = cardCopyDestination(readBoard(queryClient, boardId), listId, index)
       if (card.listId !== listId || wasRenumbered(siblings, at, card.position))
-        refetchBoard(queryClient, boardId)
+        void refetchBoard(queryClient, boardId)
       updateBoard(queryClient, boardId, view => addCard(view, card))
     },
     onError: (error) => {
@@ -52,7 +52,7 @@ export function useCopyCard(boardId: string, cardId: string) {
         invalidateBoardAbilities(queryClient, boardId)
       if (isGone(error)) {
         toastManager.add({ title: error.message, type: "error" })
-        refetchBoard(queryClient, boardId)
+        void refetchBoard(queryClient, boardId)
       }
     },
   })
@@ -88,7 +88,7 @@ export function useCopyList(boardId: string, listId: string) {
     onError: (error) => {
       if (isGone(error)) {
         toastManager.add({ title: error.message, type: "error" })
-        refetchBoard(queryClient, boardId)
+        void refetchBoard(queryClient, boardId)
       }
     },
   })
@@ -118,7 +118,7 @@ export function useCopyBoard(boardId: string) {
         invalidateWorkspaceAbilities(queryClient, workspaceId)
       if (isGone(error)) {
         toastManager.add({ title: error.message, type: "error" })
-        refetchBoard(queryClient, boardId)
+        void refetchBoard(queryClient, boardId)
       }
     },
   })
@@ -198,7 +198,7 @@ export function useCopyJobs(onFinished: (job: CopyJob) => void) {
       previous = next
       for (const job of done) {
         if (job.status === "Succeeded" && job.kind === "List")
-          refetchBoard(queryClient, job.destinationId)
+          void refetchBoard(queryClient, job.destinationId)
         if (job.status === "Succeeded" && job.kind === "Board")
           void invalidateWorkspaceBoards(queryClient, job.destinationId)
         finished(job)

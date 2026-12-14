@@ -1,8 +1,9 @@
 import type { QueryClient } from "@tanstack/react-query"
 import type { Abilities } from "@/types/api/membership"
-import { queryOptions, skipToken, useQuery } from "@tanstack/react-query"
+import { queryOptions, skipToken, useQueries, useQuery } from "@tanstack/react-query"
 import { toAbility } from "@/lib/abilities"
 import { getBoardAbilities, getWorkspaceAbilities } from "@/lib/api/abilities"
+import { isGone } from "@/lib/api/errors"
 import { boardAbilityKeys, workspaceAbilityKeys } from "@/lib/queries/keys"
 
 const boardAbilityQueries = {
@@ -23,6 +24,12 @@ export function invalidateBoardAbilities(queryClient: QueryClient, boardId: stri
   void queryClient.invalidateQueries({
     queryKey: boardAbilityQueries.detail(boardId).queryKey,
   })
+}
+
+export async function refetchFindsBoardGone(queryClient: QueryClient, boardId: string): Promise<boolean> {
+  const { queryKey } = boardAbilityQueries.detail(boardId)
+  await queryClient.refetchQueries({ queryKey, exact: true })
+  return isGone(queryClient.getQueryState(queryKey)?.error)
 }
 
 export function invalidateWorkspaceAbilities(queryClient: QueryClient, workspaceId: string): void {
@@ -66,4 +73,17 @@ export function useWorkspaceAbility(workspaceId: string | undefined) {
     error: abilities.error,
     refetch: abilities.refetch,
   }
+}
+
+export function useWorkspaceAbilities(workspaceIds: readonly string[]) {
+  return useQueries({
+    queries: workspaceIds.map(workspaceId => workspaceAbilityQueries.detail(workspaceId)),
+    combine: results => new Map(results.map((result, index) => [
+      workspaceIds[index],
+      {
+        ...toAbilityState(result.data),
+        error: result.error,
+      },
+    ])),
+  })
 }

@@ -88,7 +88,7 @@ test("at desktop width the index opens General", async ({ page, context, clientI
 
   await expect(page).toHaveURL(`/w/${workspaceId}/settings/general`)
   await expect(page.getByRole("heading", { level: 2, name: "General" })).toBeVisible()
-  await expect(page.getByRole("definition").filter({ hasText: /^Private/ })).toBeVisible()
+  await expect(page.getByRole("form", { name: "General" }).getByRole("radio", { name: /^Private/ })).toBeChecked()
 })
 
 function addForm(page: Page) {
@@ -249,4 +249,80 @@ test("a normal member leaves and lands home without the workspace", async ({ pag
   await memberPage.goto(`/w/${workspaceId}`)
   await expect(memberPage.getByRole("heading", { name: "This workspace doesn't exist, or you can't see it." })).toBeVisible()
   await memberContext.close()
+})
+
+test("an admin saves a new name in General, and the sidebar shows it", async ({ page, context, clientIp }) => {
+  const { workspaceId } = await seedWorkspace(page, context, clientIp)
+
+  await page.goto(`/w/${workspaceId}/settings/general`)
+  const form = page.getByRole("form", { name: "General" })
+  const save = form.getByRole("button", { name: "Save" })
+  await expect(save).toBeDisabled()
+  await form.getByLabel("Name").fill("Platform")
+  await form.getByLabel("Description").fill("Everything the platform team runs.")
+  await save.click()
+
+  await expect(page.getByText("Saved the workspace.")).toBeVisible()
+  await expect(page.getByRole("button", { name: /switch workspace/ })).toContainText("Platform")
+  await expect(page.getByRole("heading", { level: 1, name: "Platform" })).toBeVisible()
+  await expect(save).toBeDisabled()
+
+  await page.reload()
+  await expect(form.getByLabel("Name")).toHaveValue("Platform")
+  await expect(form.getByLabel("Description")).toHaveValue("Everything the platform team runs.")
+})
+
+test("a normal member reads General as text and sees no Delete workspace", async ({ page, context, browser, clientIp }) => {
+  const { workspaceId, memberContext, memberPage } = await normalMember(page, context, browser, clientIp)
+
+  await memberPage.goto(`/w/${workspaceId}/settings/general`)
+  await expect(memberPage.getByRole("definition").filter({ hasText: /^Private/ })).toBeVisible()
+  await expect(memberPage.getByRole("form", { name: "General" })).toHaveCount(0)
+  await expect(settingsNav(memberPage).getByRole("link", { name: "Leave workspace" })).toBeVisible()
+  await expect(settingsNav(memberPage).getByRole("link", { name: "Delete workspace" })).toHaveCount(0)
+  await memberContext.close()
+})
+
+test("Delete workspace stays off while a board exists, and the pane links to it", async ({ page, context, clientIp }) => {
+  await signedInUser(page)
+  const seed = await seedAs(context, clientIp)
+  const workspaceId = await seed.workspace("Product")
+  const boardId = await seed.board(workspaceId, "Roadmap")
+  await seed.archiveBoard(await seed.board(workspaceId, "Old launch"))
+
+  await page.goto(`/w/${workspaceId}/settings/general`)
+  await settingsNav(page).getByRole("link", { name: "Delete workspace" }).click()
+
+  await expect(page).toHaveURL(`/w/${workspaceId}/settings/delete`)
+  const boards = page.getByRole("list", { name: "Boards in this workspace" })
+  await expect(boards.getByRole("link")).toHaveCount(2)
+  await expect(boards.getByRole("link", { name: "Old launch" })).toBeVisible()
+  await expect(boards.getByRole("link", { name: "Roadmap" })).toHaveAttribute("href", `/w/${workspaceId}/b/${boardId}`)
+  await expect(page.getByText("Move or delete these boards first.")).toBeVisible()
+  await expect(page.getByRole("button", { name: "Delete workspace" })).toBeDisabled()
+})
+
+test("with no boards left, typing the name deletes the workspace and lands on /", async ({ page, context, clientIp }) => {
+  await signedInUser(page)
+  const seed = await seedAs(context, clientIp)
+  const workspaceId = await seed.workspace("Product")
+  const boardId = await seed.board(workspaceId, "Roadmap")
+
+  await page.goto(`/w/${workspaceId}/settings/delete`)
+  await expect(page.getByRole("list", { name: "Boards in this workspace" })).toContainText("Roadmap")
+  await seed.archiveBoard(boardId)
+  await seed.deleteBoard(boardId)
+  await page.reload()
+
+  const confirm = page.getByLabel("Type Product to confirm")
+  const remove = page.getByRole("button", { name: "Delete workspace" })
+  await confirm.fill("product")
+  await expect(remove).toBeDisabled()
+  await confirm.fill("Product")
+  await remove.click()
+
+  await expect(page).toHaveURL("/")
+  await expect(page.getByText("Deleted Product.")).toBeVisible()
+  await expect(page.getByRole("heading", { level: 1, name: "Nowhere to put a board yet" })).toBeVisible()
+  await expect(page.getByRole("button", { name: /switch workspace/ })).not.toContainText("Product")
 })

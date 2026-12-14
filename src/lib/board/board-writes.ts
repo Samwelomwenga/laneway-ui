@@ -27,11 +27,11 @@ export function restoreBoard(queryClient: QueryClient, boardId: string, snapshot
   if (snapshot?.previous !== undefined) {
     queryClient.setQueryData(boardKeys.detail(boardId), snapshot.previous)
   }
-  refetchBoard(queryClient, boardId)
+  void refetchBoard(queryClient, boardId)
 }
 
-export function refetchBoard(queryClient: QueryClient, boardId: string): void {
-  void queryClient.invalidateQueries({
+export async function refetchBoard(queryClient: QueryClient, boardId: string): Promise<void> {
+  return queryClient.invalidateQueries({
     queryKey: boardKeys.detail(boardId),
   })
 }
@@ -41,14 +41,15 @@ export function refetchBoard(queryClient: QueryClient, boardId: string): void {
  * A move passes only 403, because its fallback already says the item went back.
  */
 export function toastWriteFailure(error: Error, fallback: string, apiStatuses: readonly number[] = [403, 409]): void {
-  if (error instanceof SessionEndedError) {
-    return
-  }
-  const fromApi = error instanceof ApiError && apiStatuses.includes(error.status)
-  toastManager.add({
-    title: fromApi
-      ? error.message
-      : fallback,
-    type: "error",
-  })
+  const title = visibleWriteFailure(error, fallback, apiStatuses)
+  if (title !== undefined)
+    toastManager.add({ title, type: "error" })
+}
+
+export function visibleWriteFailure(error: Error, fallback: string, apiStatuses: readonly number[]): string | undefined {
+  if (error instanceof SessionEndedError)
+    return undefined
+  return error instanceof ApiError && apiStatuses.includes(error.status)
+    ? error.message
+    : fallback
 }

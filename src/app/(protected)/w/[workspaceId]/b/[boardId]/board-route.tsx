@@ -12,6 +12,7 @@ import { redirect, useParams, usePathname, useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import { BoardActivity } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/board-activity"
 import { CopyBoardPanel, useBoardCopyJobs } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/board-copies"
+import { useBoardMenuRows } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/board-menu-rows"
 import { CardCopyDialog } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/card-copy"
 import { useCardHistory } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/card-history"
 import { ListCopyDialog } from "@/app/(protected)/w/[workspaceId]/b/[boardId]/list-copy"
@@ -24,7 +25,7 @@ import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useBoardAbility } from "@/hooks/use-abilities"
 import { lastAdminRefusal, useAddBoardMember, useBoardMembers, useChangeMemberRole, useJoinBoard, useLeaveBoard, useRemoveBoardMember } from "@/hooks/use-board-members"
-import { useBoard } from "@/hooks/use-boards"
+import { useBoard, useSetBoardArchived, useUpdateBoard } from "@/hooks/use-boards"
 import { useArchiveCard, useCreateCard, useMoveCard } from "@/hooks/use-cards"
 import { useInvites, useRevokeInvite } from "@/hooks/use-invites"
 import { rememberWorkspace } from "@/hooks/use-last-workspace"
@@ -63,6 +64,9 @@ function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string
   const memberEditsFor = useMemberWrites(workspaceId, boardId)
   const peopleFor = usePeopleWrites(boardId)
   const join = useJoinBoard(boardId)
+  const updateBoard = useUpdateBoard(boardId)
+  const setArchived = useSetBoardArchived(boardId)
+  const menuRowsFor = useBoardMenuRows(boardId, setArchived)
   const { panel, setPanel } = usePanelParam()
   const [copying, setCopying] = useState<string>()
   const [copyingList, setCopyingList] = useState<string>()
@@ -106,6 +110,26 @@ function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string
       <RememberWorkspace workspaceId={workspaceId} />
       <BoardScreen
         name={board.name}
+        {...(ability.can("update", "Board") && {
+          onRename: (name: string) => updateBoard({ name }),
+        })}
+        menuRows={[
+          {
+            id: "activity",
+            label: "Activity",
+            icon: Activity01Icon,
+            available: true,
+            view: <BoardActivity boardId={boardId} />,
+          },
+          {
+            id: "copy-board",
+            label: "Copy board",
+            icon: Copy01Icon,
+            available: true,
+            view: <CopyBoardPanel boardId={boardId} boardName={board.name} workspaceId={workspaceId} onDone={() => setPanel(MENU_PANEL)} />,
+          },
+          ...menuRowsFor(board, ability),
+        ]}
         lists={board.lists}
         onOpenCard={(cardId) => {
           cardHistory.markOpenedFromBoard(cardId)
@@ -114,6 +138,14 @@ function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string
         viewer={viewer}
         observerNote={READ_ONLY_ROLES.has(role)
           ? ability.relevantRuleFor("update", "Card")?.reason
+          : undefined}
+        archived={board.isArchived
+          ? {
+              ...(ability.can("archive", "Board") && {
+                onRestore: () => setArchived.mutate(false),
+              }),
+              restoring: setArchived.isPending,
+            }
           : undefined}
         {...writesFor(board, ability)}
         {...(ability.can("create", "Card") && { onCopyCard: setCopying })}
@@ -137,22 +169,6 @@ function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string
         })}
         panel={panel}
         onPanelChange={setPanel}
-        menuRows={[
-          {
-            id: "activity",
-            label: "Activity",
-            icon: Activity01Icon,
-            available: true,
-            view: <BoardActivity boardId={boardId} />,
-          },
-          {
-            id: "copy-board",
-            label: "Copy board",
-            icon: Copy01Icon,
-            available: true,
-            view: <CopyBoardPanel boardId={boardId} boardName={board.name} workspaceId={workspaceId} onDone={() => setPanel(MENU_PANEL)} />,
-          },
-        ]}
         menuJobs={<CopyJobRows jobs={copyJobs.rows} onDismiss={copyJobs.onDismiss} onShown={copyJobs.markFinishedSeen} />}
         {...(copyJobs.dot && { menuDot: copyJobs.dot })}
         membersNotice={failed(members.error) && (

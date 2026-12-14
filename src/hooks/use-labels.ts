@@ -40,7 +40,7 @@ export function useCreateLabel(boardId: string) {
       updateBoard(queryClient, boardId, view => addLabel(view, label))
     },
     onError: (error, { name, color }) => {
-      refetchBoard(queryClient, boardId)
+      void refetchBoard(queryClient, boardId)
       if (!shownBeside(error))
         toastWriteFailure(error, `Couldn't create the label ${name || color}.`)
     },
@@ -61,7 +61,7 @@ export function useRenameLabel(boardId: string) {
       updateBoard(queryClient, boardId, view => replaceLabel(view, label))
     },
     onError: (error, { from }) => {
-      refetchBoard(queryClient, boardId)
+      void refetchBoard(queryClient, boardId)
       if (!shownBeside(error))
         toastWriteFailure(error, `Couldn't rename the label ${from}.`)
     },
@@ -79,7 +79,7 @@ export function useDeleteLabel(boardId: string) {
       updateBoard(queryClient, boardId, view => removeLabel(view, labelId))
     },
     onError: (error, { name }) => {
-      refetchBoard(queryClient, boardId)
+      void refetchBoard(queryClient, boardId)
       toastWriteFailure(error, `Couldn't delete the label ${name}.`)
     },
   })
