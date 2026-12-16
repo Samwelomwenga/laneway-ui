@@ -5,4 +5,4 @@ useDefault = true
 
 # The W3C Trace Context spec's sample trace id. Tests use it as a laneway-api trace id, and generic-api-key reads API_TRACE_ID as a key.
 [[allowlists]]
-regexes = ['''^4bf92f3577b34da6a3ce929d0e0e4736$''']
+regexes = [ '''^4bf92f3577b34da6a3ce929d0e0e4736$''' ]
