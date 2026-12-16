@@ -44,5 +44,5 @@ function route(request: NextRequest): NextResponse {
 
 export const config = {
   // A path with a dot counts as a static file, so no page path may contain one.
-  matcher: ["/((?!_next/|api/health$|api/v[0-9]+/|.*\\.[^/]+$).*)"],
+  matcher: ["/((?!_next/|api/health$|api/browser-errors$|api/v[0-9]+/|.*\\.[^/]+$).*)"],
 }

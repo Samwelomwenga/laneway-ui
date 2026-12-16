@@ -1,5 +1,6 @@
 const ROUTE_PATTERNS = [
   "/",
+  "/api/browser-errors",
   "/api/health",
   "/check-your-email",
   "/confirm-email-change",
