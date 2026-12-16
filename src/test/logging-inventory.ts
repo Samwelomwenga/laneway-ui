@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs"
 import path from "node:path"
 
-export type ShippedLog = { scope: string, event: string | undefined, keys: string[] }
+type ShippedLog = { scope: string, event: string | undefined, keys: string[] }
 
-export type ShippedCounter = { name: string, tags: Record<string, unknown> }
+type ShippedCounter = { name: string, tags: Record<string, unknown> }
 
 export type Shipped = {
   logs?: ShippedLog[]
