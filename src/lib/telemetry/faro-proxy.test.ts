@@ -4,7 +4,7 @@ import { InMemoryLogRecordExporter } from "@opentelemetry/sdk-logs"
 import { AggregationTemporality, DataPointType, InMemoryMetricExporter } from "@opentelemetry/sdk-metrics"
 import { InMemorySpanExporter } from "@opentelemetry/sdk-trace"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
-import { browserErrorsHandler } from "@/lib/telemetry/faro-proxy"
+import { browserErrorsHandler, zeroDropReasons } from "@/lib/telemetry/faro-proxy"
 import { startTelemetry } from "@/lib/telemetry/pipeline"
 import { LoggingInventory } from "@/test/logging-inventory"
 
@@ -264,6 +264,12 @@ describe("a batch the route forwards", () => {
     })
   })
 
+  it("names the session in the header the collector requires", async () => {
+    await handler()(post(batch()))
+
+    expect(forwarded().headers.get("x-faro-session-id")).toBe("s3ssion1d")
+  })
+
   it("names the release from the server, never the browser", async () => {
     await browserErrorsHandler({ collectorUrl: COLLECTOR, appKey: APP_KEY, version: undefined })(post(batch()))
 
@@ -403,6 +409,19 @@ describe("a batch the route drops", () => {
     expect(await droppedReasons()).toEqual(["no_app_frame", "no_app_frame"])
   })
 
+  it("forwards nothing and counts no_session for a batch with no usable session id, since the collector refuses it", async () => {
+    const response = await handler()(post(batch({
+      meta: {
+        ...batch().meta,
+        session: { id: "not a session id" },
+      },
+    })))
+
+    expect(response.status).toBe(400)
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(await droppedReasons()).toEqual(["no_session"])
+  })
+
   it("forwards nothing, and counts nothing, for a batch with only logs", async () => {
     await handler()(post(batch({ exceptions: [] })))
 
@@ -438,6 +457,24 @@ describe("a batch the route drops", () => {
 
     expect(limited.status).toBe(429)
     expect(await droppedReasons()).toEqual(["global_limit"])
+  })
+
+  it("starts every reason at zero, so Grafana sees the first drop after a boot as an increase", async () => {
+    zeroDropReasons()
+
+    const dropped = (await counted()).filter(counter => counter.name === "laneway_ui_faro_dropped")
+
+    expect(dropped.map(counter => counter.value)).toEqual(dropped.map(() => 0))
+    expect(dropped.map(counter => String(counter.tags.reason)).sort((a, b) => a.localeCompare(b))).toEqual([
+      "bad_origin",
+      "global_limit",
+      "ip_limit",
+      "no_app_frame",
+      "no_key",
+      "no_session",
+      "too_large",
+      "unparseable",
+    ])
   })
 
   it("counts only tags the inventory lists", async () => {

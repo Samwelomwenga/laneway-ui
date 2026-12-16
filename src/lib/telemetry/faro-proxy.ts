@@ -23,7 +23,18 @@ const CONTEXT_CHECKS: Record<string, (value: string) => boolean> = {
   status: value => /^5\d{2}$/.test(value),
 }
 
-type DropReason = "ip_limit" | "global_limit" | "too_large" | "bad_origin" | "no_key" | "unparseable" | "no_app_frame"
+const DROP_REASONS = [
+  "ip_limit",
+  "global_limit",
+  "too_large",
+  "bad_origin",
+  "no_key",
+  "unparseable",
+  "no_app_frame",
+  "no_session",
+] as const
+
+type DropReason = (typeof DROP_REASONS)[number]
 
 type Json = Record<string, unknown>
 
@@ -34,8 +45,20 @@ export type BrowserErrorsOptions = {
   now?: () => number
 }
 
+function dropCounter() {
+  return metrics.getMeter(SERVER_SCOPE).createCounter("laneway_ui_faro_dropped")
+}
+
+/** PromQL's `increase()` ignores a series' first sample, so a counter born at its first drop would hide that drop from the alert rule. */
+export function zeroDropReasons(): void {
+  const counter = dropCounter()
+  for (const reason of DROP_REASONS) {
+    counter.add(0, { reason })
+  }
+}
+
 function countDrop(reason: DropReason): void {
-  metrics.getMeter(SERVER_SCOPE).createCounter("laneway_ui_faro_dropped").add(1, { reason })
+  dropCounter().add(1, { reason })
 }
 
 function drop(reason: DropReason, status: number, headers?: HeadersInit): Response {
@@ -138,7 +161,9 @@ function rebuiltException(exception: Json): Json | undefined {
   })
 }
 
-function rebuiltBatch(batch: Json, version: string | undefined): Json | undefined {
+type ForwardedBatch = { body: Json, sessionId: string | undefined }
+
+function rebuiltBatch(batch: Json, version: string | undefined): ForwardedBatch | undefined {
   const exceptions = (Array.isArray(batch.exceptions)
     ? batch.exceptions
     : [])
@@ -151,20 +176,23 @@ function rebuiltBatch(batch: Json, version: string | undefined): Json | undefine
   const meta = asObject(batch.meta)
   const sessionId = matching(asObject(meta.session).id, SESSION_ID)
   return {
-    meta: withoutUndefined({
-      sdk: shortTexts(meta.sdk, ["name", "version"]),
-      app: withoutUndefined({
-        ...shortTexts(meta.app, ["name", "environment"]),
-        version,
+    sessionId,
+    body: {
+      meta: withoutUndefined({
+        sdk: shortTexts(meta.sdk, ["name", "version"]),
+        app: withoutUndefined({
+          ...shortTexts(meta.app, ["name", "environment"]),
+          version,
+        }),
+        session: sessionId === undefined
+          ? undefined
+          : { id: sessionId },
+        page: {
+          url: pagePattern(asObject(meta.page).url),
+        },
       }),
-      session: sessionId === undefined
-        ? undefined
-        : { id: sessionId },
-      page: {
-        url: pagePattern(asObject(meta.page).url),
-      },
-    }),
-    exceptions,
+      exceptions,
+    },
   }
 }
 
@@ -234,11 +262,14 @@ function minuteLimiter(now: () => number) {
   }
 }
 
-async function forwardBestEffort(url: string, batch: Json): Promise<void> {
+async function forwardBestEffort(url: string, body: Json, sessionId: string): Promise<void> {
   await fetch(url, {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(batch),
+    headers: {
+      "content-type": "application/json",
+      "x-faro-session-id": sessionId,
+    },
+    body: JSON.stringify(body),
     signal: AbortSignal.timeout(FORWARD_TIMEOUT_MS),
   }).catch(() => undefined)
 }
@@ -269,9 +300,13 @@ export function browserErrorsHandler({ collectorUrl, appKey, version, now = Date
       return drop("unparseable", 400)
     }
     const rebuilt = rebuiltBatch(batch, version)
-    if (rebuilt !== undefined) {
-      await forwardBestEffort(`${collectorUrl}/${encodeURIComponent(appKey)}`, rebuilt)
+    if (rebuilt === undefined) {
+      return new Response(null, { status: 202 })
     }
+    if (rebuilt.sessionId === undefined) {
+      return drop("no_session", 400)
+    }
+    await forwardBestEffort(`${collectorUrl}/${encodeURIComponent(appKey)}`, rebuilt.body, rebuilt.sessionId)
     return new Response(null, { status: 202 })
   }
 }

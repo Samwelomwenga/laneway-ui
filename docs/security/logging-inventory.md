@@ -58,11 +58,11 @@ The Next server logs under the `Laneway.Ui.Server` scope, through `logs.getLogge
 
 The `Laneway.Ui.Server` meter holds one counter. Its tag holds only a fixed set, and never the client IP.
 
-| Counter                   | Tags                                                                                                        |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `laneway_ui_faro_dropped` | `reason`: `ip_limit`, `global_limit`, `too_large`, `bad_origin`, `no_key`, `unparseable`, or `no_app_frame` |
+| Counter                   | Tags                                                                                                                      |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `laneway_ui_faro_dropped` | `reason`: `ip_limit`, `global_limit`, `too_large`, `bad_origin`, `no_key`, `unparseable`, `no_app_frame`, or `no_session` |
 
-Each request the report route turns away counts once. `no_app_frame` counts each exception dropped for having no frame from `/_next/static/`. A field the route strips from a batch it forwards doesn't count.
+Each request the report route turns away counts once. `no_app_frame` counts each exception dropped for having no frame from `/_next/static/`. A field the route strips from a batch it forwards doesn't count. Every reason starts at 0 when the server boots. PromQL's `increase()` ignores a series' first sample, so a counter born at its first drop would hide that drop from the alert rule.
 
 ## Runtime metrics
 
@@ -108,7 +108,7 @@ The Faro SDK runs `ErrorsInstrumentation` and `SessionInstrumentation` only. It 
 | `exceptions[].context.apiTraceId`           | laneway-api's trace id, 32 hex characters                                       |
 | `exceptions[].context.status`               | laneway-api's 5xx status                                                        |
 
-Frames from any other file are dropped, and an exception left with no frame is dropped too. That stops browser extensions from reporting through the route. The route forwards neither the user agent nor the client IP.
+Frames from any other file are dropped, and an exception left with no frame is dropped too. That stops browser extensions from reporting through the route. The route forwards neither the user agent nor the client IP. It copies the kept session id into the `X-Faro-Session-Id` header, because the collector refuses a batch without it. A batch with no valid session id goes nowhere and counts as `no_session`.
 
 `pnpm build` moves the browser source maps out of `.next/static`, so the app never serves them, and nothing uploads them to Grafana. `main.yml` keeps each commit's maps as the `source-maps-<sha>` artifact, and `pnpm resolve-frame` turns a reported frame back into a source line.
 
