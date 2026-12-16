@@ -1,5 +1,5 @@
 // @vitest-environment node
-import type { TelemetryPipeline } from "@/lib/telemetry/pipeline"
+import type { TelemetryPipeline } from "@/types/telemetry"
 import { InMemoryLogRecordExporter } from "@opentelemetry/sdk-logs"
 import { AggregationTemporality, DataPointType, InMemoryMetricExporter } from "@opentelemetry/sdk-metrics"
 import { InMemorySpanExporter } from "@opentelemetry/sdk-trace"

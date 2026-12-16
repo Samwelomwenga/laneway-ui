@@ -3,6 +3,7 @@ import type { ExportResult } from "@opentelemetry/core"
 import type { LogRecordExporter } from "@opentelemetry/sdk-logs"
 import type { PushMetricExporter } from "@opentelemetry/sdk-metrics"
 import type { ReadableSpan, Sampler, SamplingResult, SpanExporter } from "@opentelemetry/sdk-trace"
+import type { TelemetryPipeline } from "@/types/telemetry"
 import { RuntimeNodeInstrumentation } from "@opentelemetry/instrumentation-runtime-node"
 import { defaultResource, resourceAttributesEnvDetector, resourceFromAttributes, serviceNameEnvDetector } from "@opentelemetry/resources"
 import { BatchLogRecordProcessor } from "@opentelemetry/sdk-logs"
@@ -16,11 +17,6 @@ export type TelemetryExporters = {
   logs: LogRecordExporter
   spans: SpanExporter
   metrics: PushMetricExporter
-}
-
-export type TelemetryPipeline = {
-  flush: () => Promise<void>
-  shutdown: () => Promise<void>
 }
 
 /** Next names its root span before routing, so only the raw `http.target` can say a request is a probe. */
@@ -41,12 +37,7 @@ function fetchOrigin(url: unknown): string | undefined {
   if (typeof url !== "string") {
     return undefined
   }
-  try {
-    return new URL(url).origin
-  }
-  catch {
-    return "invalid"
-  }
+  return URL.parse(url)?.origin ?? "invalid"
 }
 
 function scrubbed(span: ReadableSpan): ReadableSpan {
@@ -60,17 +51,16 @@ function scrubbed(span: ReadableSpan): ReadableSpan {
   const method = typeof attributes["http.method"] === "string"
     ? attributes["http.method"]
     : undefined
+  const name = ["fetch", method, origin].filter(Boolean).join(" ")
   return Object.create(span, {
     attributes: {
-      value: { ...attributes, "http.url": origin },
+      value: { ...attributes, "http.url": origin, "next.span_name": name },
     },
-    name: {
-      value: ["fetch", method, origin].filter(Boolean).join(" "),
-    },
+    name: { value: name },
   }) as ReadableSpan
 }
 
-/** Next 16 puts the raw URL, query included, in `http.target`, and a fetch's whole URL in its span. */
+/** Next 16 puts the raw URL, query included, in `http.target`, and a fetch's whole URL in its name, `http.url`, and `next.span_name`. */
 class SpanScrub implements SpanExporter {
   private readonly inner: SpanExporter
 

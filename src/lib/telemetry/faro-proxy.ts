@@ -1,5 +1,7 @@
 import { metrics } from "@opentelemetry/api"
+import { REPORT_SOURCES } from "@/lib/telemetry/report-sources"
 import { routePattern } from "@/lib/telemetry/route-pattern"
+import { SERVER_SCOPE } from "@/lib/telemetry/server-log"
 
 const MAX_BODY_BYTES = 64 * 1024
 const PER_IP_PER_MINUTE = 10
@@ -15,7 +17,7 @@ const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/
 const APP_CHUNK_PREFIX = "/_next/static/"
 
 const CONTEXT_CHECKS: Record<string, (value: string) => boolean> = {
-  source: value => ["route-boundary", "global-boundary", "api"].includes(value),
+  source: value => (REPORT_SOURCES as readonly string[]).includes(value),
   digest: value => /^\w{1,64}$/.test(value),
   apiTraceId: value => /^[0-9a-f]{32}$/.test(value),
   status: value => /^5\d{2}$/.test(value),
@@ -33,7 +35,7 @@ export type BrowserErrorsOptions = {
 }
 
 function countDrop(reason: DropReason): void {
-  metrics.getMeter("Laneway.Ui.Server").createCounter("laneway_ui_faro_dropped").add(1, { reason })
+  metrics.getMeter(SERVER_SCOPE).createCounter("laneway_ui_faro_dropped").add(1, { reason })
 }
 
 function drop(reason: DropReason, status: number, headers?: HeadersInit): Response {
@@ -45,7 +47,7 @@ function isJson(value: unknown): value is Json {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
-function record(value: unknown): Json {
+function asObject(value: unknown): Json {
   return isJson(value)
     ? value
     : {}
@@ -68,7 +70,7 @@ function withoutUndefined(json: Json): Json {
 }
 
 function shortTexts(source: unknown, keys: string[]): Json {
-  const from = record(source)
+  const from = asObject(source)
   return withoutUndefined(Object.fromEntries(keys.map(key => [
     key,
     matching(from[key], SHORT_TEXT),
@@ -76,39 +78,30 @@ function shortTexts(source: unknown, keys: string[]): Json {
 }
 
 function pagePattern(url: unknown): string {
-  if (typeof url !== "string") {
-    return "unmatched"
-  }
-  try {
-    return routePattern(new URL(url).pathname)
-  }
-  catch {
-    return "unmatched"
-  }
+  const parsed = typeof url === "string"
+    ? URL.parse(url)
+    : null
+  return parsed === null
+    ? "unmatched"
+    : routePattern(parsed.pathname)
 }
 
 function appChunk(filename: unknown): string | undefined {
-  if (typeof filename !== "string") {
-    return undefined
-  }
-  try {
-    const url = new URL(filename)
-    return (url.protocol === "https:" || url.protocol === "http:") && url.pathname.startsWith(APP_CHUNK_PREFIX)
-      ? `${url.origin}${url.pathname}`
-      : undefined
-  }
-  catch {
-    return undefined
-  }
+  const url = typeof filename === "string"
+    ? URL.parse(filename)
+    : null
+  return url !== null && (url.protocol === "https:" || url.protocol === "http:") && url.pathname.startsWith(APP_CHUNK_PREFIX)
+    ? `${url.origin}${url.pathname}`
+    : undefined
 }
 
 function appFrames(stacktrace: unknown): Json[] {
-  const frames = record(stacktrace).frames
+  const frames = asObject(stacktrace).frames
   if (!Array.isArray(frames)) {
     return []
   }
   return frames.flatMap((frame: unknown) => {
-    const from = record(frame)
+    const from = asObject(frame)
     const filename = appChunk(from.filename)
     return filename === undefined
       ? []
@@ -124,7 +117,7 @@ function appFrames(stacktrace: unknown): Json[] {
 }
 
 function checkedContext(context: unknown): Json {
-  return Object.fromEntries(Object.entries(record(context)).filter(([key, value]) =>
+  return Object.fromEntries(Object.entries(asObject(context)).filter(([key, value]) =>
     typeof value === "string" && CONTEXT_CHECKS[key]?.(value) === true))
 }
 
@@ -155,8 +148,8 @@ function rebuiltBatch(batch: Json, version: string | undefined): Json | undefine
   if (exceptions.length === 0) {
     return undefined
   }
-  const meta = record(batch.meta)
-  const sessionId = matching(record(meta.session).id, SESSION_ID)
+  const meta = asObject(batch.meta)
+  const sessionId = matching(asObject(meta.session).id, SESSION_ID)
   return {
     meta: withoutUndefined({
       sdk: shortTexts(meta.sdk, ["name", "version"]),
@@ -168,7 +161,7 @@ function rebuiltBatch(batch: Json, version: string | undefined): Json | undefine
         ? undefined
         : { id: sessionId },
       page: {
-        url: pagePattern(record(meta.page).url),
+        url: pagePattern(asObject(meta.page).url),
       },
     }),
     exceptions,
@@ -181,19 +174,15 @@ function isSameOrigin(request: Request): boolean {
   if (origin === null || host === null) {
     return false
   }
-  try {
-    return new URL(origin).host === host
-  }
-  catch {
-    return false
-  }
+  return URL.parse(origin)?.host === host
 }
 
 async function cappedText(request: Request): Promise<string | undefined> {
-  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES || request.body === null) {
-    return request.body === null
-      ? ""
-      : undefined
+  if (request.body === null) {
+    return ""
+  }
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) {
+    return undefined
   }
   const decoder = new TextDecoder()
   let text = ""

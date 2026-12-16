@@ -73,7 +73,7 @@ Each request the report route turns away counts once. `no_app_frame` counts each
 Next makes the spans. They ship whole except for what `SpanScrub` removes before export:
 
 - `http.target` on every span. Next puts the raw URL there, query string included.
-- A `fetch` span's `http.url` and name, which `SpanScrub` cuts to the scheme and host.
+- A `fetch` span's `http.url`, name, and `next.span_name`, which `SpanScrub` cuts to the scheme and host. The report route's forward is such a span, and its full URL holds the Faro app key.
 
 `http.route`, `next.route`, `next.segment`, `http.status_code`, the status message, and any `exception` event stay. A sampler drops every span under a request to `/api/health`. The UI ignores an inbound `traceparent`, since the SDK installs no propagator, so a client can't join a UI trace. The UI links to laneway-api's trace through the `traceId` the API returns. The allowlist check skips spans, and the canary covers them.
 

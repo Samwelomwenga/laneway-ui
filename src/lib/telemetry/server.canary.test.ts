@@ -1,6 +1,6 @@
 // @vitest-environment node
 import type { Instrumentation } from "next"
-import type { TelemetryPipeline } from "@/lib/telemetry/pipeline"
+import type { TelemetryPipeline } from "@/types/telemetry"
 import { SpanKind, trace } from "@opentelemetry/api"
 import { InMemoryLogRecordExporter } from "@opentelemetry/sdk-logs"
 import { AggregationTemporality, InMemoryMetricExporter } from "@opentelemetry/sdk-metrics"
@@ -177,7 +177,11 @@ describe("spans", () => {
     await nextRequest("GET", plantedRequest.path, async () => {
       const span = trace.getTracer("next.js").startSpan(`fetch GET https://storage.test/a?q=${PLANTED.query}`, {
         kind: SpanKind.CLIENT,
-        attributes: { "http.url": `https://storage.test/a?q=${PLANTED.query}`, "http.method": "GET" },
+        attributes: {
+          "next.span_name": `fetch GET https://storage.test/a?q=${PLANTED.query}`,
+          "http.url": `https://storage.test/a?q=${PLANTED.query}`,
+          "http.method": "GET",
+        },
       })
       span.end()
     })
@@ -186,7 +190,10 @@ describe("spans", () => {
 
     expect(shipped.map(span => span.name).toSorted((a, b) => a.localeCompare(b))).toEqual(["fetch GET https://storage.test", "GET /w/[workspaceId]/b/[boardId]"])
     expect(shipped.flatMap(span => Object.keys(span.attributes))).not.toContain("http.target")
-    expect(shipped.find(span => span.kind === SpanKind.CLIENT)?.attributes["http.url"]).toBe("https://storage.test")
+    const fetchSpan = shipped.find(span => span.kind === SpanKind.CLIENT)
+    expect(fetchSpan?.attributes["http.url"]).toBe("https://storage.test")
+    expect(fetchSpan?.attributes["next.span_name"]).toBe("fetch GET https://storage.test")
+    expect(JSON.stringify(shipped.map(span => span.attributes))).not.toContain(PLANTED.query)
   })
 })
 

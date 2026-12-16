@@ -1,8 +1,7 @@
+import type { ReportSource } from "@/lib/telemetry/report-sources"
 import { ErrorsInstrumentation, faro, initializeFaro, sdkMeta, SessionInstrumentation } from "@grafana/faro-web-sdk"
 
-export type ReportSource = "route-boundary" | "global-boundary" | "api"
-
-export type ReportContext = {
+type ReportContext = {
   source: ReportSource
   digest?: string
   apiTraceId?: string

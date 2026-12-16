@@ -1,6 +1,8 @@
 import type { AnyValue } from "@opentelemetry/api"
 import { logs, SeverityNumber } from "@opentelemetry/api"
 
+export const SERVER_SCOPE = "Laneway.Ui.Server"
+
 const STANDARD_METHODS: ReadonlySet<string> = new Set([
   "GET",
   "HEAD",
@@ -26,7 +28,7 @@ function definedOnly(fields: Fields): Record<string, AnyValue> {
 }
 
 export function logServerError(eventName: "RequestFailed" | "ProxyFailed", exception: unknown, fields: Fields): void {
-  logs.getLogger("Laneway.Ui.Server").emit({
+  logs.getLogger(SERVER_SCOPE).emit({
     eventName,
     severityNumber: SeverityNumber.ERROR,
     severityText: "Error",

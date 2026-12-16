@@ -1,4 +1,4 @@
-import type { ReportSource } from "@/lib/telemetry/browser-report"
+import type { ReportSource } from "@/lib/telemetry/report-sources"
 import { useEffect } from "react"
 import { reportError } from "@/lib/telemetry/browser-report"
 import { digestOf } from "@/lib/telemetry/digest"
