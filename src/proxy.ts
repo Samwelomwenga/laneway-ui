@@ -3,12 +3,28 @@ import { NextResponse } from "next/server"
 import { REFRESH_COOKIE } from "@/lib/api/cookie-names"
 import { isPublicPath } from "@/lib/auth/public-paths"
 import { safeReturnTo } from "@/lib/auth/return-to"
+import { routePattern } from "@/lib/telemetry/route-pattern"
+import { logServerError, standardMethod } from "@/lib/telemetry/server-log"
 
 const SIGN_IN_PATH = "/sign-in"
 
 const SIGNED_OUT_ONLY_PATHS: ReadonlySet<string> = new Set([SIGN_IN_PATH, "/sign-up"])
 
+/** `onRequestError` never sees a throw here, so the proxy logs its own. */
 export function proxy(request: NextRequest): NextResponse {
+  try {
+    return route(request)
+  }
+  catch (error) {
+    logServerError("ProxyFailed", error, {
+      method: standardMethod(request.method),
+      route: routePattern(request.nextUrl.pathname),
+    })
+    throw error
+  }
+}
+
+function route(request: NextRequest): NextResponse {
   const { pathname, search } = request.nextUrl
   const hasRefreshCookie = (request.cookies.get(REFRESH_COOKIE)?.value ?? "") !== ""
 

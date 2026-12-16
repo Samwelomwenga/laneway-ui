@@ -15,3 +15,6 @@ audit:
 overrides:
   # tinypool 2.1.0 has two critical advisories, and oxfmt 0.35.0 pins it. Remove this once eslint-plugin-format allows oxfmt 0.68.0 or later.
   tinypool: 2.1.2
+
+allowBuilds:
+  protobufjs: false
