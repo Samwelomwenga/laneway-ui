@@ -1,7 +1,7 @@
 // @vitest-environment node
 import type { Instrumentation } from "next"
 import type { TelemetryPipeline } from "@/types/telemetry"
-import { SpanKind, trace } from "@opentelemetry/api"
+import { context, propagation, SpanKind, trace } from "@opentelemetry/api"
 import { InMemoryLogRecordExporter } from "@opentelemetry/sdk-logs"
 import { AggregationTemporality, InMemoryMetricExporter } from "@opentelemetry/sdk-metrics"
 import { InMemorySpanExporter } from "@opentelemetry/sdk-trace"
@@ -194,6 +194,22 @@ describe("spans", () => {
     expect(fetchSpan?.attributes["http.url"]).toBe("https://storage.test")
     expect(fetchSpan?.attributes["next.span_name"]).toBe("fetch GET https://storage.test")
     expect(JSON.stringify(shipped.map(span => span.attributes))).not.toContain(PLANTED.query)
+  })
+})
+
+describe("trace context", () => {
+  it("never joins an inbound traceparent, and sends none on our own fetches", () => {
+    const inbound = { traceparent: "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01" }
+
+    const extracted = propagation.extract(context.active(), inbound)
+    const outbound: Record<string, string> = {}
+    trace.getTracer("next.js").startActiveSpan("fetch GET https://api.test", (span) => {
+      propagation.inject(context.active(), outbound)
+      span.end()
+    })
+
+    expect(trace.getSpanContext(extracted)).toBeUndefined()
+    expect(outbound).toEqual({})
   })
 })
 

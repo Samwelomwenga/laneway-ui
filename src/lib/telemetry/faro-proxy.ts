@@ -274,7 +274,6 @@ async function forwardBestEffort(url: string, body: Json, sessionId: string): Pr
   }).catch(() => undefined)
 }
 
-/** Rebuilds each Faro batch from an allowlist before it reaches the collector. `docs/security/logging-inventory.md` lists the fields. */
 export function browserErrorsHandler({ collectorUrl, appKey, version, now = Date.now }: BrowserErrorsOptions): (request: Request) => Promise<Response> {
   const limit = minuteLimiter(now)
 

@@ -72,7 +72,6 @@ function tagValues(tags: string): Map<string, Set<string>> {
   return byTag
 }
 
-/** Reads `docs/security/logging-inventory.md` the way laneway-api's `LoggingInventory` reads its own. */
 export class LoggingInventory {
   private readonly events = new Map<string, Set<string>>()
   private readonly everyEntry = new Set<string>()

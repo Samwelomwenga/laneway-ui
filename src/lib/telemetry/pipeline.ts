@@ -93,7 +93,6 @@ export function startTelemetry(exporters: TelemetryExporters, { version }: { ver
       ? {}
       : { "service.version": version })),
     resourceDetectors: [resourceAttributesEnvDetector, serviceNameEnvDetector],
-    // The UI joins the API's traces through the `traceId` the API returns, never an inbound `traceparent`.
     textMapPropagator: null,
     sampler: new ParentBasedSampler({
       root: new DropHealthProbes(),

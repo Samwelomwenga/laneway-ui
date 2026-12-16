@@ -54,7 +54,6 @@ const BY_STATIC_FIRST = ROUTE_PATTERNS
   }))
   .toSorted((a, b) => a.segments.filter(isParam).length - b.segments.filter(isParam).length)
 
-/** The app route a path belongs to, so telemetry can name the page without the ids in its path. */
 export function routePattern(pathname: string): RoutePattern {
   if (!pathname.startsWith("/")) {
     return "unmatched"
