@@ -28,6 +28,7 @@ type Json = Record<string, unknown>
 export type BrowserErrorsOptions = {
   collectorUrl: string | undefined
   appKey: string | undefined
+  version: string | undefined
   now?: () => number
 }
 
@@ -144,7 +145,7 @@ function rebuiltException(exception: Json): Json | undefined {
   })
 }
 
-function rebuiltBatch(batch: Json): Json | undefined {
+function rebuiltBatch(batch: Json, version: string | undefined): Json | undefined {
   const exceptions = (Array.isArray(batch.exceptions)
     ? batch.exceptions
     : [])
@@ -159,7 +160,10 @@ function rebuiltBatch(batch: Json): Json | undefined {
   return {
     meta: withoutUndefined({
       sdk: shortTexts(meta.sdk, ["name", "version"]),
-      app: shortTexts(meta.app, ["name", "version", "environment"]),
+      app: withoutUndefined({
+        ...shortTexts(meta.app, ["name", "environment"]),
+        version,
+      }),
       session: sessionId === undefined
         ? undefined
         : { id: sessionId },
@@ -251,7 +255,7 @@ async function forwardBestEffort(url: string, batch: Json): Promise<void> {
 }
 
 /** Rebuilds each Faro batch from an allowlist before it reaches the collector. `docs/security/logging-inventory.md` lists the fields. */
-export function browserErrorsHandler({ collectorUrl, appKey, now = Date.now }: BrowserErrorsOptions): (request: Request) => Promise<Response> {
+export function browserErrorsHandler({ collectorUrl, appKey, version, now = Date.now }: BrowserErrorsOptions): (request: Request) => Promise<Response> {
   const limit = minuteLimiter(now)
 
   return async (request) => {
@@ -275,7 +279,7 @@ export function browserErrorsHandler({ collectorUrl, appKey, now = Date.now }: B
     if (batch === undefined) {
       return drop("unparseable", 400)
     }
-    const rebuilt = rebuiltBatch(batch)
+    const rebuilt = rebuiltBatch(batch, version)
     if (rebuilt !== undefined) {
       await forwardBestEffort(`${collectorUrl}/${encodeURIComponent(appKey)}`, rebuilt)
     }

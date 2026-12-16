@@ -59,6 +59,7 @@ function handler(options: { appKey?: string } = {}) {
     appKey: "appKey" in options
       ? options.appKey
       : APP_KEY,
+    version: "1.2.3",
     now: () => now,
   })
 }
@@ -123,7 +124,7 @@ function batch(overrides: Record<string, unknown> = {}) {
           { name: "x", version: "1" },
         ],
       },
-      app: { name: "laneway-ui", version: "1.2.3", environment: "production" },
+      app: { name: "laneway-ui", version: "9.9.9-from-the-browser", environment: "production" },
       session: {
         id: "s3ssion1d",
         attributes: { isSampled: "true" },
@@ -260,6 +261,23 @@ describe("a batch the route forwards", () => {
           },
         },
       ],
+    })
+  })
+
+  it("names the release from the server, never the browser", async () => {
+    await browserErrorsHandler({ collectorUrl: COLLECTOR, appKey: APP_KEY, version: undefined })(post(batch()))
+
+    expect(forwarded().body).toMatchObject({
+      meta: {
+        app: { name: "laneway-ui", environment: "production" },
+      },
+    })
+    expect(forwarded().body).not.toMatchObject({
+      meta: {
+        app: {
+          version: expect.anything() as unknown,
+        },
+      },
     })
   })
 

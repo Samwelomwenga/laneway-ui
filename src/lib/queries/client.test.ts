@@ -4,7 +4,14 @@ import { toastManager } from "@/components/ui/toast"
 import { ApiError, NetworkError, SessionEndedError } from "@/lib/api/errors"
 import { sessionStarted } from "@/lib/auth/session-ended"
 import { getQueryClient, setQueryRouter } from "@/lib/queries/client"
+import { reportError } from "@/lib/telemetry/browser-report"
 import { memoryStorage } from "@/test/storage"
+
+vi.mock("@/lib/telemetry/browser-report", () => ({
+  reportError: vi.fn(),
+}))
+
+const API_TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736"
 
 const router = {
   replace: vi.fn<(href: string) => void>(),
@@ -13,7 +20,7 @@ const router = {
 const queryClient = getQueryClient()
 const addToast = vi.spyOn(toastManager, "add")
 
-function apiError(status: number) {
+function apiError(status: number, traceId: string | null = null) {
   return new ApiError({
     status,
     message: "From the API",
@@ -22,7 +29,7 @@ function apiError(status: number) {
           { field: "newPassword", code: "tooShort", message: "Short" },
         ]
       : [],
-    traceId: null,
+    traceId,
     retryAfterSeconds: null,
   })
 }
@@ -61,6 +68,7 @@ afterEach(() => {
   queryClient.clear()
   addToast.mockReset()
   router.replace.mockReset()
+  vi.mocked(reportError).mockReset()
 })
 
 describe("the ended handler", () => {
@@ -198,5 +206,50 @@ describe("toasts", () => {
     })
 
     expect(addToast).not.toHaveBeenCalled()
+  })
+})
+
+describe("error reports", () => {
+  it("reports a query's 5xx once, after its retry", async () => {
+    const error = apiError(503, API_TRACE_ID)
+    const queryFn = vi.fn(async () => Promise.reject(error))
+
+    await runQuery(queryFn)
+
+    expect(queryFn).toHaveBeenCalledTimes(2)
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(error, { source: "api", status: "503", apiTraceId: API_TRACE_ID })
+  })
+
+  it("reports a mutation's 5xx, with no trace id when the API sent none", async () => {
+    const error = apiError(500)
+
+    await runMutation({
+      mutationFn: async () => Promise.reject(error),
+    })
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(error, { source: "api", status: "500" })
+  })
+
+  it.each([
+    [
+      "a 4xx",
+      apiError(409, API_TRACE_ID),
+    ],
+    [
+      "a NetworkError",
+      new NetworkError(new TypeError("x")),
+    ],
+    [
+      "a SessionEndedError",
+      new SessionEndedError(),
+    ],
+  ])("never reports %s", async (_, error) => {
+    await runQuery(async () => Promise.reject(error), "unreported")
+    await runMutation({
+      mutationFn: async () => Promise.reject(error),
+      meta: { endsSession: true },
+    })
+
+    expect(reportError).not.toHaveBeenCalled()
   })
 })

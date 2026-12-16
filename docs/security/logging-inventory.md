@@ -18,7 +18,7 @@ Production ships to the `lanewayapi` Grafana Cloud stack, the one laneway-api us
 
 - The UI has its own token, `laneway-ui-prd`, under the access policy `laneway-ui-otlp`. It holds `logs:write`, `traces:write`, and `metrics:write` only. Revoking it leaves laneway-api's telemetry running. [The Grafana runbook](../runbooks/grafana.md) has the steps.
 - Doppler project `laneway-ui`, config `prd`, holds the OTLP endpoint, the token header, and the Faro app key and collector URL. The `ci` config holds none of them.
-- The resource carries `service.name=laneway-ui`, `deployment.environment.name=production`, and `service.version` from the `VERSION` build arg, plus the SDK's own `telemetry.sdk.*` attributes. Only the env resource detector runs, so no host, process, or OS attribute ships.
+- The resource carries `service.name=laneway-ui`, `deployment.environment.name=production`, and `service.version` from the `VERSION` variable, plus the SDK's own `telemetry.sdk.*` attributes. Only the env resource detector runs, so no host, process, or OS attribute ships.
 - Locally, run laneway-api's Aspire Dashboard with `-p 127.0.0.1:4318:18890` and set `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`, `OTEL_SERVICE_NAME=laneway-ui`, and `OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=local`.
 - A rejected export is silent. `NodeSDK` creates no diagnostic logger unless `OTEL_LOG_LEVEL` is set.
 - On `SIGTERM`, Next exits without flushing the SDK. A deploy can lose up to one batch.
@@ -90,7 +90,7 @@ The Faro SDK runs `ErrorsInstrumentation` and `SessionInstrumentation` only. It 
 | Field                                       | Kept as                                                                         |
 | ------------------------------------------- | ------------------------------------------------------------------------------- |
 | `meta.app.name`                             | a short name                                                                    |
-| `meta.app.version`                          | a short version                                                                 |
+| `meta.app.version`                          | the server's `VERSION`, never the browser's                                     |
 | `meta.app.environment`                      | a short name                                                                    |
 | `meta.sdk.name`                             | a short name                                                                    |
 | `meta.sdk.version`                          | a short version                                                                 |
@@ -109,6 +109,8 @@ The Faro SDK runs `ErrorsInstrumentation` and `SessionInstrumentation` only. It 
 | `exceptions[].context.status`               | laneway-api's 5xx status                                                        |
 
 Frames from any other file are dropped, and an exception left with no frame is dropped too. That stops browser extensions from reporting through the route. The route forwards neither the user agent nor the client IP.
+
+`pnpm build` moves the browser source maps out of `.next/static`, so the app never serves them, and nothing uploads them to Grafana. `main.yml` keeps each commit's maps as the `source-maps-<sha>` artifact, and `pnpm resolve-frame` turns a reported frame back into a source line.
 
 ### Why the route rebuilds batches and rate-limits
 
