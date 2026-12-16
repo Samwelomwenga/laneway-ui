@@ -5,6 +5,7 @@ import { apiErrorCopy } from "@/hooks/use-api-error"
 import { ApiError, NetworkError, SessionEndedError } from "@/lib/api/errors"
 import { handleSessionEnded } from "@/lib/auth/session-ended"
 import { activityKeys, boardAbilityKeys, workspaceAbilityKeys } from "@/lib/queries/keys"
+import { reportError } from "@/lib/telemetry/browser-report"
 
 type Router = { replace: (href: string) => void }
 
@@ -20,6 +21,16 @@ export function setQueryRouter(next: Router): void {
 
 function isRetryable(error: Error): boolean {
   return error instanceof NetworkError || (error instanceof ApiError && error.status >= 500)
+}
+
+function reportServerFault(error: Error): void {
+  if (error instanceof ApiError && error.status >= 500) {
+    reportError(error, {
+      source: "api",
+      status: String(error.status),
+      apiTraceId: error.traceId ?? undefined,
+    })
+  }
 }
 
 function shouldToastError(error: Error): boolean {
@@ -39,6 +50,7 @@ function makeQueryClient(): QueryClient {
   const client: QueryClient = new QueryClient({
     queryCache: new QueryCache({
       onError: (error) => {
+        reportServerFault(error)
         if (error instanceof SessionEndedError) {
           leaveForSignIn(undefined)
         }
@@ -56,6 +68,7 @@ function makeQueryClient(): QueryClient {
         }
       },
       onError: (error, variables, _context, mutation) => {
+        reportServerFault(error)
         const meta = mutation.meta
         if (error instanceof ApiError && error.status === 403) {
           void client.invalidateQueries({ queryKey: boardAbilityKeys.root })

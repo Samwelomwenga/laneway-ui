@@ -46,6 +46,7 @@ describe("proxy matcher", () => {
 
   it.each([
     "/api/health",
+    "/api/browser-errors",
     "/api/v1/auth/username-available",
     "/api/v2/sessions",
     "/_next/static/chunks/main.js",
