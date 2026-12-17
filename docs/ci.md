@@ -62,7 +62,7 @@ Builds the UI's container image and scans it with Trivy. It skips on docs-only P
 
 The `Image build` job in `ci.yml` has no steps of its own. It calls `.github/workflows/image.yml` with push and attest off, so nothing leaves the runner. `image.yml` declares no permissions, and its job takes what the caller grants. `Image build` grants `contents: read` and `security-events: write`. A `packages: write` in `image.yml` would make every PR grant it, and a fork PR can't.
 
-The workflow builds the `Dockerfile` for `linux/arm64`, the production VM's platform, on a native arm64 runner. Buildx caches the build stage's layers in the Actions cache. The `version` input becomes the build arg `NEXT_DEPLOYMENT_ID`. A PR passes `sha-<short>`, which the `changes` job works out from the PR's head commit.
+The workflow builds the `Dockerfile` for `linux/arm64`, the production VM's platform, on a native arm64 runner. Buildx caches the build stage's layers in the Actions cache. The `version` input becomes the build arg `NEXT_DEPLOYMENT_ID`, with each dot turned into a hyphen. Next allows only letters, digits, hyphens and underscores in a deployment id, so `0.1.0` builds as `0-1-0`. A PR passes `sha-<short>`, which the `changes` job works out from the PR's head commit.
 
 Trivy then scans the image twice, for vulnerabilities and secrets:
 
@@ -192,7 +192,7 @@ git push origin v0.1.0
 The workflow has five jobs.
 
 1. `Guards` fails unless the tag is exactly `vX.Y.Z`, `git merge-base --is-ancestor` finds the commit on `main`, and a `main.yml` run on that commit concluded `success`. It never waits. A missing, running or red run fails the release at once. `main.yml` runs no tests, but the `main` ruleset requires `CI` on every PR, so every commit on `main` already passed the suite.
-2. `Image` calls [image.yml](#image-build--build-and-scan) with push and attest on, and the version without its `v`. The image gets the same build and Trivy gate as on a PR, with the version as `NEXT_DEPLOYMENT_ID`. Then it goes to `ghcr.io/samwelomwenga/laneway-ui` as `0.1.0` and `sha-<short>`, never `latest`. `actions/attest` writes SLSA provenance for the pushed digest, and a second call attaches a CycloneDX SBOM that Trivy makes from the same image. A pushed build skips the Actions cache, so no layer a PR saved ends up in a published image.
+2. `Image` calls [image.yml](#image-build--build-and-scan) with push and attest on, and the version without its `v`. The image gets the same build and Trivy gate as on a PR, with the version as `NEXT_DEPLOYMENT_ID`, dots as hyphens. Then it goes to `ghcr.io/samwelomwenga/laneway-ui` as `0.1.0` and `sha-<short>`, never `latest`. `actions/attest` writes SLSA provenance for the pushed digest, and a second call attaches a CycloneDX SBOM that Trivy makes from the same image. A pushed build skips the Actions cache, so no layer a PR saved ends up in a published image.
 3. `GitHub release` creates a release on the tag with GitHub's generated notes. The body names the image as `ghcr.io/samwelomwenga/laneway-ui@sha256:...`. The deploy and the rescan read that digest from the release body and nothing else.
 4. `Deploy` calls [deploy.yml](#deployyml) with the tag.
 5. `notify` sends `Laneway UI release failed` to Telegram when any job before `Deploy` fails. A failed deploy sends its own alert.
