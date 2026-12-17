@@ -1,6 +1,6 @@
 # Repo setup
 
-Branch protection and repo settings live in GitHub, not in the code. `docs/rulesets/` holds GitHub's export of both rulesets, so a ruleset change shows up as a diff in a PR. The settings below have no file, and Doppler holds the secrets, so this page is their only record. If you change one by hand, change it here too.
+Branch protection and repo settings live in GitHub, not in the code. `docs/rulesets/` holds GitHub's export of the three rulesets, so a ruleset change shows up as a diff in a PR. The settings below have no file, and Doppler holds the secrets, so this page is their only record. If you change one by hand, change it here too.
 
 [docs/ci.md](../ci.md) explains each check and how to fix it when it goes red.
 
@@ -54,7 +54,7 @@ A rotated bot token goes in both Doppler projects.
 
 ## Rulesets
 
-Settings, Rules, Rulesets, New ruleset, Import a ruleset. Import `docs/rulesets/main.json`, then `docs/rulesets/main-merge-lock.json`. The files are the rules. This page keeps only the reasons for what they leave out.
+Settings, Rules, Rulesets, New ruleset, Import a ruleset. Import `docs/rulesets/main.json`, then `docs/rulesets/main-merge-lock.json`, then `docs/rulesets/release-tags.json`. The files are the rules. This page keeps only the reasons for what they leave out.
 
 - No "Require signed commits". It checks every commit on the PR branch, so one unsigned commit blocks the merge. GitHub signs each squash commit it makes, and `main-merge-lock` makes a squash merge the only way into `main`. So `main` ends up signed without the rule.
 - No "Require code quality results". GitHub Code Quality is a paid product. With nothing reporting to it, the rule would block every PR.
@@ -63,16 +63,61 @@ Settings, Rules, Rulesets, New ruleset, Import a ruleset. Import `docs/rulesets/
 
 `main-merge-lock` restricts updates, which alone would stop every merge. So it lets the Repository admin role through, in pull requests only mode. Rulesets stack, so that PR still passes everything in `main`.
 
+`release-tags` guards `refs/tags/v*`. Pushing one releases and deploys, as [release.yml](../ci.md#releaseyml) says. It restricts creating, updating, deleting and force-pushing a tag, and lets the Repository admin role through in always mode. Tags don't go through PRs, so pull requests only mode would block the admin too. A tag is never moved or reused, so the bypass is for creating tags. Create it before the first tag. To check it, have a collaborator without admin rights push a `v*` tag. GitHub must refuse it.
+
 In an emergency, the owner turns a ruleset off by hand, then back on. Nobody pushes straight to `main`.
+
+## The `production` environment
+
+[deploy.yml](../ci.md#deployyml) runs in the `production` environment. The Tailscale credential trusts only this environment's jobs, so the branch limit is what keeps a branch's workflow off the VM. It has no reviewer, the same as laneway-api's.
+
+```sh
+repo=Samwelomwenga/laneway-ui
+gh api -X PUT "repos/$repo/environments/production" \
+  --input - <<< '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}'
+gh api -X POST "repos/$repo/environments/production/deployment-branch-policies" -f name=main -f type=branch
+gh api -X POST "repos/$repo/environments/production/deployment-branch-policies" -f name='v*' -f type=tag
+```
+
+Its three variables come from the next section. None is secret. They go on the environment, not the repo, so no job outside `production` reads them.
+
+```sh
+gh variable set TS_DEPLOY_CLIENT_ID --env production --body '<client ID>'
+gh variable set TS_DEPLOY_AUDIENCE --env production --body '<audience>'
+gh variable set VM_TAILNET_IP --env production --body '<the VM's tailnet IP>'
+```
+
+`VM_TAILNET_IP` is the VM's `100.x` address in the Tailscale admin console. A VM replace keeps it, because the node swap reuses the node. If it ever changes, update the variable here and in laneway-api.
+
+## The deploy's Tailscale credential
+
+The deploy job joins the tailnet as an ephemeral `tag:ci` node through workload identity federation. GitHub's OIDC token proves which job is asking, so no secret is stored anywhere. The UI has its own credential, so a leak in laneway-api can't open the UI's deploys, or the other way round. laneway-api's `docs/runbooks/tailscale.md` holds the tailnet policy. It already lets any `tag:ci` node reach the VM on port 22 as `deploy`, so the UI needs no policy change.
+
+1. In the Tailscale admin console, open Settings, then Trust credentials. Create a workload identity credential named `laneway-ui-deploy`, with GitHub as the issuer.
+2. Set the subject to `repo:Samwelomwenga@88501310/laneway-ui@1452839630:environment:production`. The repo uses GitHub's immutable subjects, so the owner and repo carry their IDs. `gh api repos/Samwelomwenga/laneway-ui/actions/oidc/customization/sub` prints the prefix. Without the IDs, the token exchange answers 403.
+3. Give it the `auth_keys` scope with write access, and add `tag:ci` as its only tag.
+4. Copy the client ID and the audience it shows into `TS_DEPLOY_CLIENT_ID` and `TS_DEPLOY_AUDIENCE` on the `production` environment.
+
+The VM side, the `deploy` user's sudoers line for `/usr/local/bin/laneway-ui-deploy`, lives in laneway-api's `terraform/vm`.
+
+## GHCR package
+
+The first release creates the `laneway-ui` package on GHCR, linked to this repo. GitHub may create it private. The VM and the weekly rescan pull it without a token, so it must be public. Until it is, the first release's deploy fails at the pull, which [release.yml](../ci.md#releaseyml) expects.
+
+1. After the first release, open the repo's Packages, `laneway-ui`, Package settings.
+2. Under Danger Zone, change the visibility to public.
+3. Run `docker pull ghcr.io/samwelomwenga/laneway-ui@sha256:<digest>` while logged out of GHCR, with the digest from the release body. It must succeed.
+
+GitHub can't make a public package private again.
 
 ## Ruleset drift
 
-A ruleset change made in the UI doesn't touch the files. Export it and commit it in the same sitting. To check both files against GitHub:
+A ruleset change made in the UI doesn't touch the files. Export it and commit it in the same sitting. To check the files against GitHub:
 
 ```bash
 repo=Samwelomwenga/laneway-ui
 strip='del(.id, .node_id, ._links, .created_at, .updated_at, .current_user_can_bypass) | .rules |= sort_by(.type)'
-for name in main main-merge-lock; do
+for name in main main-merge-lock release-tags; do
   id=$(gh api "repos/$repo/rulesets" --jq ".[] | select(.name == \"$name\") | .id")
   diff <(jq -S "$strip" "docs/rulesets/$name.json") \
     <(gh api "repos/$repo/rulesets/$id" | jq -S "$strip") \
@@ -80,7 +125,7 @@ for name in main main-merge-lock; do
 done
 ```
 
-Two "matches" lines and nothing else means the files match. Any diff is drift. Replace the file with GitHub's export, from the ruleset's Export button, and commit it.
+Three "matches" lines and nothing else means the files match. Any diff is drift. Replace the file with GitHub's export, from the ruleset's Export button, and commit it.
 
 ## Rollout
 

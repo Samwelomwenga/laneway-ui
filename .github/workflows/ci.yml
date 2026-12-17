@@ -23,6 +23,7 @@ jobs:
       pull-requests: read
     outputs:
       code: ${{ steps.filter.outputs.code }}
+      deployment-id: ${{ steps.deployment.outputs.id }}
     steps:
       - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
@@ -41,6 +42,11 @@ jobs:
               - '!.agents/**'
               - '!.claude/**'
               - '!skills-lock.json'
+      - name: Deployment ID
+        id: deployment
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: echo "id=sha-${HEAD_SHA::7}" >> "$GITHUB_OUTPUT"
 
   lint:
     name: Lint
@@ -147,8 +153,6 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-nextjs-${{ hashFiles('pnpm-lock.yaml') }}-
       - run: pnpm build
-        env:
-          LANEWAY_STORAGE_ORIGIN: http://127.0.0.1:54321
 
   unit:
     name: Unit
@@ -235,6 +239,19 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+  image:
+    name: Image build
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    permissions:
+      contents: read
+      security-events: write
+    uses: $/.github/workflows/image.yml
+    with:
+      push: false
+      attest: false
+      version: ${{ needs.changes.outputs.deployment-id }}
 
   clean-tree:
     name: Clean tree
@@ -423,7 +440,7 @@ jobs:
 
   ci:
     name: CI
-    needs: [changes, lint, typecheck, knip, build, unit, e2e, clean-tree, secret-scan, codeql, zizmor, audit, dependency-review]
+    needs: [changes, lint, typecheck, knip, build, unit, e2e, image, clean-tree, secret-scan, codeql, zizmor, audit, dependency-review]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -435,10 +452,10 @@ jobs:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           jobs: ${{ toJSON(needs) }}
-          allowed-skips: ${{ needs.changes.outputs.code == 'false' && 'typecheck,knip,build,unit,e2e,clean-tree,audit,dependency-review' || '' }}
+          allowed-skips: ${{ needs.changes.outputs.code == 'false' && 'typecheck,knip,build,unit,e2e,image,clean-tree,audit,dependency-review' || '' }}
 
   notify:
-    needs: [changes, lint, typecheck, knip, build, unit, e2e, clean-tree, secret-scan, codeql, zizmor, audit, dependency-review]
+    needs: [changes, lint, typecheck, knip, build, unit, e2e, image, clean-tree, secret-scan, codeql, zizmor, audit, dependency-review]
     if: failure() && github.event.pull_request.head.repo.fork != true
     permissions: {}
     uses: $/.github/workflows/telegram-alert.yml
