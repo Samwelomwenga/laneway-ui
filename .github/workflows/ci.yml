@@ -147,8 +147,6 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-nextjs-${{ hashFiles('pnpm-lock.yaml') }}-
       - run: pnpm build
-        env:
-          LANEWAY_STORAGE_ORIGIN: http://127.0.0.1:54321
 
   unit:
     name: Unit

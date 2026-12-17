@@ -6,6 +6,9 @@ import { config, proxy } from "@/proxy"
 
 const REFRESH = "__Host-Http-lnw_refresh"
 
+const csp = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://storage.laneway.test; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+const devCsp = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://storage.laneway.test; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+
 const fetchMock = vi.fn<typeof fetch>()
 
 function expectUntouched(response: NextResponse) {
@@ -15,12 +18,18 @@ function expectUntouched(response: NextResponse) {
 
 beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock)
+  vi.stubEnv("LANEWAY_STORAGE_ORIGIN", "https://storage.laneway.test")
 })
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
   fetchMock.mockReset()
 })
+
+function cspFor(path: string, cookies: Record<string, string> = {}) {
+  return proxy(request(path, cookies)).headers.get("content-security-policy")
+}
 
 function request(path: string, cookies: Record<string, string> = {}, headers: Record<string, string> = {}, method = "GET") {
   const cookie = Object.entries(cookies).map(([name, value]) => `${name}=${value}`).join("; ")
@@ -129,5 +138,50 @@ describe("proxy signed-in redirect", () => {
     const response = proxy(request("/forgot-password", signedIn))
 
     expect(getRedirectUrl(response)).toBeNull()
+  })
+})
+
+describe("proxy content security policy", () => {
+  beforeEach(() => {
+    vi.stubEnv("NODE_ENV", "production")
+  })
+
+  it("sends the CSP on a pass-through response", () => {
+    expect(cspFor("/sign-up")).toBe(csp)
+  })
+
+  it("sends the CSP on the redirect to sign-in", () => {
+    expect(cspFor("/settings")).toBe(csp)
+  })
+
+  it("sends the CSP on the signed-in redirect away from sign-in", () => {
+    expect(cspFor("/sign-in", { [REFRESH]: "rt-live" })).toBe(csp)
+  })
+
+  it("names whatever storage origin the server started with", () => {
+    vi.stubEnv("LANEWAY_STORAGE_ORIGIN", "https://storage.other.test")
+
+    expect(cspFor("/sign-up")).toContain("img-src 'self' data: blob: https://storage.other.test;")
+  })
+
+  it("keeps upgrade-insecure-requests off when storage answers on plain http", () => {
+    vi.stubEnv("LANEWAY_STORAGE_ORIGIN", "http://127.0.0.1:54421")
+
+    const policy = cspFor("/sign-up")
+
+    expect(policy).toContain("img-src 'self' data: blob: http://127.0.0.1:54421;")
+    expect(policy).not.toContain("upgrade-insecure-requests")
+  })
+
+  it("allows unsafe-eval in development for React's dev tooling", () => {
+    vi.stubEnv("NODE_ENV", "development")
+
+    expect(cspFor("/sign-up")).toBe(devCsp)
+  })
+
+  it("throws without LANEWAY_STORAGE_ORIGIN", () => {
+    vi.stubEnv("LANEWAY_STORAGE_ORIGIN", undefined)
+
+    expect(() => cspFor("/sign-up")).toThrow("LANEWAY_STORAGE_ORIGIN")
   })
 })

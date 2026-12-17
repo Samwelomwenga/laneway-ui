@@ -3,12 +3,13 @@ import { NextResponse } from "next/server"
 import { REFRESH_COOKIE } from "@/lib/api/cookie-names"
 import { isPublicPath } from "@/lib/auth/public-paths"
 import { safeReturnTo } from "@/lib/auth/return-to"
+import { contentSecurityPolicy } from "@/lib/content-security-policy"
 
 const SIGN_IN_PATH = "/sign-in"
 
 const SIGNED_OUT_ONLY_PATHS: ReadonlySet<string> = new Set([SIGN_IN_PATH, "/sign-up"])
 
-export function proxy(request: NextRequest): NextResponse {
+function route(request: NextRequest): NextResponse {
   const { pathname, search } = request.nextUrl
   const hasRefreshCookie = (request.cookies.get(REFRESH_COOKIE)?.value ?? "") !== ""
 
@@ -24,6 +25,14 @@ export function proxy(request: NextRequest): NextResponse {
   }
 
   return NextResponse.next()
+}
+
+export function proxy(request: NextRequest): NextResponse {
+  const response = route(request)
+  // `next build` bakes `headers()` into the routes manifest, so a CSP there would pin the build's storage
+  // origin. The proxy reads it from the running server's environment instead.
+  response.headers.set("Content-Security-Policy", contentSecurityPolicy())
+  return response
 }
 
 export const config = {

@@ -1,13 +1,7 @@
 import { getRewrittenUrl, isRewrite, unstable_getResponseFromNextConfig } from "next/experimental/testing/server"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-
-const csp = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://storage.laneway.test; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
-const devCsp = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://storage.laneway.test; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
-
-const storageOrigin = "https://storage.laneway.test"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 const securityHeaders = {
-  "content-security-policy": csp,
   "x-content-type-options": "nosniff",
   "x-frame-options": "DENY",
   "referrer-policy": "same-origin",
@@ -32,10 +26,6 @@ async function headersFor(path: string) {
   return Object.fromEntries((await responseFor(path)).headers)
 }
 
-beforeEach(() => {
-  vi.stubEnv("LANEWAY_STORAGE_ORIGIN", storageOrigin)
-})
-
 afterEach(() => {
   vi.unstubAllEnvs()
   vi.resetModules()
@@ -58,33 +48,11 @@ describe("security headers", () => {
     }
   })
 
-  it("keeps unsafe-eval out of production", async () => {
-    vi.stubEnv("NODE_ENV", "production")
-
-    expect((await headersFor("/"))["content-security-policy"]).not.toContain("'unsafe-eval'")
-  })
-
-  it("refuses to build without LANEWAY_STORAGE_ORIGIN", async () => {
+  it("leaves the CSP to the proxy, even without LANEWAY_STORAGE_ORIGIN", async () => {
     vi.stubEnv("NODE_ENV", "production")
     vi.stubEnv("LANEWAY_STORAGE_ORIGIN", undefined)
 
-    await expect(headersFor("/")).rejects.toThrow("LANEWAY_STORAGE_ORIGIN")
-  })
-
-  it("keeps upgrade-insecure-requests off when storage answers on plain http", async () => {
-    vi.stubEnv("NODE_ENV", "production")
-    vi.stubEnv("LANEWAY_STORAGE_ORIGIN", "http://127.0.0.1:54421")
-
-    const policy = (await headersFor("/"))["content-security-policy"]
-
-    expect(policy).toContain("img-src 'self' data: blob: http://127.0.0.1:54421;")
-    expect(policy).not.toContain("upgrade-insecure-requests")
-  })
-
-  it("allows unsafe-eval in development for React's dev tooling", async () => {
-    vi.stubEnv("NODE_ENV", "development")
-
-    expect((await headersFor("/"))["content-security-policy"]).toBe(devCsp)
+    expect(await headersFor("/")).not.toHaveProperty("content-security-policy")
   })
 })
 
