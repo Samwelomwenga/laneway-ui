@@ -7,6 +7,7 @@ const nextConfig: NextConfig = {
   output: "standalone",
   partialPrefetching: true,
   poweredByHeader: false,
+  productionBrowserSourceMaps: true,
   reactCompiler: true,
   async rewrites() {
     // In production the Cloudflare tunnel sends `/api/v1/*` to laneway-api, and this rewrite does the

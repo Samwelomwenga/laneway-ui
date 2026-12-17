@@ -4,6 +4,8 @@ import { REFRESH_COOKIE } from "@/lib/api/cookie-names"
 import { isPublicPath } from "@/lib/auth/public-paths"
 import { safeReturnTo } from "@/lib/auth/return-to"
 import { contentSecurityPolicy } from "@/lib/content-security-policy"
+import { routePattern } from "@/lib/telemetry/route-pattern"
+import { logServerError, standardMethod } from "@/lib/telemetry/server-log"
 
 const SIGN_IN_PATH = "/sign-in"
 
@@ -27,15 +29,25 @@ function route(request: NextRequest): NextResponse {
   return NextResponse.next()
 }
 
+/** `onRequestError` never sees a throw here, so the proxy logs its own. */
 export function proxy(request: NextRequest): NextResponse {
-  const response = route(request)
-  // `next build` bakes `headers()` into the routes manifest, so a CSP there would pin the build's storage
-  // origin. The proxy reads it from the running server's environment instead.
-  response.headers.set("Content-Security-Policy", contentSecurityPolicy())
-  return response
+  try {
+    const response = route(request)
+    // `next build` bakes `headers()` into the routes manifest, so a CSP there would pin the build's storage
+    // origin. The proxy reads it from the running server's environment instead.
+    response.headers.set("Content-Security-Policy", contentSecurityPolicy())
+    return response
+  }
+  catch (error) {
+    logServerError("ProxyFailed", error, {
+      method: standardMethod(request.method),
+      route: routePattern(request.nextUrl.pathname),
+    })
+    throw error
+  }
 }
 
 export const config = {
   // A path with a dot counts as a static file, so no page path may contain one.
-  matcher: ["/((?!_next/|api/health$|api/v[0-9]+/|.*\\.[^/]+$).*)"],
+  matcher: ["/((?!_next/|api/health$|api/browser-errors$|api/v[0-9]+/|.*\\.[^/]+$).*)"],
 }

@@ -172,7 +172,7 @@ To fix a red run, or a missing-secrets warning, check the Doppler syncs for `TEL
 
 ## `main.yml`
 
-Runs on every push to `main`. `CodeQL` sets the baseline that PRs compare against, with the same category as the PR job. `Warm cache` runs `pnpm install` and `pnpm build` to save the pnpm store and `.next/cache` where PRs can read them. A failure sends a Telegram alert. No other check reruns here.
+Runs on every push to `main`. `CodeQL` sets the baseline that PRs compare against, with the same category as the PR job. `Warm cache` runs `pnpm install` and `pnpm build` to save the pnpm store and `.next/cache` where PRs can read them. It also uploads the build's browser source maps as `source-maps-<sha>`, kept 90 days, for `pnpm resolve-frame`. The build moves them out of `.next/static`, so the app never serves them. A failure sends a Telegram alert. No other check reruns here.
 
 [release.yml](#releaseyml) refuses a commit whose `main.yml` run isn't green. To release a commit whose run was cancelled, rerun that run from the Actions tab first.
 
