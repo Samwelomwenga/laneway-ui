@@ -1,0 +1,14 @@
+.git
+.next
+node_modules
+.scratch
+.claude
+.agents
+.qodo
+.vscode
+coverage
+playwright-report
+test-results
+**/.env*
+*.tsbuildinfo
+.mcp.json

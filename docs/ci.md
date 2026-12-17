@@ -56,6 +56,40 @@ To move to a newer API, take the digest from that laneway-api release's notes. P
 
 `playwright install --with-deps` installs Chromium's system libraries with apt. Ubuntu's arm64 mirrors serve over plain HTTP, so this job allows `ports.ubuntu.com:80` and `azure.ports.ubuntu.com:80`. apt checks the package signatures. They are the only port-80 hosts in `ci.yml`.
 
+## `Image build / Build and scan`
+
+Builds the UI's container image and scans it with Trivy. It skips on docs-only PRs. GitHub names a check from a reusable workflow `<caller job> / <called job>`, so it reports as `Image build / Build and scan`.
+
+The `Image build` job in `ci.yml` has no steps of its own. It calls `.github/workflows/image.yml` with push and attest off, so nothing leaves the runner. `image.yml` declares no permissions, and its job takes what the caller grants. `Image build` grants `contents: read` and `security-events: write`. A `packages: write` in `image.yml` would make every PR grant it, and a fork PR can't.
+
+The workflow builds the `Dockerfile` for `linux/arm64`, the production VM's platform, on a native arm64 runner. Buildx caches the build stage's layers in the Actions cache. The `version` input becomes the build arg `NEXT_DEPLOYMENT_ID`. A PR passes `sha-<short>`, which the `changes` job works out from the PR's head commit.
+
+Trivy then scans the image twice, for vulnerabilities and secrets:
+
+- The first run sends every high or critical finding to code scanning under `trivy-image`. It never fails.
+- The second run is the gate. It fails on a high or critical finding that has a fix. A finding with no fix doesn't block, because nothing in this repo can fix it, but it still shows in code scanning.
+
+Read the findings in the PR's annotations or the Security tab. The log shows only the gate's result and the digest.
+
+The job runs harden-runner in `audit` mode, not `block`. The Docker build reaches the npm registry and Google Fonts, Trivy downloads its database, and the list of hosts behind them moves.
+
+To run it locally:
+
+```sh
+docker build --build-arg NEXT_DEPLOYMENT_ID=sha-local -t laneway-ui:scan .
+docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy image --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed laneway-ui:scan
+```
+
+To fix a red run:
+
+- The build failed. The log names the Dockerfile step. A failed `pnpm build` fails the same way `Build` does.
+- A vulnerable npm package in the app. Bump it, the same way as for `Audit`.
+- A vulnerable Debian package. The runtime stage runs `apt-get upgrade`, because the Node image ships Debian packages that already have fixes. The build never caches the runtime stage, so a rerun picks up a fix once Debian publishes it.
+- A vulnerable Node binary in the base image. Dependabot bumps the digest each Monday. It sends no security updates for Docker images, so for an urgent fix, look up the new digest with `docker buildx imagetools inspect node:26-bookworm-slim` and edit the `base` stage's `FROM` line.
+- A secret in the image. Treat it like a gitleaks finding in `Secret scan`. Rotate it, and check that `.dockerignore` keeps the file out of the build context.
+
+The repo has no `.trivyignore`. A fixable finding gets fixed.
+
 ## `Clean tree`
 
 Runs `pnpm install` and `next typegen`, then fails if `git status --porcelain` prints anything, untracked files included. On failure it prints the status and diff.
@@ -142,9 +176,9 @@ Runs on every push to `main`. `CodeQL` sets the baseline that PRs compare agains
 
 ## Dependabot
 
-`.github/dependabot.yml` opens weekly update PRs on Monday for npm packages and actions, after a 7-day cooldown. It groups updates: `actions`, `next`, `react`, `tailwind`, and `dev-tooling` for the minor and patch updates of every other dev dependency. Majors outside a group get a PR each. Majors of `@types/node` and `typescript` are ignored.
+`.github/dependabot.yml` opens weekly update PRs on Monday for npm packages, actions and the Node base image in the `Dockerfile`, after a 7-day cooldown. It groups updates: `actions`, `next`, `react`, `tailwind`, and `dev-tooling` for the minor and patch updates of every other dev dependency. Majors outside a group get a PR each. Majors of `@types/node` and `typescript` are ignored.
 
-Nothing auto-merges. pnpm and Node upgrades stay manual.
+Nothing auto-merges. pnpm upgrades and Node majors stay manual. The `docker` entry moves the base image digest within `node:26-bookworm-slim` and ignores Node majors.
 
 A Dependabot PR can fail `Clean tree` when its install prunes a stale exclude entry. Fix it like any other `Clean tree` failure.
 
@@ -152,17 +186,17 @@ A Dependabot PR can fail `Clean tree` when its install prunes a stale exclude en
 
 `pre-push` runs `pnpm lint`, `pnpm typecheck` and `pnpm knip`, the tracked-`.env` check, and gitleaks over `origin/main..HEAD`. When gitleaks isn't installed it prints a warning and skips the scan. Install it with `brew install gitleaks` or `dnf install gitleaks`, or download it from https://github.com/gitleaks/gitleaks/releases.
 
-| Check                                                                   | Local                    | CI                             |
-| ----------------------------------------------------------------------- | ------------------------ | ------------------------------ |
-| `Lint`, `Typecheck`, `Knip`                                             | `pre-push`               | yes                            |
-| Tracked `.env` files                                                    | `pre-push`               | `Secret scan`                  |
-| gitleaks                                                                | `pre-push`, if installed | `Secret scan`                  |
-| Commit message                                                          | `commit-msg`             | `PR title` checks the PR title |
-| `Build`, `Clean tree`, `CodeQL`, `zizmor`, `Audit`, `Dependency review` | no                       | yes                            |
+| Check                                                                                  | Local                    | CI                             |
+| -------------------------------------------------------------------------------------- | ------------------------ | ------------------------------ |
+| `Lint`, `Typecheck`, `Knip`                                                            | `pre-push`               | yes                            |
+| Tracked `.env` files                                                                   | `pre-push`               | `Secret scan`                  |
+| gitleaks                                                                               | `pre-push`, if installed | `Secret scan`                  |
+| Commit message                                                                         | `commit-msg`             | `PR title` checks the PR title |
+| `Build`, `Image build`, `Clean tree`, `CodeQL`, `zizmor`, `Audit`, `Dependency review` | no                       | yes                            |
 
 ## Runner hardening
 
-Every job starts with `step-security/harden-runner` in `block` mode. Outbound traffic goes only to the hosts in that job's `allowed-endpoints`. A request to any other host fails the step that made it, and harden-runner lists the blocked host in the job summary.
+Every job starts with `step-security/harden-runner` in `block` mode, except `Image build`, which runs it in `audit` mode and only logs its traffic. In `block` mode, outbound traffic goes only to the hosts in that job's `allowed-endpoints`. A request to any other host fails the step that made it, and harden-runner lists the blocked host in the job summary.
 
 To add a host, confirm the step really needs it, then add `host:443` to that job's `allowed-endpoints`. Jobs of the same kind share a list across the workflow files, so change them together. `telemetry.nextjs.org` never goes on a list. `NEXT_TELEMETRY_DISABLED` is set instead.
 

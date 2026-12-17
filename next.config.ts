@@ -4,6 +4,7 @@ import { optionalEnv } from "./src/lib/env"
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  output: "standalone",
   partialPrefetching: true,
   poweredByHeader: false,
   reactCompiler: true,
