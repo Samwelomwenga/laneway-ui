@@ -3,6 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
 import { useEffect } from "react"
+import { cachedUserId } from "@/hooks/use-profile"
 import { subscribeToAuthMessages } from "@/lib/auth/broadcast"
 import { endBrowserSession } from "@/lib/auth/browser-state"
 import { recordLostChanges } from "@/lib/auth/lost-changes"
@@ -22,9 +23,10 @@ export function SessionWatch() {
       location.reload()
       return
     }
+    const ownerId = cachedUserId(queryClient)
     endBrowserSession(message.reason)
     queryClient.clear()
-    recordLostChanges(unsavedNames(), currentPath(), router)
+    recordLostChanges(ownerId, unsavedNames(), currentPath(), router)
   }), [router, queryClient])
 
   return null

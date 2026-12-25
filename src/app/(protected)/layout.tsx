@@ -1,5 +1,6 @@
 import { Suspense } from "react"
 import { CopyJobWatch } from "@/app/(protected)/copy-job-watch"
+import { LostChangesWatch } from "@/app/(protected)/lost-changes-watch"
 import { SessionWatch } from "@/app/(protected)/session-watch"
 import { AppSidebar } from "@/components/app-shell/app-sidebar"
 import { SignedInUserMenu, UserMenuSkeleton } from "@/components/app-shell/user-menu"
@@ -11,6 +12,7 @@ export default function ProtectedLayout({ children }: LayoutProps<"/">) {
   return (
     <>
       <SessionWatch />
+      <LostChangesWatch />
       <Suspense>
         <CopyJobWatch />
       </Suspense>
