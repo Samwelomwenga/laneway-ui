@@ -24,6 +24,7 @@ export function toBoardMembers({ pages }: MemberPages): BoardMember[] {
     username: user.username,
     role: fromWireRole(role),
     ...(isGuest && { guest: true }),
+    ...(user.pendingDeletion && { pendingDeletion: true }),
   })))
 }
 

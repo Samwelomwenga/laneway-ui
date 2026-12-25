@@ -15,6 +15,7 @@ type MemberUser = {
   firstName: string
   lastName: string
   profilePictureUrl: string | null
+  pendingDeletion: boolean
 }
 
 export type BoardMember = {

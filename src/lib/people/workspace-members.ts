@@ -21,6 +21,7 @@ export function toWorkspaceMembers({ pages }: WorkspaceMemberPages): WorkspaceMe
       fullName: fullName(user),
       username: user.username,
       role,
+      ...(user.pendingDeletion && { pendingDeletion: true }),
     }))),
     totalCount: pages[0]?.pagination.totalCount ?? 0,
   }
