@@ -36,7 +36,8 @@ export function subscribeToAuthMessages(onMessage: (message: AuthMessage) => voi
 /**
  * The sign-in page reads this to show a notice in a tab another tab signed out. `ended` wins over a
  * later `signed-out`, because the refresh 401 that ends a session also clears the refresh cookie,
- * and the tab's next refresh then answers `missingRefreshCookie`.
+ * and the tab's next refresh then answers `missingRefreshCookie`. It survives sign-out because the
+ * sign-in page reads it after the session ends, and holds only the reason.
  */
 export function rememberKick(reason: SignOutReason): void {
   if (reason === "signed-out" && sessionStorage.getItem(KICKED_KEY) === "ended") {

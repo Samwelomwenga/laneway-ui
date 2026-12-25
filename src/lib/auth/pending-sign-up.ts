@@ -10,3 +10,7 @@ export function pendingSignUpEmail(): string | null {
     ? null
     : email
 }
+
+export function forgetPendingSignUp(): void {
+  sessionStorage.removeItem(STORAGE_KEY)
+}

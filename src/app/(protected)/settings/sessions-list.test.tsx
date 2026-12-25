@@ -133,6 +133,7 @@ describe("sessionsList leaving this session", () => {
     vi.mocked(listSessions).mockResolvedValue([thisDevice, phone])
     vi.mocked(endSession).mockResolvedValue()
     sessionStorage.setItem("lnw:kicked", "ended")
+    localStorage.setItem("laneway:last-workspace", "workspace-1")
 
     renderList()
     await userEvent.click(await screen.findByRole("button", { name: "Sign out" }))
@@ -140,10 +141,12 @@ describe("sessionsList leaving this session", () => {
     await vi.waitFor(() => expect(router.replace).toHaveBeenCalledWith("/signed-out"))
     expect(endSession).toHaveBeenCalledWith("s-this")
     expect(sessionStorage.getItem("lnw:kicked")).toBeNull()
+    expect(localStorage.getItem("laneway:last-workspace")).toBeNull()
   })
 
-  it("counts a 401 from sign out everywhere as signed out", async () => {
+  it("counts a 401 from sign out everywhere as signed out, and clears this browser", async () => {
     vi.mocked(listSessions).mockResolvedValue([thisDevice])
+    localStorage.setItem("laneway:copy-jobs-seen", "job-1")
     vi.mocked(signOutEverywhere).mockRejectedValue(new ApiError({
       status: 401,
       message: "No",
@@ -158,6 +161,7 @@ describe("sessionsList leaving this session", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Sign out everywhere" }))
 
     await vi.waitFor(() => expect(router.replace).toHaveBeenCalledWith("/signed-out"))
+    expect(localStorage.getItem("laneway:copy-jobs-seen")).toBeNull()
   })
 
   it("keeps the dialog open with the error when sign out everywhere fails", async () => {

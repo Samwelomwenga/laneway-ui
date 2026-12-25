@@ -345,6 +345,17 @@ describe("apiClient 401 path", () => {
     expect(sessionStorage.getItem("lnw:kicked")).toBe(reason)
   })
 
+  it("clears the browser state when a refresh 401 ends the session, and keeps the reason", async () => {
+    localStorage.setItem("laneway:last-workspace", "workspace-1")
+    sessionStorage.setItem("lnw:pending-signup", "sam@laneway.test")
+    replies(expired(), expired())
+
+    await expect(apiClient.get("/profile")).rejects.toMatchObject({ name: "SessionEndedError" })
+    expect(localStorage.getItem("laneway:last-workspace")).toBeNull()
+    expect(sessionStorage.getItem("lnw:pending-signup")).toBeNull()
+    expect(sessionStorage.getItem("lnw:kicked")).toBe("ended")
+  })
+
   it("keeps the ended reason when a later refresh finds the cookie that refresh cleared", async () => {
     const missing = envelope(401, null, [
       { field: null, code: "missingRefreshCookie", message: "No" },

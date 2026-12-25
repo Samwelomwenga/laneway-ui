@@ -17,8 +17,9 @@ import {
   verifyEmail,
 } from "@/lib/api/auth"
 import { listSessions } from "@/lib/api/sessions"
-import { forgetKick, postAuthMessage } from "@/lib/auth/broadcast"
-import { rememberPendingSignUp } from "@/lib/auth/pending-sign-up"
+import { postAuthMessage } from "@/lib/auth/broadcast"
+import { endBrowserSession } from "@/lib/auth/browser-state"
+import { forgetPendingSignUp, rememberPendingSignUp } from "@/lib/auth/pending-sign-up"
 import { profileKeys } from "@/lib/queries/keys"
 import { endedSessions } from "@/lib/sessions"
 
@@ -26,6 +27,7 @@ function useEnterSession(): (path: string) => void {
   const router = useRouter()
   const queryClient = useQueryClient()
   return (path) => {
+    forgetPendingSignUp()
     queryClient.clear()
     postAuthMessage({ type: "signed-in" })
     router.replace(path)
@@ -69,7 +71,7 @@ export function useVerifyEmail() {
 
 async function clearRevokedCookies(): Promise<void> {
   await ignoringEndedSession(signOut).catch(() => undefined)
-  forgetKick()
+  endBrowserSession(null)
 }
 
 function useEndingEverySession<Variables>(send: (variables: Variables) => Promise<void>) {

@@ -132,12 +132,12 @@ export function useCopyJobList() {
   return useQuery(copyJobQueries.list()).data
 }
 
-export function useSeenCopyJobs(userId: string): ReadonlySet<string> {
-  const snapshot = useSyncExternalStore(subscribeSeen, () => seenSnapshot(userId), () => "")
+export function useSeenCopyJobs(): ReadonlySet<string> {
+  const snapshot = useSyncExternalStore(subscribeSeen, seenSnapshot, () => "")
   return idsOf(snapshot)
 }
 
-export function useDismissCopyJob(userId: string) {
+export function useDismissCopyJob() {
   const queryClient = useQueryClient()
   const { queryKey } = copyJobQueries.list()
   return (jobId: string) => {
@@ -152,10 +152,10 @@ export function useDismissCopyJob(userId: string) {
         queryClient.setQueryData(queryKey, jobs => jobs?.filter(job => job.id !== id))
         return { previous }
       },
-      onSuccess: (_data, id) => forgetSeen(userId, id),
+      onSuccess: (_data, id) => forgetSeen(id),
       onError: (error, id, snapshot) => {
         if (isGone(error)) {
-          forgetSeen(userId, id)
+          forgetSeen(id)
           return
         }
         if (snapshot?.previous !== undefined)

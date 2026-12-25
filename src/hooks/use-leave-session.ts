@@ -1,7 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
 import { ApiError, SessionEndedError } from "@/lib/api/errors"
-import { forgetKick, postAuthMessage } from "@/lib/auth/broadcast"
+import { postAuthMessage } from "@/lib/auth/broadcast"
+import { endBrowserSession } from "@/lib/auth/browser-state"
 
 export async function ignoringEndedSession(send: () => Promise<void>): Promise<void> {
   try {
@@ -19,7 +20,7 @@ export function useLeaveSession(): (path: "/signed-out" | "/left") => void {
   const router = useRouter()
   const queryClient = useQueryClient()
   return (path) => {
-    forgetKick()
+    endBrowserSession(null)
     queryClient.clear()
     postAuthMessage({ type: "signed-out", reason: "signed-out" })
     router.replace(path)

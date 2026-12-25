@@ -1,12 +1,13 @@
 import type { ApiFieldError } from "@/types/api/errors"
 import type { PagedResponse, Pagination } from "@/types/api/paging"
 import { ApiError, NetworkError, SessionEndedError } from "@/lib/api/errors"
-import { rememberKick } from "@/lib/auth/broadcast"
+import { endBrowserSession } from "@/lib/auth/browser-state"
 
 const API_V1 = "/api/v1"
 
 const REFRESH_LOCK = "lnw:refresh"
 
+/** Survives sign-out: it holds only a time, and tabs read it to skip a refresh another tab just made. */
 const REFRESHED_AT_KEY = "lnw:refreshed-at"
 
 const SUPERSEDED_WAIT_MS = 500
@@ -152,7 +153,7 @@ function refreshedAt(): number {
 }
 
 function throwSessionEnded(reason: "signed-out" | "ended"): never {
-  rememberKick(reason)
+  endBrowserSession(reason)
   throw new SessionEndedError()
 }
 
