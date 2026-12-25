@@ -5,7 +5,7 @@ import { fromCalendarDay } from "@/lib/card-fields"
 import { PRIVACY } from "@/lib/legal/privacy"
 import { TERMS } from "@/lib/legal/terms"
 
-/** laneway-api's `LegalVersions.Terms`. Sign-up and the accept screen send it, and e2e checks the two match. */
+/** laneway-api's `LegalVersions.Terms`. e2e checks the two match. */
 export const TERMS_VERSION = TERMS.versions[0].effective
 
 /** laneway-api's `LegalVersions.PrivacyPolicy`. e2e checks the two match. */
