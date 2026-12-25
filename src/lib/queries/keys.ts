@@ -52,4 +52,5 @@ const profileBase = createKeys("profile")
 export const profileKeys = {
   ...profileBase,
   me: () => [...profileBase.root, "me"] as const,
+  deletionPreview: () => [...profileBase.root, "deletionPreview"] as const,
 }

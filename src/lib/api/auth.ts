@@ -1,4 +1,4 @@
-import type { Credentials, EmailChange, EmailChangeUndo, NewUser, PasswordChange, PasswordReset } from "@/types/api/auth"
+import type { Credentials, DeletionPreview, EmailChange, EmailChangeUndo, NewUser, PasswordChange, PasswordReset } from "@/types/api/auth"
 import { apiClient } from "@/lib/api/client"
 
 const NO_REFRESH = { refresh: false } as const
@@ -55,7 +55,11 @@ export async function changePassword(change: PasswordChange): Promise<void> {
   await apiClient.post("/auth/change-password", change)
 }
 
-/** Deletes the user and clears this device's cookies. */
+export async function previewDeletion(signal?: AbortSignal): Promise<DeletionPreview> {
+  return apiClient.get("/auth/deletion-preview", { signal })
+}
+
+/** Starts the user's pending deletion, ends every session, and clears this device's cookies. */
 export async function leaveLaneway({ password }: { password: string }): Promise<void> {
   await apiClient.post("/auth/delete-user", { password })
 }

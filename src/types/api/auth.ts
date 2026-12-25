@@ -20,6 +20,16 @@ export type EmailChange = { password: string, newEmail: string }
 
 export type PasswordChange = { currentPassword: string, newPassword: string }
 
+type Place = { id: string, name: string }
+
+export type DeletionPreview = {
+  email: string
+  deletionDate: string
+  soleMemberWorkspaces: Place[]
+  soleAdminWorkspaces: Place[]
+  soleAdminBoards: Place[]
+}
+
 export type Session = {
   id: string
   createdAt: string

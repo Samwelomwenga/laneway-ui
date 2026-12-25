@@ -48,6 +48,12 @@ const onOldTerms: Replies = {
     ? reply(200, "Your boards")
     : reply(403, { termsVersion: TERMS_VERSION, acceptedTermsVersion: "2026-12-01" }, "termsNotAccepted"),
   "GET /api/v1/profile": () => reply(200, { id: "sam-id" }),
+  "GET /api/v1/auth/deletion-preview": () => reply(200, {
+    deletionDate: "2027-01-08T09:00:00Z",
+    soleMemberWorkspaces: [],
+    soleAdminWorkspaces: [],
+    soleAdminBoards: [],
+  }),
   "POST /api/v1/terms/acceptances": () => {
     accepted = true
     return reply(204, null)

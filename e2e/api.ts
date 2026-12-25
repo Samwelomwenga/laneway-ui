@@ -51,6 +51,16 @@ export async function signOutEverywhere(user: Credentials, clientIp: string): Pr
   expect(signOut.ok, "sign out everywhere failed").toBe(true)
 }
 
+export async function leaveLaneway(user: Credentials, clientIp: string): Promise<void> {
+  const cookie = await signInCookie(user, clientIp)
+  const left = await callAsProxy("/api/v1/auth/delete-user", {
+    clientIp,
+    cookie,
+    body: { password: user.password },
+  })
+  expect(left.ok, "leaving Laneway failed").toBe(true)
+}
+
 export async function signUpAccepting(user: NewUser, termsVersion: string, clientIp: string, timeZone = "UTC"): Promise<Response> {
   return callAsProxy("/api/v1/auth/sign-up", {
     clientIp,

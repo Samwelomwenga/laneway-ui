@@ -8,9 +8,10 @@ import { PasswordForm } from "@/app/(protected)/settings/password-form"
 import { SessionsList } from "@/app/(protected)/settings/sessions-list"
 import { ApiErrorNotice } from "@/components/api-error-notice"
 import { ThemeRadioGroup } from "@/components/theme-choices"
+import { useDeletionPreview } from "@/hooks/use-auth"
 import { profileQueries } from "@/hooks/use-profile"
 import { fullName } from "@/lib/api/profile"
-import { formatDateTimeIn } from "@/lib/dates"
+import { formatDateIn, formatDateTimeIn } from "@/lib/dates"
 
 function PaneHeading({ title, description }: Readonly<{ title: string, description: string }>) {
   return (
@@ -115,22 +116,51 @@ export function SessionsPane() {
 }
 
 const LEAVING_MEANS = [
-  "You leave every workspace and board you're in.",
-  "Your accounts get deleted too.",
-  "Every device you're signed in on gets signed out.",
-  "Cards, comments, and activity you made stay, under your name.",
+  "Every device you're signed in on gets signed out now.",
+  "Until that date, other members see you marked as pending deletion.",
+  "On that date we erase your personal data.",
+  "Cards and comments you added to shared boards stay, shown as \"Deleted user\".",
 ]
 
 export function LeavePane() {
   return (
+    <WithProfile>
+      {profile => <LeaveDetails timeZone={profile.timeZone} />}
+    </WithProfile>
+  )
+}
+
+function LeaveDetails({ timeZone }: Readonly<Pick<Profile, "timeZone">>) {
+  const preview = useDeletionPreview()
+  if (preview.data === undefined) {
+    return preview.isError
+      ? <ApiErrorNotice state={preview.error} onRetry={() => void preview.refetch()} />
+      : <p role="status" className="text-body text-muted-foreground">Loading…</p>
+  }
+  const { deletionDate, soleMemberWorkspaces, soleAdminWorkspaces, soleAdminBoards } = preview.data
+  const date = formatDateIn(deletionDate, timeZone)
+  return (
     <>
-      <PaneHeading title="Leave Laneway" description="Leaving deletes you from Laneway for good. Nobody can undo it." />
+      <PaneHeading title="Leave Laneway" description={`If you leave, your account will be deleted on ${date}. To keep it, sign in before then and cancel.`} />
       <ul className="flex max-w-[68ch] list-disc flex-col gap-1 ps-5 text-body">
         {LEAVING_MEANS.map(line => <li key={line}>{line}</li>)}
       </ul>
-      <WithProfile>
-        {() => <LeaveForm />}
-      </WithProfile>
+      {soleMemberWorkspaces.length > 0 && (
+        <section aria-labelledby="deleted-workspaces" className="mt-section-gap max-w-[68ch]">
+          <h3 id="deleted-workspaces" className="text-heading">Workspaces that get deleted too</h3>
+          <p className="mt-1 text-body text-muted-foreground">You're the only member, so they go with all their boards, even ones you share with guests.</p>
+          <ul className="mt-2 flex list-disc flex-col gap-1 ps-5 text-body">
+            {soleMemberWorkspaces.map(workspace => <li key={workspace.id} className="break-words">{workspace.name}</li>)}
+          </ul>
+        </section>
+      )}
+      <LeaveForm
+        deletionDate={date}
+        soleAdminOf={[
+          ...soleAdminWorkspaces,
+          ...soleAdminBoards,
+        ].map(place => place.name)}
+      />
     </>
   )
 }

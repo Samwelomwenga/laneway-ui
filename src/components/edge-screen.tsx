@@ -71,8 +71,8 @@ export function LeftScreen() {
     <EdgeScreen
       expression="neutral"
       title="You've left Laneway"
-      description="We deleted you, your accounts, and every session. Cards and comments you wrote stay on their boards under your name."
-      action={<Button nativeButton={false} render={<Link href="/sign-in" />}>Back to the start</Button>}
+      description="We'll delete your account in 14 days, and we emailed you the date. To keep it, sign in before then and cancel."
+      action={<Button nativeButton={false} render={<Link href="/sign-in" />}>Sign in</Button>}
     />
   )
 }

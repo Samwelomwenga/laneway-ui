@@ -12,10 +12,16 @@ import { FieldGroup, FieldSet } from "@/components/ui/field"
 import { useLeaveLaneway } from "@/hooks/use-auth"
 import { useUnsaved } from "@/hooks/use-unsaved"
 import { leaveLanewaySchema } from "@/lib/auth-schemas"
+import { lastAdminCopy } from "@/lib/auth/error-copy"
 
 const LOST_CHANGE_LABEL = "Leave Laneway"
 
-export function LeaveForm() {
+type LeaveFormProps = Readonly<{
+  deletionDate: string
+  soleAdminOf: readonly string[]
+}>
+
+export function LeaveForm({ deletionDate, soleAdminOf }: LeaveFormProps) {
   const leaveLaneway = useLeaveLaneway()
   const [understood, setUnderstood] = useState(false)
   const form = useForm({
@@ -23,12 +29,16 @@ export function LeaveForm() {
     defaultValues: { password: "" },
   })
   const check = usePasswordChecked(form, { password: "password" }, leaveLaneway)
+  const refused = soleAdminOf.length > 0
   const { isDirty } = useFormState({ control: form.control })
   useUnsaved(isDirty ? LOST_CHANGE_LABEL : null)
 
   return (
     <>
-      <FormOutcome notice={check.notice} />
+      <FormOutcome notice={refused
+        ? lastAdminCopy(soleAdminOf)
+        : check.notice}
+      />
       <FormProvider {...form}>
         <form
           noValidate
@@ -38,10 +48,10 @@ export function LeaveForm() {
             void form.handleSubmit(values => check.submit(values))(event)
           }}
         >
-          <FieldSet disabled={check.blocked}>
+          <FieldSet disabled={check.blocked || refused}>
             <FieldGroup>
               <ConfirmCheckbox id="understood" checked={understood} onCheckedChange={setUnderstood}>
-                I understand this deletes me from Laneway for good.
+                {`I understand my account is deleted on ${deletionDate} unless I sign in and cancel.`}
               </ConfirmCheckbox>
               <PasswordField name="password" label="Password" autoComplete="current-password" />
               <div>

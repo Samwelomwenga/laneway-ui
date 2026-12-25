@@ -1,5 +1,5 @@
 import type { EmailChange, EmailChangeUndo, NewUser, PasswordChange, PasswordReset, Session } from "@/types/api/auth"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
 import { ignoringEndedSession, useLeaveSession } from "@/hooks/use-leave-session"
 import { profileQueries } from "@/hooks/use-profile"
@@ -10,6 +10,7 @@ import {
   confirmEmailChange,
   forgotPassword,
   leaveLaneway,
+  previewDeletion,
   resendVerification,
   resetPassword,
   signIn,
@@ -130,6 +131,14 @@ export function useChangePassword() {
     meta: {
       lostChange: () => "Change your password",
     },
+  })
+}
+
+export function useDeletionPreview() {
+  return useQuery({
+    queryKey: profileKeys.deletionPreview(),
+    queryFn: async ({ signal }) => previewDeletion(signal),
+    staleTime: 0,
   })
 }
 
