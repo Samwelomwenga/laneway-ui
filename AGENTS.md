@@ -34,6 +34,10 @@ Keep comments lean. A comment carries the why, and never a ticket id. Vendored s
 
 Every new `localStorage` or `sessionStorage` key joins `clearBrowserState()` and the table in `docs/security/browser-storage.md`, or its file says why it survives sign-out. Before any Faro change, read laneway-api's `docs/security/data-protection.md` and `docs/security/logging-inventory.md` here.
 
+## Legal pages
+
+The terms and privacy dates in `src/lib/legal/` equal laneway-api's `LegalVersions`, and a new version ships with the API release that bumps them. See `docs/legal-pages.md`.
+
 ## Types
 
 Wire types live in `src/types/api/`, and UI types that more than one file uses live in `src/types/<domain>.ts`. That folder only uses `import type`. See `docs/agents/types.md`.
