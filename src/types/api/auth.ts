@@ -8,6 +8,8 @@ export type NewUser = {
   password: string
   language: string
   timeZone: string
+  termsVersion: string
+  ageConfirmed: boolean
 }
 
 export type PasswordReset = { token: string, newPassword: string }

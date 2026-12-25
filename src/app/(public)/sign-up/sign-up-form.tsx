@@ -2,20 +2,26 @@
 
 import type { SignUpFailure } from "@/app/(public)/sign-up/sign-up-failure"
 import { zodResolver } from "@hookform/resolvers/zod"
+import Link from "next/link"
+import { useState } from "react"
 import { FormProvider, useForm } from "react-hook-form"
 import { signUpFailure } from "@/app/(public)/sign-up/sign-up-failure"
 import { UsernameField } from "@/app/(public)/sign-up/username-field"
+import { ConfirmCheckbox } from "@/components/auth/confirm-checkbox"
 import { FailedNotice, TooManyRequestsNotice } from "@/components/auth/form-notices"
 import { PasswordField } from "@/components/auth/password-field"
 import { TextField } from "@/components/auth/text-field"
-import { Button } from "@/components/ui/button"
+import { Button, linkClassName } from "@/components/ui/button"
 import { FieldGroup } from "@/components/ui/field"
 import { useSignUp } from "@/hooks/use-auth"
 import { signUpSchema } from "@/lib/auth-schemas"
 import { accountFreeCopy } from "@/lib/auth/error-copy"
+import { TERMS_VERSION } from "@/lib/legal/versions"
 
 export function SignUpForm({ email = "" }: Readonly<{ email?: string }>) {
   const signUp = useSignUp()
+  const [termsAccepted, setTermsAccepted] = useState(false)
+  const [ageConfirmed, setAgeConfirmed] = useState(false)
   const form = useForm({
     resolver: zodResolver(signUpSchema),
     defaultValues: {
@@ -43,9 +49,15 @@ export function SignUpForm({ email = "" }: Readonly<{ email?: string }>) {
                 ...values,
                 language: navigator.language,
                 timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
+                termsVersion: TERMS_VERSION,
+                ageConfirmed,
               }, {
                 onError: (error) => {
                   const failure = signUpFailure(error)
+                  if (failure.status === "staleTerms") {
+                    location.reload()
+                    return
+                  }
                   if (failure.status !== "rejected") {
                     return
                   }
@@ -70,7 +82,19 @@ export function SignUpForm({ email = "" }: Readonly<{ email?: string }>) {
               autoComplete="new-password"
               hint="Use 8 to 128 characters. Leave out your username, your email, and the word laneway."
             />
-            <Button type="submit" className="w-full" disabled={busy}>
+            <ConfirmCheckbox id="terms-accepted" checked={termsAccepted} onCheckedChange={setTermsAccepted}>
+              I agree to the
+              {" "}
+              <Link className={linkClassName} href="/terms" target="_blank">Terms of Service</Link>
+              {" "}
+              and have read the
+              {" "}
+              <Link className={linkClassName} href="/privacy" target="_blank">Privacy policy</Link>
+            </ConfirmCheckbox>
+            <ConfirmCheckbox id="age-confirmed" checked={ageConfirmed} onCheckedChange={setAgeConfirmed}>
+              I am 18 or older
+            </ConfirmCheckbox>
+            <Button type="submit" className="w-full" disabled={busy || !termsAccepted || !ageConfirmed}>
               {busy
                 ? "One moment…"
                 : accountFreeCopy.signUp}
@@ -88,6 +112,8 @@ function SignUpResult({ failure, submittedAt }: Readonly<{ failure: SignUpFailur
       return <TooManyRequestsNotice seconds={failure.retryAfterSeconds} submittedAt={submittedAt} />
     case "failed":
       return <FailedNotice />
+    case "staleTerms":
+      return null
     case "rejected":
       return "formError" in failure
         ? <FailedNotice />

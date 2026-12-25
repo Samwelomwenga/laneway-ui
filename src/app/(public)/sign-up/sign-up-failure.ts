@@ -11,6 +11,9 @@ export type SignUpFailure = ReturnType<typeof signUpFailure>
 export function signUpFailure(error: Error) {
   const refused = error instanceof ApiError && (error.status === 400 || error.status === 409)
   if (refused) {
+    if (error.errors.some(({ code }) => code === "staleTerms")) {
+      return { status: "staleTerms" } as const
+    }
     return error.errors.length > 0
       ? rejection(error.errors)
       : { status: "failed" } as const

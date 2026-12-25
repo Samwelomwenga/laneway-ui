@@ -1,6 +1,7 @@
 import type { BrowserContext } from "@playwright/test"
 import type { Credentials, NewUser } from "./auth"
 import { expect } from "@playwright/test"
+import { TERMS_VERSION } from "../src/lib/legal/versions"
 import { markVerified } from "./database"
 import { API_URL } from "./stack"
 
@@ -50,13 +51,13 @@ export async function signOutEverywhere(user: Credentials, clientIp: string): Pr
   expect(signOut.ok, "sign out everywhere failed").toBe(true)
 }
 
-export async function signUpAccepting(user: NewUser, termsVersion: string, clientIp: string): Promise<Response> {
+export async function signUpAccepting(user: NewUser, termsVersion: string, clientIp: string, timeZone = "UTC"): Promise<Response> {
   return callAsProxy("/api/v1/auth/sign-up", {
     clientIp,
     body: {
       ...user,
       language: "en-US",
-      timeZone: "UTC",
+      timeZone,
       termsVersion,
       ageConfirmed: true,
     },
@@ -240,10 +241,7 @@ export async function seedAs(context: BrowserContext, clientIp: string): Promise
 
 /** Signs up and verifies `user` outside the browser, then seeds as them. */
 export async function seedAsNewUser(user: NewUser, clientIp: string, timeZone = "UTC"): Promise<Seeder> {
-  const signUp = await callAsProxy("/api/v1/auth/sign-up", {
-    clientIp,
-    body: { ...user, language: "en-US", timeZone },
-  })
+  const signUp = await signUpAccepting(user, TERMS_VERSION, clientIp, timeZone)
   expect(signUp.ok, "the API sign-up failed").toBe(true)
   await markVerified(user.email)
   return seeder(await signInCookie(user, clientIp), clientIp)
