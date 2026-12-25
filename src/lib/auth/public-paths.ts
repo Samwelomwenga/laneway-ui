@@ -14,16 +14,20 @@ const PUBLIC_PATHS: ReadonlySet<string> = new Set([
   "/left",
 ])
 
+const PUBLIC_SECTIONS = ["/terms", "/privacy"]
+
 const DEV_ONLY_SECTIONS = ["/specimen", "/prototype"]
 
 export function isPublicPath(pathname: string): boolean {
-  return PUBLIC_PATHS.has(pathname) || (isDevelopment() && inDevOnlySection(pathname))
+  return PUBLIC_PATHS.has(pathname)
+    || inSection(PUBLIC_SECTIONS, pathname)
+    || (isDevelopment() && inSection(DEV_ONLY_SECTIONS, pathname))
 }
 
 function isDevelopment(): boolean {
   return requireEnv("NODE_ENV") === "development"
 }
 
-function inDevOnlySection(pathname: string): boolean {
-  return DEV_ONLY_SECTIONS.some(section => pathname === section || pathname.startsWith(`${section}/`))
+function inSection(sections: readonly string[], pathname: string): boolean {
+  return sections.some(section => pathname === section || pathname.startsWith(`${section}/`))
 }

@@ -564,6 +564,16 @@ The split edge is the layout for sign-in, sign-up, forgot password, and check yo
 - The caption is the same on every screen: "A list for each stage, a card for each task. Drag the card when the work moves."
 - Call it "the split edge's panel". It's never a term of its own, so it doesn't clash with the members panel.
 
+### Legal pages
+
+`/terms` and `/privacy` are plain documents, not edges. `LegalPage` in `src/components/legal/legal-page.tsx` builds them.
+
+- A top bar holds "Laneway" in `title`, linking home, over a bottom border.
+- From 48rem up, a 13rem contents column of section links sticks to the left. Below 48rem it hides.
+- The text column stops at 68ch. The title is display, each section heading is `title`, and the text is `body`.
+- "In effect from <date>" sits under the title in `muted-foreground`. An earlier version gives the day it stopped applying and links to the current one.
+- The page ends with the contact address, then the legal footer.
+
 ### Motion
 
 Short, spatial, and never bouncy. Things that arrive or move use the enter ease. Things that leave use the exit ease. Nothing uses a spring or overshoot, and durations don't scale with screen size.
