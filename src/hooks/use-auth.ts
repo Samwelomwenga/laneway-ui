@@ -2,7 +2,9 @@ import type { EmailChange, EmailChangeUndo, NewUser, PasswordChange, PasswordRes
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
 import { ignoringEndedSession, useLeaveSession } from "@/hooks/use-leave-session"
+import { profileQueries } from "@/hooks/use-profile"
 import {
+  cancelDeletion,
   changeEmail,
   changePassword,
   confirmEmailChange,
@@ -127,6 +129,21 @@ export function useChangePassword() {
     },
     meta: {
       lostChange: () => "Change your password",
+    },
+  })
+}
+
+export function useCancelDeletion() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: cancelDeletion,
+    meta: {
+      lostChange: () => "Cancel your account deletion",
+    },
+    onSuccess: async () => {
+      const { queryKey } = profileQueries.me()
+      await queryClient.cancelQueries({ queryKey })
+      queryClient.setQueryData(queryKey, profile => profile && { ...profile, deletionDate: null })
     },
   })
 }

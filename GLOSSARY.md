@@ -30,6 +30,10 @@ _Avoid_: Banner, alert, flash message
 The full page that replaces every signed-in screen when the terms changed, until the user accepts them, leaves Laneway, or signs out.
 _Avoid_: Terms modal, consent screen, interstitial
 
+**Pending deletion screen**:
+The edge that replaces every signed-in screen for a user who is pending deletion, until they cancel or sign out.
+_Avoid_: Leaving screen, deactivated page, grace period screen
+
 **Tint step**:
 The pale version of a label color, used for named label pills and mixed into a colored list.
 _Avoid_: Background color, light variant

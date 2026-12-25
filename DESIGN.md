@@ -514,6 +514,7 @@ Cobble, a small matte pebble creature. It appears only on screens that would oth
 | Email-link page, any failure                        | puzzled                             | still                     | hero                         |
 | Signed out                                          | inviting                            | still                     | hero                         |
 | Left Laneway                                        | neutral base                        | still                     | hero                         |
+| Pending deletion                                    | waiting                             | still                     | hero                         |
 
 - 404 and "can't read this board" share one screen, so the app never reveals that a private board exists.
 - Stills are transparent PNGs, named like `cobble-pleased.png`. The one clip is WebM with an HEVC fallback for Safari. It plays once in under 5 seconds and rests on its last frame. Nothing loops.
@@ -586,6 +587,13 @@ When the terms change, one full page replaces every signed-in screen until the u
 - The checkbox enables "Continue to Laneway".
 - A tab opened before the new terms shipped doesn't have their text. It shows a Reload button in place of the terms and the checkbox.
 - Below a top border are the ways out, as link buttons. Leave Laneway opens its form in place, under the links. Sign out opens the same dialog as the user menu.
+
+### Pending deletion screen
+
+From the day a user asks to be deleted until their deletion date, one edge replaces every signed-in screen. `DeletionGate` in `src/app/(protected)/deletion-gate.tsx` shows it when the profile has a deletion date. It sits outside the accept screen's gate, because laneway-api checks pending deletion before the terms.
+
+- The headline is "Your account will be deleted on <date>", with the waiting mascot. It takes focus when the screen appears.
+- Cancel deletion is the primary button and returns to the page underneath. Sign out is a ghost button and opens the same dialog as the user menu.
 
 ### Motion
 

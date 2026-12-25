@@ -1,5 +1,6 @@
 import { Suspense } from "react"
 import { CopyJobWatch } from "@/app/(protected)/copy-job-watch"
+import { DeletionGate } from "@/app/(protected)/deletion-gate"
 import { LostChangesWatch } from "@/app/(protected)/lost-changes-watch"
 import { SessionWatch } from "@/app/(protected)/session-watch"
 import { TermsGate } from "@/app/(protected)/terms-gate"
@@ -14,26 +15,28 @@ export default function ProtectedLayout({ children }: LayoutProps<"/">) {
     <>
       <SessionWatch />
       <LostChangesWatch />
-      <TermsGate>
-        <Suspense>
-          <CopyJobWatch />
-        </Suspense>
-        <SidebarProvider>
-          <Suspense fallback={<AppSidebar footer={<UserMenuSkeleton />} />}>
-            <WorkspaceSidebar
-              footer={(
-                <Suspense fallback={<UserMenuSkeleton />}>
-                  <SignedInUserMenu />
-                </Suspense>
-              )}
-            />
-          </Suspense>
-          {children}
+      <DeletionGate>
+        <TermsGate>
           <Suspense>
-            <CreateDialogs />
+            <CopyJobWatch />
           </Suspense>
-        </SidebarProvider>
-      </TermsGate>
+          <SidebarProvider>
+            <Suspense fallback={<AppSidebar footer={<UserMenuSkeleton />} />}>
+              <WorkspaceSidebar
+                footer={(
+                  <Suspense fallback={<UserMenuSkeleton />}>
+                    <SignedInUserMenu />
+                  </Suspense>
+                )}
+              />
+            </Suspense>
+            {children}
+            <Suspense>
+              <CreateDialogs />
+            </Suspense>
+          </SidebarProvider>
+        </TermsGate>
+      </DeletionGate>
     </>
   )
 }

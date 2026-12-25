@@ -6,15 +6,17 @@ import { useEffect } from "react"
 import { Mascot } from "@/components/mascot"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
+import { focusOnMount } from "@/lib/utils"
 
 type EdgeScreenProps = Readonly<{
   expression: StillExpression
   title: string
   description: string
   action: React.ReactNode
+  focusTitle?: boolean
 }>
 
-function EdgeScreen({ expression, title, description, action }: EdgeScreenProps) {
+export function EdgeScreen({ expression, title, description, action, focusTitle = false }: EdgeScreenProps) {
   return (
     <main className="@container flex min-h-svh flex-col">
       <Empty>
@@ -22,7 +24,18 @@ function EdgeScreen({ expression, title, description, action }: EdgeScreenProps)
           <EmptyMedia>
             <Mascot expression={expression} size="hero" />
           </EmptyMedia>
-          <EmptyTitle level={1}>{title}</EmptyTitle>
+          <EmptyTitle
+            level={1}
+            ref={focusTitle
+              ? focusOnMount
+              : undefined}
+            tabIndex={focusTitle
+              ? -1
+              : undefined}
+            className="outline-none"
+          >
+            {title}
+          </EmptyTitle>
           <EmptyDescription>{description}</EmptyDescription>
         </EmptyHeader>
         <EmptyContent>{action}</EmptyContent>

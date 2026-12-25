@@ -60,6 +60,10 @@ export async function leaveLaneway({ password }: { password: string }): Promise<
   await apiClient.post("/auth/delete-user", { password })
 }
 
+export async function cancelDeletion(): Promise<void> {
+  await apiClient.post("/auth/cancel-deletion")
+}
+
 export async function signOut(): Promise<void> {
   await apiClient.post("/auth/sign-out")
 }
