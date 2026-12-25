@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test"
 import type { NewUser } from "./auth"
 import { formatEffectiveDate, TERMS_VERSION } from "../src/lib/legal/versions"
 import { gotoHydrated, signedInUser, signIn } from "./auth"
+import { downloadFromOpenForm } from "./data-export"
 import { moveAcceptanceTo } from "./database"
 import { expect, test } from "./fixtures"
 
@@ -36,7 +37,7 @@ test("new terms replace every signed-in screen until the user accepts them", asy
   await expect(screen).toBeHidden()
 })
 
-test("a user who won't accept can sign out or leave Laneway", async ({ page }) => {
+test("a user who won't accept can sign out, download their data, or leave Laneway", async ({ page }) => {
   const user = await userOnOldTerms(page)
   await gotoHydrated(page, "/")
 
@@ -46,6 +47,9 @@ test("a user who won't accept can sign out or leave Laneway", async ({ page }) =
 
   await page.goto("/sign-in")
   await signIn(page, user)
+  await page.getByRole("button", { name: "Download your data" }).click()
+  await downloadFromOpenForm(page, user.password)
+
   await page.getByRole("button", { name: "Leave Laneway" }).click()
   const leaving = page.getByRole("region", { name: "Leave Laneway" })
   await leaving.getByRole("checkbox").click()

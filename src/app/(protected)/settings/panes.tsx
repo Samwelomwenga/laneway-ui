@@ -66,6 +66,17 @@ export function ProfilePane() {
   )
 }
 
+export function DownloadDataFirst() {
+  const download = useDownloadDisclosure()
+  return (
+    <div className="mt-section-gap">
+      {download.open
+        ? <DownloadData onClose={download.close} />
+        : <Button variant="secondary" ref={download.returnFocusRef} onClick={download.show}>Download your data first</Button>}
+    </div>
+  )
+}
+
 function YourData() {
   const status = useDataExportStatus()
   const timeZone = useTimeZone()
@@ -157,15 +168,15 @@ const LEAVING_MEANS = [
   "Cards and comments you added to shared boards stay, shown as \"Deleted user\".",
 ]
 
-export function LeavePane() {
+export function LeavePane({ beforeForm }: Readonly<{ beforeForm?: React.ReactNode }>) {
   return (
     <WithProfile>
-      {profile => <LeaveDetails timeZone={profile.timeZone} />}
+      {profile => <LeaveDetails timeZone={profile.timeZone} beforeForm={beforeForm} />}
     </WithProfile>
   )
 }
 
-function LeaveDetails({ timeZone }: Readonly<Pick<Profile, "timeZone">>) {
+function LeaveDetails({ timeZone, beforeForm }: Readonly<Pick<Profile, "timeZone"> & { beforeForm: React.ReactNode }>) {
   const preview = useDeletionPreview()
   if (preview.data === undefined) {
     return preview.isError
@@ -180,6 +191,7 @@ function LeaveDetails({ timeZone }: Readonly<Pick<Profile, "timeZone">>) {
         {LEAVING_MEANS.map(line => <li key={line}>{line}</li>)}
       </ul>
       <DeletedWorkspaces workspaces={preview.data.soleMemberWorkspaces} headingLevel={3} />
+      {beforeForm}
       <LeaveForm deletionDate={date} soleAdminOf={soleAdminPlaces(preview.data)} />
     </>
   )

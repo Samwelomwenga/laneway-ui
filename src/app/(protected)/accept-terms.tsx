@@ -2,6 +2,7 @@
 
 import type { CalendarDay } from "@/lib/card-fields"
 import { useState } from "react"
+import { DownloadData, useDownloadDisclosure } from "@/app/(protected)/settings/download-data"
 import { LeavePane } from "@/app/(protected)/settings/panes"
 import { SignInBlockBanner, SignInBlockProvider } from "@/app/(protected)/settings/sign-in-block"
 import { ApiErrorNotice } from "@/components/api-error-notice"
@@ -82,11 +83,17 @@ function AcceptForm({ acceptedVersion }: Pick<AcceptTermsProps, "acceptedVersion
 
 function WaysOut() {
   const [leaving, setLeaving] = useState(false)
+  const download = useDownloadDisclosure()
   const [signingOut, setSigningOut] = useState(false)
   return (
     <div className="mt-section-gap border-t pt-4">
       <p className="text-body text-muted-foreground">Not ready to accept? Your account stays as it is, and you can still:</p>
       <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
+        {!download.open && (
+          <li>
+            <Button variant="link" size="inline" ref={download.returnFocusRef} onClick={download.show}>Download your data</Button>
+          </li>
+        )}
         <li>
           <Button variant="link" size="inline" aria-expanded={leaving} aria-controls="leave-laneway" onClick={() => setLeaving(open => !open)}>
             Leave Laneway
@@ -94,14 +101,19 @@ function WaysOut() {
         </li>
         <li><Button variant="link" size="inline" onClick={() => setSigningOut(true)}>Sign out</Button></li>
       </ul>
-      {leaving && (
-        <section id="leave-laneway" aria-label="Leave Laneway" className="mt-section-gap">
-          <SignInBlockProvider>
-            <SignInBlockBanner />
+      <SignInBlockProvider>
+        <SignInBlockBanner />
+        {download.open && (
+          <div className="mt-section-gap">
+            <DownloadData onClose={download.close} />
+          </div>
+        )}
+        {leaving && (
+          <section id="leave-laneway" aria-label="Leave Laneway" className="mt-section-gap">
             <LeavePane />
-          </SignInBlockProvider>
-        </section>
-      )}
+          </section>
+        )}
+      </SignInBlockProvider>
       <SignOutDialog open={signingOut} onOpenChange={setSigningOut} />
     </div>
   )

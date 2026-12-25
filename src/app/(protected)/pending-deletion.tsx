@@ -1,6 +1,8 @@
 "use client"
 
 import { useState } from "react"
+import { DownloadData, useDownloadDisclosure } from "@/app/(protected)/settings/download-data"
+import { SignInBlockBanner, SignInBlockProvider } from "@/app/(protected)/settings/sign-in-block"
 import { ApiErrorNotice } from "@/components/api-error-notice"
 import { SignOutDialog } from "@/components/app-shell/sign-out-dialog"
 import { EdgeScreen } from "@/components/edge-screen"
@@ -15,10 +17,12 @@ type PendingDeletionProps = Readonly<{
 
 export function PendingDeletion({ deletionDate, timeZone }: PendingDeletionProps) {
   const cancel = useCancelDeletion()
+  const download = useDownloadDisclosure()
   const [signingOut, setSigningOut] = useState(false)
 
   return (
-    <>
+    <SignInBlockProvider>
+      <SignInBlockBanner />
       <EdgeScreen
         focusTitle
         expression="waiting"
@@ -30,11 +34,15 @@ export function PendingDeletion({ deletionDate, timeZone }: PendingDeletionProps
             <Button disabled={cancel.isPending} onClick={() => cancel.mutate()}>
               {cancel.isPending ? "One moment…" : "Cancel deletion"}
             </Button>
+            {!download.open && (
+              <Button variant="secondary" ref={download.returnFocusRef} onClick={download.show}>Download your data</Button>
+            )}
             <Button variant="ghost" onClick={() => setSigningOut(true)}>Sign out</Button>
+            {download.open && <DownloadData onClose={download.close} />}
           </>
         )}
       />
       <SignOutDialog open={signingOut} onOpenChange={setSigningOut} />
-    </>
+    </SignInBlockProvider>
   )
 }

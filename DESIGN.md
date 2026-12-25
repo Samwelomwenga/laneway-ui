@@ -587,7 +587,7 @@ When the terms change, one full page replaces every signed-in screen until the u
 - The whole new terms sit in a 20rem scroll box on `background`, and the keyboard can scroll it.
 - The checkbox enables "Continue to Laneway".
 - A tab opened before the new terms shipped doesn't have their text. It shows a Reload button in place of the terms and the checkbox.
-- Below a top border are the ways out, as link buttons. Leave Laneway opens its form in place, under the links. Sign out opens the same dialog as the user menu.
+- Below a top border are the ways out, as link buttons. Download your data and Leave Laneway each open their form in place, under the links. Sign out opens the same dialog as the user menu.
 
 ### Delete-account pages
 
@@ -605,7 +605,18 @@ When the terms change, one full page replaces every signed-in screen until the u
 From the day a user asks to be deleted until their deletion date, one edge replaces every signed-in screen. `DeletionGate` in `src/app/(protected)/deletion-gate.tsx` shows it when the profile has a deletion date. It sits outside the accept screen's gate, because laneway-api checks pending deletion before the terms.
 
 - The headline is "Your account will be deleted on <date>", with the waiting mascot. It takes focus when the screen appears.
-- Cancel deletion is the primary button and returns to the page underneath. Sign out is a ghost button and opens the same dialog as the user menu.
+- Cancel deletion is the primary button and returns to the page underneath. Download your data is secondary and opens the data export form under the buttons. Sign out is a ghost button and opens the same dialog as the user menu.
+
+### Data export form
+
+One form downloads a user's data export. It opens in place from "Your data" at the bottom of Profile, from Leave Laneway, from the pending deletion screen, and from the accept screen. `DownloadData` in `src/app/(protected)/settings/download-data.tsx` builds it.
+
+- The button that opens it hides while it's open. The form takes focus, and the button gets focus back when the form closes.
+- "Your data" shows when the user's last data export finished. Before the first one, it says what the zip is.
+- The form lists what the zip holds, then asks for the password. Download is a secondary button, because the pending deletion and accept screens already have a primary one. "N of 5 left today" sits across from the buttons.
+- An incorrect password shows under the field. Every other refusal is an error notice above it. With none left today, the notice names the time the user can start another, and the field and Download are disabled.
+- While the zip arrives, a busy bar and the size received replace the form. laneway-api doesn't know the size up front, so the bar never shows a share. Leaving the page closes the form and stops the data export.
+- The last step names the saved file and offers Done.
 
 ### Motion
 
