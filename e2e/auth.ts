@@ -48,7 +48,7 @@ export async function signUp(page: Page, user: NewUser): Promise<void> {
 export async function signIn(page: Page, user: Credentials): Promise<void> {
   const submit = page.getByRole("button", { name: "Sign in" })
   await expect.poll(async () => submit.evaluate(button => Object.keys(button).some(key => key.startsWith("__reactProps$")))).toBe(true)
-  await page.getByLabel("Email").fill(user.email)
+  await page.getByLabel("Email", { exact: true }).fill(user.email)
   await page.getByLabel("Password", { exact: true }).fill(user.password)
   await submit.click()
 }
