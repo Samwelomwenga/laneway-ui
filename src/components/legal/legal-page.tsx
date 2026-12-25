@@ -1,11 +1,10 @@
 import type { LegalDocument, LegalVersion } from "@/types/legal"
 import Link from "next/link"
 import { LegalFooter } from "@/components/legal/legal-footer"
+import { LegalText } from "@/components/legal/legal-text"
 import { linkClassName } from "@/components/ui/button"
 import { LEGAL_CONTACT } from "@/lib/legal/contact"
 import { formatEffectiveDate, replacedOn, versionHref } from "@/lib/legal/versions"
-
-type LegalBlock = LegalVersion["sections"][number]["blocks"][number]
 
 type LegalPageProps = Readonly<{
   document: LegalDocument
@@ -30,13 +29,7 @@ export function LegalPage({ document, version }: LegalPageProps) {
         <main className="max-w-[68ch] min-w-0 flex-1">
           <h1 className="text-display text-balance">{document.title}</h1>
           <VersionLine document={document} version={version} />
-          {version.intro.map(paragraph => <p key={paragraph} className="mt-4 text-body">{paragraph}</p>)}
-          {version.sections.map(section => (
-            <section key={section.id} id={section.id} aria-labelledby={`${section.id}-heading`} className="mt-section-gap scroll-mt-6">
-              <h2 id={`${section.id}-heading`} className="text-title">{section.heading}</h2>
-              {section.blocks.map(block => <Block key={blockKey(block)} block={block} />)}
-            </section>
-          ))}
+          <LegalText version={version} headingLevel={2} />
           <p className="mt-section-gap text-body">
             Questions:
             {" "}
@@ -77,21 +70,4 @@ function VersionLine({ document, version }: LegalPageProps) {
       )}
     </div>
   )
-}
-
-function Block({ block }: Readonly<{ block: LegalBlock }>) {
-  if (typeof block === "string") {
-    return <p className="mt-2 text-body">{block}</p>
-  }
-  return (
-    <ul className="mt-2 flex list-disc flex-col gap-1 ps-5 text-body">
-      {block.map(item => <li key={item}>{item}</li>)}
-    </ul>
-  )
-}
-
-function blockKey(block: LegalBlock): string {
-  return typeof block === "string"
-    ? block
-    : block.join("\n")
 }
