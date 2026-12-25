@@ -157,10 +157,10 @@ describe("apiClient results", () => {
     })
   })
 
-  it("reads Retry-After on a 429", async () => {
-    replies(envelope(429, null, [], { "retry-after": "42" }))
+  it.each([429, 503])("reads Retry-After on a %i", async (status) => {
+    replies(envelope(status, null, [], { "retry-after": "42" }))
 
-    await expect(apiClient.post("/auth/change-password", {})).rejects.toMatchObject({ status: 429, retryAfterSeconds: 42 })
+    await expect(apiClient.post("/auth/change-password", {})).rejects.toMatchObject({ status, retryAfterSeconds: 42 })
   })
 
   it("throws ApiError on a non-2xx with no JSON body", async () => {

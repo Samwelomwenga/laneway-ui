@@ -37,6 +37,14 @@ export class NetworkError extends Error {
   }
 }
 
+/** The connection broke after laneway-api started sending the zip, so the start counted. */
+export class ExportDroppedError extends Error {
+  constructor(cause: unknown) {
+    super("The data export stopped before its last byte", { cause })
+    this.name = "ExportDroppedError"
+  }
+}
+
 /** laneway-api answers 404 for something missing and 403 for something the user can't reach. */
 export function isMissingOrHidden(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 404 || error.status === 403)
