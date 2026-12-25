@@ -563,6 +563,7 @@ The split edge is the layout for sign-in, sign-up, forgot password, and check yo
 - Below 64rem the panel hides, and a hero mascot sits above the heading.
 - The caption is the same on every screen: "A list for each stage, a card for each task. Drag the card when the work moves."
 - Call it "the split edge's panel". It's never a term of its own, so it doesn't clash with the members panel.
+- The legal footer, with Terms, Privacy, and Delete your account in `meta`, sits at the bottom of the form column.
 
 ### Legal pages
 

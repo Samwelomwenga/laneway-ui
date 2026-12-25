@@ -1,6 +1,6 @@
 "use client"
 
-import { Logout03Icon, Settings01Icon } from "@hugeicons/core-free-icons"
+import { LegalDocument01Icon, Logout03Icon, Settings01Icon, Shield01Icon } from "@hugeicons/core-free-icons"
 import { useQuery } from "@tanstack/react-query"
 import Link from "next/link"
 import { useState } from "react"
@@ -82,6 +82,15 @@ function UserMenu({ user }: Readonly<{ user: MenuUser }>) {
           </DropdownMenuLinkItem>
           <DropdownMenuSeparator />
           <ThemeMenuGroup />
+          <DropdownMenuSeparator />
+          <DropdownMenuLinkItem render={<Link href="/terms" />} onClick={() => setOpenMobile(false)}>
+            <Icon icon={LegalDocument01Icon} />
+            Terms of Service
+          </DropdownMenuLinkItem>
+          <DropdownMenuLinkItem render={<Link href="/privacy" />} onClick={() => setOpenMobile(false)}>
+            <Icon icon={Shield01Icon} />
+            Privacy policy
+          </DropdownMenuLinkItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => setConfirming(true)}>
             <Icon icon={Logout03Icon} />
