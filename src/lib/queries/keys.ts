@@ -40,6 +40,8 @@ export const activityKeys = createKeys("activity")
 
 export const copyJobKeys = createKeys("copyJobs")
 
+export const dataExportKeys = createKeys("dataExport")
+
 const usernameBase = createKeys("username")
 
 export const usernameKeys = {

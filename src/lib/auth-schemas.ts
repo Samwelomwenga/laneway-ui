@@ -68,6 +68,8 @@ export const changePasswordSchema = z.object({
 
 export const leaveLanewaySchema = z.object({ password: passwordField })
 
+export const downloadDataSchema = z.object({ exportPassword: passwordField })
+
 export const changeEmailSchema = z.object({
   newEmail: z.email({
     error: issue => issue.input === ""

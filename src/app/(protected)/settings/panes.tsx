@@ -2,6 +2,7 @@
 
 import type { Profile } from "@/types/api/user"
 import { useQuery } from "@tanstack/react-query"
+import { DownloadData, useDownloadDisclosure } from "@/app/(protected)/settings/download-data"
 import { EmailSettings } from "@/app/(protected)/settings/email-settings"
 import { LeaveForm } from "@/app/(protected)/settings/leave-form"
 import { PasswordForm } from "@/app/(protected)/settings/password-form"
@@ -9,8 +10,10 @@ import { SessionsList } from "@/app/(protected)/settings/sessions-list"
 import { ApiErrorNotice } from "@/components/api-error-notice"
 import { DeletedWorkspaces } from "@/components/deletion/deleted-workspaces"
 import { ThemeRadioGroup } from "@/components/theme-choices"
+import { Button } from "@/components/ui/button"
 import { useDeletionPreview } from "@/hooks/use-auth"
-import { profileQueries } from "@/hooks/use-profile"
+import { useDataExportStatus } from "@/hooks/use-data-export"
+import { profileQueries, useTimeZone } from "@/hooks/use-profile"
 import { fullName } from "@/lib/api/profile"
 import { soleAdminPlaces } from "@/lib/auth/last-admin"
 import { formatDateIn, formatDateTimeIn } from "@/lib/dates"
@@ -58,7 +61,37 @@ export function ProfilePane() {
           </dl>
         )}
       </WithProfile>
+      <YourData />
     </>
+  )
+}
+
+function YourData() {
+  const status = useDataExportStatus()
+  const timeZone = useTimeZone()
+  const download = useDownloadDisclosure()
+  const lastCompletedAt = status.data?.lastCompletedAt ?? null
+  return (
+    <section aria-labelledby="your-data" className="mt-section-gap max-w-150 border-t pt-section-gap">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 id="your-data" className="text-heading">Your data</h3>
+          {status.isSuccess && (
+            <p className="mt-1 text-body text-muted-foreground">
+              {lastCompletedAt === null
+                ? "A zip of everything Laneway holds about you."
+                : `Last downloaded ${formatDateTimeIn(lastCompletedAt, timeZone)}.`}
+            </p>
+          )}
+        </div>
+        {!download.open && <Button variant="secondary" ref={download.returnFocusRef} onClick={download.show}>Download…</Button>}
+      </div>
+      {download.open && (
+        <div className="mt-section-gap">
+          <DownloadData onClose={download.close} />
+        </div>
+      )}
+    </section>
   )
 }
 
