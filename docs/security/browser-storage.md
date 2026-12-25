@@ -2,7 +2,7 @@
 
 Every key laneway-ui keeps in `localStorage` or `sessionStorage`, and what happens to it when a session ends. A new key goes in this table in the same diff.
 
-`endBrowserSession()` in `src/lib/auth/browser-state.ts` runs on every way a session ends in this browser: sign-out, ending this device's session, sign out everywhere, Leave Laneway, a password reset or email change undo, a sign-out heard from another tab, and a refresh 401. It calls `clearBrowserState()`, which removes the keys marked "cleared" and starts a new Faro session. Then it writes `lnw:kicked`, or removes it when this tab ended the session itself.
+`endBrowserSession()` in `src/lib/auth/browser-state.ts` runs on every way a session ends in this browser: sign-out, ending this device's session, sign out everywhere, Leave Laneway, confirming a delete link, a password reset or email change undo, a sign-out heard from another tab, and a refresh 401. It calls `clearBrowserState()`, which removes the keys marked "cleared" and starts a new Faro session. Then it writes `lnw:kicked`, or removes it when this tab ended the session itself.
 
 A new key joins `clearBrowserState()`, or its own file says why it survives sign-out.
 

@@ -3,7 +3,7 @@ import pg from "pg"
 import { DATABASE_URL } from "./stack"
 
 /** The laneway-api `MessageType` names whose emails carry a link, stored as strings in `"Deliveries"."Type"`. */
-type EmailType = "VerifyEmail" | "ResetPassword" | "ConfirmEmailChange" | "EmailChanged"
+type EmailType = "VerifyEmail" | "ResetPassword" | "ConfirmEmailChange" | "EmailChanged" | "ConfirmDeletion"
 
 const pool = new pg.Pool({ connectionString: DATABASE_URL, max: 2, allowExitOnIdle: true })
 

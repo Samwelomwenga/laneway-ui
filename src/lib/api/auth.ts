@@ -59,6 +59,20 @@ export async function previewDeletion(signal?: AbortSignal): Promise<DeletionPre
   return apiClient.get("/auth/deletion-preview", { signal })
 }
 
+export async function requestDeleteLink(email: string): Promise<void> {
+  await apiClient.post("/auth/delete-request", { email }, NO_REFRESH)
+}
+
+/** Leaves the link usable. */
+export async function previewDeleteRequest({ token }: { token: string }): Promise<DeletionPreview> {
+  return apiClient.post("/auth/delete-request/preview", { token }, NO_REFRESH)
+}
+
+/** Starts the user's pending deletion and ends every session, but leaves this device's cookies. */
+export async function confirmDeleteRequest({ token }: { token: string }): Promise<void> {
+  await apiClient.post("/auth/delete-request/confirm", { token }, NO_REFRESH)
+}
+
 /** Starts the user's pending deletion, ends every session, and clears this device's cookies. */
 export async function leaveLaneway({ password }: { password: string }): Promise<void> {
   await apiClient.post("/auth/delete-user", { password })

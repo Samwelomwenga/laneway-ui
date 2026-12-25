@@ -6,6 +6,8 @@ export const BOARDS: LinkTarget = { label: "Go to your boards", href: "/" }
 
 export const EMAIL_SETTINGS: LinkTarget = { label: "Go to email settings", href: "/settings/email" }
 
+export const NEW_DELETE_LINK: LinkTarget = { label: "Get a new link", href: "/delete-account" }
+
 export const FORGOT_PASSWORD: LinkTarget = { label: "Reset your password", href: "/forgot-password" }
 
 export const MISSING = {

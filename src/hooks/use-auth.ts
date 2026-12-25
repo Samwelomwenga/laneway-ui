@@ -7,10 +7,13 @@ import {
   cancelDeletion,
   changeEmail,
   changePassword,
+  confirmDeleteRequest,
   confirmEmailChange,
   forgotPassword,
   leaveLaneway,
+  previewDeleteRequest,
   previewDeletion,
+  requestDeleteLink,
   resendVerification,
   resetPassword,
   signIn,
@@ -140,6 +143,18 @@ export function useDeletionPreview() {
     queryFn: async ({ signal }) => previewDeletion(signal),
     staleTime: 0,
   })
+}
+
+export function useRequestDeleteLink() {
+  return useMutation({ mutationFn: requestDeleteLink })
+}
+
+export function usePreviewDeleteRequest() {
+  return useMutation({ mutationFn: previewDeleteRequest })
+}
+
+export function useConfirmDeleteRequest() {
+  return useEndingEverySession(confirmDeleteRequest)
 }
 
 export function useCancelDeletion() {

@@ -423,7 +423,7 @@ Calm and solid. 0.75rem corners, 2.25rem tall, 0.875rem inline padding, 2.75rem 
 - **Primary:** lime fill with dark olive text. One per view at most.
 - **Secondary:** `secondary` fill with `foreground` text. Share in the board header uses it.
 - **Ghost and icon:** no fill at rest and the faint lime `accent` on hover. Icon buttons are 1.75rem.
-- **Destructive:** a faint `destructive` tint with `destructive` text, shadcn's own variant. Only for an action nobody can undo, like Sign out everywhere, and for Leave Laneway, which can be undone for 14 days only.
+- **Destructive:** a faint `destructive` tint with `destructive` text, shadcn's own variant. Only for an action nobody can undo, like Sign out everywhere, and for Leave Laneway and "Delete my account", which can be undone for 14 days only.
 - **Focus:** a visible ring in `ring`, which is olive in light mode and lime in dark mode, at 3:1 or better against what it sits on.
 
 ### Chips and labels
@@ -508,6 +508,7 @@ Cobble, a small matte pebble creature. It appears only on screens that would oth
 | Full-page error                                     | apologetic                          | still                     | hero                         |
 | Full-page offline, nothing cached                   | waiting                             | still                     | hero                         |
 | Sign-in, sign-up, forgot password, check your email | neutral base                        | still                     | panel from 64rem, hero below |
+| Delete account, and its confirm screen              | neutral base                        | still                     | panel from 64rem, hero below |
 | Email verified, password reset done                 | pleased                             | still                     | hero                         |
 | Email-link page, ready or working                   | neutral base, waiting while working | still                     | hero                         |
 | Email-link page, done                               | pleased                             | still                     | hero                         |
@@ -551,7 +552,7 @@ The shell is only 1.5 to 3.7:1 against the light board. That is accepted for `ar
 
 ### Split edge
 
-The split edge is the layout for sign-in, sign-up, forgot password, and check your email, and for no other screen. Email-link pages, 404, errors, onboarding, and empty states stay centered edges. `SplitEdge` in `src/components/split-edge.tsx` builds it.
+The split edge is the layout for sign-in, sign-up, forgot password, check your email, and the two delete-account pages, and for no other screen. Every other email-link page, 404, errors, onboarding, and empty states stay centered edges. `SplitEdge` in `src/components/split-edge.tsx` builds it.
 
 - From 64rem up there are two equal columns with no gap and no page padding. The form is on the left and the panel on the right.
 - The form column has "Laneway" in `title` at the top left, with 1.5rem padding above and below, 1rem at the sides, and 2.5rem at the sides from 64rem up. The form is centered in its half. It stops at 24rem wide, and at 28rem from 64rem up, so less empty space surrounds it on a wide screen.
@@ -587,6 +588,17 @@ When the terms change, one full page replaces every signed-in screen until the u
 - The checkbox enables "Continue to Laneway".
 - A tab opened before the new terms shipped doesn't have their text. It shows a Reload button in place of the terms and the checkbox.
 - Below a top border are the ways out, as link buttons. Leave Laneway opens its form in place, under the links. Sign out opens the same dialog as the user menu.
+
+### Delete-account pages
+
+`/delete-account` asks for an email, and the link it sends opens `/delete-account/confirm`. Both are split edges, because the confirm screen's lists are too long for a centered edge. `DeleteAccountEdge` in `src/components/deletion/delete-account-edge.tsx` builds the frame.
+
+- `/delete-account` shows the same "Check your email" screen for every address. What deletion erases and keeps sits in a closed `details`, with the privacy address under it.
+- The confirm screen first shows one button, "See what gets deleted". Mail scanners open links, so nothing calls laneway-api until a press.
+- The review screen then shows the user's email, the deletion date, the workspaces that go too, and the erased and kept lists. Its headline takes focus.
+- If the user is the only admin of a place other people use, an error notice names it and "Delete my account" stays disabled.
+- The checkbox enables "Delete my account", which is destructive. Its confirmation shows the date and a secondary Sign in button.
+- The date uses the browser's time zone, because nobody is signed in.
 
 ### Pending deletion screen
 

@@ -18,6 +18,10 @@ export function formatDateIn(iso: string, timeZone: string): string {
   return formatIn(iso, DATE, timeZone)
 }
 
+export function formatDateInBrowserZone(iso: string): string {
+  return format(iso, DATE)
+}
+
 /** Relative under a day, like `5 min ago`, else `Dec 3 at 14:05` in `timeZone`. */
 export function formatEntryTime(iso: string, timeZone: string, now: Date): string {
   const minutes = differenceInMinutes(now, iso)

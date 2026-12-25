@@ -4,6 +4,8 @@ const ROUTE_PATTERNS = [
   "/api/health",
   "/check-your-email",
   "/confirm-email-change",
+  "/delete-account",
+  "/delete-account/confirm",
   "/forgot-password",
   "/left",
   "/privacy",

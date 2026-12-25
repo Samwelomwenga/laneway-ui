@@ -10,6 +10,8 @@ const PUBLIC_PATHS: ReadonlySet<string> = new Set([
   "/confirm-email-change",
   "/undo-email-change",
   "/unsubscribe-invites",
+  "/delete-account",
+  "/delete-account/confirm",
   "/signed-out",
   "/left",
 ])
