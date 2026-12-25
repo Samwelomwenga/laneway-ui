@@ -5,10 +5,10 @@ import { useState } from "react"
 import { FormProvider, useForm, useFormState } from "react-hook-form"
 import { FormOutcome } from "@/app/(protected)/settings/form-outcome"
 import { usePasswordChecked } from "@/app/(protected)/settings/use-password-checked"
+import { ConfirmCheckbox } from "@/components/auth/confirm-checkbox"
 import { PasswordField } from "@/components/auth/password-field"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Field, FieldGroup, FieldLabel, FieldSet } from "@/components/ui/field"
+import { FieldGroup, FieldSet } from "@/components/ui/field"
 import { useLeaveLaneway } from "@/hooks/use-auth"
 import { useUnsaved } from "@/hooks/use-unsaved"
 import { leaveLanewaySchema } from "@/lib/auth-schemas"
@@ -40,10 +40,9 @@ export function LeaveForm() {
         >
           <FieldSet disabled={check.blocked}>
             <FieldGroup>
-              <Field orientation="horizontal" className="items-start">
-                <Checkbox id="understood" checked={understood} onCheckedChange={setUnderstood} className="mt-1" />
-                <FieldLabel htmlFor="understood" className="text-body">I understand this deletes me from Laneway for good.</FieldLabel>
-              </Field>
+              <ConfirmCheckbox id="understood" checked={understood} onCheckedChange={setUnderstood}>
+                I understand this deletes me from Laneway for good.
+              </ConfirmCheckbox>
               <PasswordField name="password" label="Password" autoComplete="current-password" />
               <div>
                 <Button type="submit" variant="destructive" disabled={!understood || check.pending}>
