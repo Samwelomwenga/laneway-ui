@@ -5,8 +5,8 @@ import { useState } from "react"
 import { FormProvider, useForm, useFormState } from "react-hook-form"
 import { FormOutcome } from "@/app/(protected)/settings/form-outcome"
 import { usePasswordChecked } from "@/app/(protected)/settings/use-password-checked"
-import { ConfirmCheckbox } from "@/components/auth/confirm-checkbox"
 import { PasswordField } from "@/components/auth/password-field"
+import { UnderstoodCheckbox } from "@/components/deletion/understood-checkbox"
 import { Button } from "@/components/ui/button"
 import { FieldGroup, FieldSet } from "@/components/ui/field"
 import { useLeaveLaneway } from "@/hooks/use-auth"
@@ -50,9 +50,7 @@ export function LeaveForm({ deletionDate, soleAdminOf }: LeaveFormProps) {
         >
           <FieldSet disabled={check.blocked || refused}>
             <FieldGroup>
-              <ConfirmCheckbox id="understood" checked={understood} onCheckedChange={setUnderstood}>
-                {`I understand my account is deleted on ${deletionDate} unless I sign in and cancel.`}
-              </ConfirmCheckbox>
+              <UnderstoodCheckbox deletionDate={deletionDate} checked={understood} onCheckedChange={setUnderstood} />
               <PasswordField name="password" label="Password" autoComplete="current-password" />
               <div>
                 <Button type="submit" variant="destructive" disabled={!understood || check.pending}>

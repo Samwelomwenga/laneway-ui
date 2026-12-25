@@ -1,12 +1,8 @@
 import type { Page } from "@playwright/test"
-import { addDays, format } from "date-fns"
 import { leaveLaneway, seedAs, seedAsNewUser } from "./api"
 import { gotoHydrated, newUser, signedInUser, signIn } from "./auth"
+import { inTwoWeeks } from "./dates"
 import { expect, test } from "./fixtures"
-
-function inTwoWeeks(): string {
-  return format(addDays(new Date(), 14), "MMM d, yyyy")
-}
 
 function pendingScreen(page: Page, date: string) {
   return page.getByRole("heading", { level: 1, name: `Your account will be deleted on ${date}` })

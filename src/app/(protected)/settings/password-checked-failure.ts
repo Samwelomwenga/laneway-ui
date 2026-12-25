@@ -2,6 +2,7 @@ import type { PasswordCheckedFailure } from "@/types/auth"
 import { ApiError } from "@/lib/api/errors"
 import { copyForError, lastAdminCopy } from "@/lib/auth/error-copy"
 import { retryAfterOf } from "@/lib/auth/form-state"
+import { refusedPlaces } from "@/lib/auth/last-admin"
 
 const FAILED = { reason: "failed" } as const
 
@@ -15,7 +16,7 @@ export function passwordCheckedFailure(error: Error): PasswordCheckedFailure {
       retryAfterSeconds: retryAfterOf(error),
     }
   }
-  const soleAdminOf = error.errors.filter(entry => entry.code === "lastAdmin").flatMap(entry => quotedName(entry.message) ?? [])
+  const soleAdminOf = refusedPlaces(error)
   if (soleAdminOf.length > 0) {
     return {
       reason: "refused",
@@ -31,13 +32,4 @@ export function passwordCheckedFailure(error: Error): PasswordCheckedFailure {
   return Object.keys(errors).length > 0
     ? { reason: "invalid", errors }
     : FAILED
-}
-
-/** laneway-api names the place only inside its message, as `the board 'Roadmap'`. */
-function quotedName(message: string): string | null {
-  const first = message.indexOf("'")
-  const last = message.lastIndexOf("'")
-  return last > first
-    ? message.slice(first + 1, last)
-    : null
 }
