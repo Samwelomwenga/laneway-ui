@@ -44,3 +44,13 @@ export async function inviteUnsubscribeToken(address: string): Promise<string> {
   }, { message: `no pending invite email to ${address}` }).not.toBe("")
   return token
 }
+
+export async function acceptedVersions(email: string): Promise<{ terms: string, privacyPolicy: string }> {
+  const { rows } = await pool.query<{ terms: string, privacyPolicy: string }>(
+    `SELECT a."TermsVersion"::text AS terms, a."PrivacyPolicyVersion"::text AS "privacyPolicy"
+     FROM "TermsAcceptances" a JOIN "Users" u ON u."Id" = a."UserId" WHERE u."Email" = $1`,
+    [email],
+  )
+  expect(rows, `${email} has no terms acceptance`).toHaveLength(1)
+  return rows[0]!
+}

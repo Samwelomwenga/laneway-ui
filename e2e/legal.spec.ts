@@ -1,6 +1,17 @@
 import { formatEffectiveDate, PRIVACY_VERSION, TERMS_VERSION } from "../src/lib/legal/versions"
-import { gotoHydrated, signedInUser } from "./auth"
+import { signUpAccepting } from "./api"
+import { gotoHydrated, newUser, signedInUser } from "./auth"
+import { acceptedVersions } from "./database"
 import { expect, test } from "./fixtures"
+
+test("the pages' versions are the ones laneway-api records at sign-up", async ({ clientIp }) => {
+  const user = newUser()
+
+  const signUp = await signUpAccepting(user, TERMS_VERSION, clientIp)
+
+  expect(signUp.ok, `the API refused terms version ${TERMS_VERSION}: ${await signUp.text()}`).toBe(true)
+  expect(await acceptedVersions(user.email)).toEqual({ terms: TERMS_VERSION, privacyPolicy: PRIVACY_VERSION })
+})
 
 test("the sign-in footer opens the terms, and the terms page links on to the privacy policy", async ({ page }) => {
   await page.goto("/sign-in")

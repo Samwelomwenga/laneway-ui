@@ -50,6 +50,19 @@ export async function signOutEverywhere(user: Credentials, clientIp: string): Pr
   expect(signOut.ok, "sign out everywhere failed").toBe(true)
 }
 
+export async function signUpAccepting(user: NewUser, termsVersion: string, clientIp: string): Promise<Response> {
+  return callAsProxy("/api/v1/auth/sign-up", {
+    clientIp,
+    body: {
+      ...user,
+      language: "en-US",
+      timeZone: "UTC",
+      termsVersion,
+      ageConfirmed: true,
+    },
+  })
+}
+
 /** Spends the hourly email-request allowance for `clientIp`, so its next request gets a 429. */
 export async function spendEmailRequests(clientIp: string): Promise<void> {
   for (let request = 0; request < EMAIL_REQUEST_CAP; request++) {
