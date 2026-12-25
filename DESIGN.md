@@ -423,7 +423,7 @@ Calm and solid. 0.75rem corners, 2.25rem tall, 0.875rem inline padding, 2.75rem 
 - **Primary:** lime fill with dark olive text. One per view at most.
 - **Secondary:** `secondary` fill with `foreground` text. Share in the board header uses it.
 - **Ghost and icon:** no fill at rest and the faint lime `accent` on hover. Icon buttons are 1.75rem.
-- **Destructive:** a faint `destructive` tint with `destructive` text, shadcn's own variant. Only for an action nobody can undo, like Leave Laneway and Sign out everywhere.
+- **Destructive:** a faint `destructive` tint with `destructive` text, shadcn's own variant. Only for an action nobody can undo, like Sign out everywhere, and for Leave Laneway and "Delete my account", which can be undone for 14 days only.
 - **Focus:** a visible ring in `ring`, which is olive in light mode and lime in dark mode, at 3:1 or better against what it sits on.
 
 ### Chips and labels
@@ -485,7 +485,7 @@ The sidebar uses `sidebar`, 1.25rem `nav` icons, and lime `sidebar-accent` with 
 - **Avatar:** 2rem initials disc in one of the four moss steps, initials at 40% of the size and weight 600. Every avatar is `aria-hidden`, because a name always sits beside it or in the button's label.
 - **Stack:** in the board header, 2rem avatars overlapping 0.375rem, each with a 2px `background` ring. Three faces, then a +N disc in `muted` with `muted-foreground` text. Four members show all four. The stack is one button, "Board members, N", at control height.
 - **Share:** a `secondary` button beside the stack, icon and label from 40rem up, icon only below 40rem. It shows only to people who may add members.
-- **Members panel:** 22.5rem wide. At 64rem and up it sits beside the board, and the board narrows instead of sitting under it. From 40rem to 64rem it slides over the board's right side with a scrim, and the board keeps its width. Full screen below 40rem. `popover` surface with `--shadow-popover`. Members group under Admins, Normals, and Observers with counts, and an empty group hides. A row has the avatar, the full name, a "you" marker, and "@username" below. Guests get an outlined "Guest" pill titled "Not a member of this workspace".
+- **Members panel:** 22.5rem wide. At 64rem and up it sits beside the board, and the board narrows instead of sitting under it. From 40rem to 64rem it slides over the board's right side with a scrim, and the board keeps its width. Full screen below 40rem. `popover` surface with `--shadow-popover`. Members group under Admins, Normals, and Observers with counts, and an empty group hides. A row has the avatar, the full name, a "you" marker, and "@username" below. Guests get an outlined "Guest" pill titled "Not a member of this workspace". Someone who asked to be deleted gets an outlined "Pending deletion" pill, here and in the workspace's member list.
 - **Role change:** only an admin sees it. Each row is a "Change role" button with `aria-expanded` that opens a radio group:
   - Admin: "Changes anything, including members and board settings."
   - Normal: "Adds, edits, and moves lists and cards."
@@ -508,12 +508,14 @@ Cobble, a small matte pebble creature. It appears only on screens that would oth
 | Full-page error                                     | apologetic                          | still                     | hero                         |
 | Full-page offline, nothing cached                   | waiting                             | still                     | hero                         |
 | Sign-in, sign-up, forgot password, check your email | neutral base                        | still                     | panel from 64rem, hero below |
+| Delete account, and its confirm screen              | neutral base                        | still                     | panel from 64rem, hero below |
 | Email verified, password reset done                 | pleased                             | still                     | hero                         |
 | Email-link page, ready or working                   | neutral base, waiting while working | still                     | hero                         |
 | Email-link page, done                               | pleased                             | still                     | hero                         |
 | Email-link page, any failure                        | puzzled                             | still                     | hero                         |
 | Signed out                                          | inviting                            | still                     | hero                         |
 | Left Laneway                                        | neutral base                        | still                     | hero                         |
+| Pending deletion                                    | waiting                             | still                     | hero                         |
 
 - 404 and "can't read this board" share one screen, so the app never reveals that a private board exists.
 - Stills are transparent PNGs, named like `cobble-pleased.png`. The one clip is WebM with an HEVC fallback for Safari. It plays once in under 5 seconds and rests on its last frame. Nothing loops.
@@ -550,7 +552,7 @@ The shell is only 1.5 to 3.7:1 against the light board. That is accepted for `ar
 
 ### Split edge
 
-The split edge is the layout for sign-in, sign-up, forgot password, and check your email, and for no other screen. Email-link pages, 404, errors, onboarding, and empty states stay centered edges. `SplitEdge` in `src/components/split-edge.tsx` builds it.
+The split edge is the layout for sign-in, sign-up, forgot password, check your email, and the two delete-account pages, and for no other screen. Every other email-link page, 404, errors, onboarding, and empty states stay centered edges. `SplitEdge` in `src/components/split-edge.tsx` builds it.
 
 - From 64rem up there are two equal columns with no gap and no page padding. The form is on the left and the panel on the right.
 - The form column has "Laneway" in `title` at the top left, with 1.5rem padding above and below, 1rem at the sides, and 2.5rem at the sides from 64rem up. The form is centered in its half. It stops at 24rem wide, and at 28rem from 64rem up, so less empty space surrounds it on a wide screen.
@@ -563,6 +565,58 @@ The split edge is the layout for sign-in, sign-up, forgot password, and check yo
 - Below 64rem the panel hides, and a hero mascot sits above the heading.
 - The caption is the same on every screen: "A list for each stage, a card for each task. Drag the card when the work moves."
 - Call it "the split edge's panel". It's never a term of its own, so it doesn't clash with the members panel.
+- The legal footer, with Terms, Privacy, and Delete your account in `meta`, sits at the bottom of the form column.
+
+### Legal pages
+
+`/terms` and `/privacy` are plain documents, not edges. `LegalPage` in `src/components/legal/legal-page.tsx` builds them.
+
+- A top bar holds "Laneway" in `title`, linking home, over a bottom border.
+- From 48rem up, a 13rem contents column of section links sticks to the left. Below 48rem it hides.
+- The text column stops at 68ch. The title is display, each section heading is `title`, and the text is `body`.
+- "In effect from <date>" sits under the title in `muted-foreground`. An earlier version gives the day it stopped applying and links to the current one.
+- The page ends with the contact address, then the legal footer.
+
+### Accept screen
+
+When the terms change, one full page replaces every signed-in screen until the user accepts. It isn't an edge, because the user has a document to read, so it has no mascot. It has no sidebar either. `AcceptTerms` in `src/app/(protected)/accept-terms.tsx` builds it.
+
+- The page fill is `secondary`. One column stops at 45rem, with "Laneway" in `title` at the top.
+- "The terms changed" is display and takes focus when the screen appears. Under it, in `muted-foreground`, are the new date and the date of the version the user accepted.
+- "What changed" is a bulleted list under a `heading`. It hides when there's nothing to list.
+- The whole new terms sit in a 20rem scroll box on `background`, and the keyboard can scroll it.
+- The checkbox enables "Continue to Laneway".
+- A tab opened before the new terms shipped doesn't have their text. It shows a Reload button in place of the terms and the checkbox.
+- Below a top border are the ways out, as link buttons. Download your data and Leave Laneway each open their form in place, under the links. Sign out opens the same dialog as the user menu.
+
+### Delete-account pages
+
+`/delete-account` asks for an email, and the link it sends opens `/delete-account/confirm`. Both are split edges, because the confirm screen's lists are too long for a centered edge. `DeleteAccountEdge` in `src/components/deletion/delete-account-edge.tsx` builds the frame.
+
+- `/delete-account` shows the same "Check your email" screen for every address. What deletion erases and keeps sits in a closed `details`, with the privacy address under it.
+- The confirm screen first shows one button, "See what gets deleted". Mail scanners open links, so nothing calls laneway-api until a press.
+- The review screen then shows the user's email, the deletion date, the workspaces that go too, and the erased and kept lists. Its headline takes focus.
+- If the user is the only admin of a place other people use, an error notice names it and "Delete my account" stays disabled.
+- The checkbox enables "Delete my account", which is destructive. Its confirmation shows the date and a secondary Sign in button.
+- The date uses the browser's time zone, because nobody is signed in.
+
+### Pending deletion screen
+
+From the day a user asks to be deleted until their deletion date, one edge replaces every signed-in screen. `DeletionGate` in `src/app/(protected)/deletion-gate.tsx` shows it when the profile has a deletion date. It sits outside the accept screen's gate, because laneway-api checks pending deletion before the terms.
+
+- The headline is "Your account will be deleted on <date>", with the waiting mascot. It takes focus when the screen appears.
+- Cancel deletion is the primary button and returns to the page underneath. Download your data is secondary and opens the data export form under the buttons. Sign out is a ghost button and opens the same dialog as the user menu.
+
+### Data export form
+
+One form downloads a user's data export. It opens in place from "Your data" at the bottom of Profile, from Leave Laneway, from the pending deletion screen, and from the accept screen. `DownloadData` in `src/app/(protected)/settings/download-data.tsx` builds it.
+
+- The button that opens it hides while it's open. The form takes focus, and the button gets focus back when the form closes.
+- "Your data" shows when the user's last data export finished. Before the first one, it says what the zip is.
+- The form lists what the zip holds, then asks for the password. Download is a secondary button, because the pending deletion and accept screens already have a primary one. "N of 5 left today" sits across from the buttons.
+- An incorrect password shows under the field. Every other refusal is an error notice above it. With none left today, the notice names the time the user can start another, and the field and Download are disabled.
+- While the zip arrives, a busy bar and the size received replace the form. laneway-api doesn't know the size up front, so the bar never shows a share. Leaving the page closes the form and stops the data export.
+- The last step names the saved file and offers Done.
 
 ### Motion
 

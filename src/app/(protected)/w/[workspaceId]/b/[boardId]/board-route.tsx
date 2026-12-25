@@ -70,7 +70,7 @@ function BoardContainer({ workspaceId, boardId }: Readonly<{ workspaceId: string
   const { panel, setPanel } = usePanelParam()
   const [copying, setCopying] = useState<string>()
   const [copyingList, setCopyingList] = useState<string>()
-  const copyJobs = useBoardCopyJobs(boardId, board, userId, panel === MENU_PANEL)
+  const copyJobs = useBoardCopyJobs(boardId, board, panel === MENU_PANEL)
   const error = boardError ?? abilityError
   if (isMissingOrHidden(error)) {
     return (

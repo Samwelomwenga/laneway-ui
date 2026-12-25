@@ -1,5 +1,5 @@
 import { signOutEverywhere } from "./api"
-import { ACCESS_COOKIE, gotoHydrated, REFRESH_COOKIE, signedInUser } from "./auth"
+import { ACCESS_COOKIE, gotoHydrated, REFRESH_COOKIE, signedInUser, signIn } from "./auth"
 import { expect, test } from "./fixtures"
 
 test("signing out sends a second tab to sign-in", async ({ page, context }) => {
@@ -61,7 +61,7 @@ test("a session ended elsewhere lands on the ended notice", async ({ page, conte
   await expect(page.getByText("Your session ended.")).toBeVisible()
 })
 
-test("a write that gets a 401 names the lost change on sign-in", async ({ page, context }) => {
+test("a write that gets a 401 names the lost change once the same user signs back in", async ({ page, context }) => {
   const user = await signedInUser(page)
   const newEmail = `new-${user.email}`
   await gotoHydrated(page, "/settings/email")
@@ -73,6 +73,12 @@ test("a write that gets a 401 names the lost change on sign-in", async ({ page, 
   await page.getByRole("button", { name: "Send confirmation link" }).click()
 
   await expect(page).toHaveURL("/sign-in?returnTo=%2Fsettings%2Femail")
+  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible()
+  await expect(page.getByText("This change didn't save:")).toBeHidden()
+
+  await signIn(page, user)
+
+  await expect(page).toHaveURL("/settings/email")
   await expect(page.getByText("This change didn't save:")).toBeVisible()
   await expect(page.getByRole("listitem").filter({ hasText: `Change your email to ${newEmail}` })).toBeVisible()
 })

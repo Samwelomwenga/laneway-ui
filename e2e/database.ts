@@ -1,9 +1,10 @@
 import { expect } from "@playwright/test"
 import pg from "pg"
+import { DAILY_EXPORTS } from "../src/lib/auth/export-copy"
 import { DATABASE_URL } from "./stack"
 
 /** The laneway-api `MessageType` names whose emails carry a link, stored as strings in `"Deliveries"."Type"`. */
-type EmailType = "VerifyEmail" | "ResetPassword" | "ConfirmEmailChange" | "EmailChanged"
+type EmailType = "VerifyEmail" | "ResetPassword" | "ConfirmEmailChange" | "EmailChanged" | "ConfirmDeletion"
 
 const pool = new pg.Pool({ connectionString: DATABASE_URL, max: 2, allowExitOnIdle: true })
 
@@ -43,4 +44,31 @@ export async function inviteUnsubscribeToken(address: string): Promise<string> {
     return token
   }, { message: `no pending invite email to ${address}` }).not.toBe("")
   return token
+}
+
+export async function spendExportStarts(email: string): Promise<void> {
+  const { rowCount } = await pool.query(
+    `INSERT INTO "ExportRecords" ("Id", "UserId", "StartedAt", "FormatVersion")
+     SELECT gen_random_uuid(), u."Id", now() - interval '1 hour', 1 FROM "Users" u, generate_series(1, $2::int) WHERE u."Email" = $1`,
+    [email, DAILY_EXPORTS],
+  )
+  expect(rowCount, `no user signs in with ${email}`).toBe(DAILY_EXPORTS)
+}
+
+export async function moveAcceptanceTo(email: string, termsVersion: string): Promise<void> {
+  const { rowCount } = await pool.query(
+    `UPDATE "TermsAcceptances" a SET "TermsVersion" = $2 FROM "Users" u WHERE u."Id" = a."UserId" AND u."Email" = $1`,
+    [email, termsVersion],
+  )
+  expect(rowCount, `${email} has no terms acceptance to move`).toBe(1)
+}
+
+export async function acceptedVersions(email: string): Promise<{ terms: string, privacyPolicy: string }> {
+  const { rows } = await pool.query<{ terms: string, privacyPolicy: string }>(
+    `SELECT a."TermsVersion"::text AS terms, a."PrivacyPolicyVersion"::text AS "privacyPolicy"
+     FROM "TermsAcceptances" a JOIN "Users" u ON u."Id" = a."UserId" WHERE u."Email" = $1`,
+    [email],
+  )
+  expect(rows, `${email} has no terms acceptance`).toHaveLength(1)
+  return rows[0]!
 }

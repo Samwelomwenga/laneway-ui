@@ -29,14 +29,20 @@ export function newUser(): NewUser {
   }
 }
 
-export async function signUp(page: Page, user: NewUser): Promise<void> {
+export async function submitSignUp(page: Page, user: NewUser): Promise<void> {
   await gotoHydrated(page, "/sign-up")
   await page.getByLabel("First name").fill(user.firstName)
   await page.getByLabel("Last name").fill(user.lastName)
   await page.getByLabel("Username").fill(user.username)
   await page.getByLabel("Email").fill(user.email)
   await page.getByLabel("Password", { exact: true }).fill(user.password)
+  await page.getByRole("checkbox", { name: "I agree to the Terms of Service" }).click()
+  await page.getByRole("checkbox", { name: "I am 18 or older" }).click()
   await page.getByRole("button", { name: "Sign up" }).click()
+}
+
+export async function signUp(page: Page, user: NewUser): Promise<void> {
+  await submitSignUp(page, user)
   await expect(page).toHaveURL("/check-your-email")
 }
 
@@ -48,7 +54,7 @@ export async function signUp(page: Page, user: NewUser): Promise<void> {
 export async function signIn(page: Page, user: Credentials): Promise<void> {
   const submit = page.getByRole("button", { name: "Sign in" })
   await expect.poll(async () => submit.evaluate(button => Object.keys(button).some(key => key.startsWith("__reactProps$")))).toBe(true)
-  await page.getByLabel("Email").fill(user.email)
+  await page.getByLabel("Email", { exact: true }).fill(user.email)
   await page.getByLabel("Password", { exact: true }).fill(user.password)
   await submit.click()
 }

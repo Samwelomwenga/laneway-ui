@@ -157,10 +157,10 @@ describe("apiClient results", () => {
     })
   })
 
-  it("reads Retry-After on a 429", async () => {
-    replies(envelope(429, null, [], { "retry-after": "42" }))
+  it.each([429, 503])("reads Retry-After on a %i", async (status) => {
+    replies(envelope(status, null, [], { "retry-after": "42" }))
 
-    await expect(apiClient.post("/auth/change-password", {})).rejects.toMatchObject({ status: 429, retryAfterSeconds: 42 })
+    await expect(apiClient.post("/auth/change-password", {})).rejects.toMatchObject({ status, retryAfterSeconds: 42 })
   })
 
   it("throws ApiError on a non-2xx with no JSON body", async () => {
@@ -343,6 +343,17 @@ describe("apiClient 401 path", () => {
 
     await expect(apiClient.post("/auth/sign-out")).rejects.toMatchObject({ name: "SessionEndedError" })
     expect(sessionStorage.getItem("lnw:kicked")).toBe(reason)
+  })
+
+  it("clears the browser state when a refresh 401 ends the session, and keeps the reason", async () => {
+    localStorage.setItem("laneway:last-workspace", "workspace-1")
+    sessionStorage.setItem("lnw:pending-signup", "sam@laneway.test")
+    replies(expired(), expired())
+
+    await expect(apiClient.get("/profile")).rejects.toMatchObject({ name: "SessionEndedError" })
+    expect(localStorage.getItem("laneway:last-workspace")).toBeNull()
+    expect(sessionStorage.getItem("lnw:pending-signup")).toBeNull()
+    expect(sessionStorage.getItem("lnw:kicked")).toBe("ended")
   })
 
   it("keeps the ended reason when a later refresh finds the cookie that refresh cleared", async () => {

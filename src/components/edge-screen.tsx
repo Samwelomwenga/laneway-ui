@@ -6,15 +6,17 @@ import { useEffect } from "react"
 import { Mascot } from "@/components/mascot"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
+import { focusOnMount } from "@/lib/utils"
 
 type EdgeScreenProps = Readonly<{
   expression: StillExpression
   title: string
   description: string
   action: React.ReactNode
+  focusTitle?: boolean
 }>
 
-function EdgeScreen({ expression, title, description, action }: EdgeScreenProps) {
+export function EdgeScreen({ expression, title, description, action, focusTitle = false }: EdgeScreenProps) {
   return (
     <main className="@container flex min-h-svh flex-col">
       <Empty>
@@ -22,7 +24,18 @@ function EdgeScreen({ expression, title, description, action }: EdgeScreenProps)
           <EmptyMedia>
             <Mascot expression={expression} size="hero" />
           </EmptyMedia>
-          <EmptyTitle level={1}>{title}</EmptyTitle>
+          <EmptyTitle
+            level={1}
+            ref={focusTitle
+              ? focusOnMount
+              : undefined}
+            tabIndex={focusTitle
+              ? -1
+              : undefined}
+            className="outline-none"
+          >
+            {title}
+          </EmptyTitle>
           <EmptyDescription>{description}</EmptyDescription>
         </EmptyHeader>
         <EmptyContent>{action}</EmptyContent>
@@ -58,8 +71,8 @@ export function LeftScreen() {
     <EdgeScreen
       expression="neutral"
       title="You've left Laneway"
-      description="We deleted you, your accounts, and every session. Cards and comments you wrote stay on their boards under your name."
-      action={<Button nativeButton={false} render={<Link href="/sign-in" />}>Back to the start</Button>}
+      description="We'll delete your account in 14 days, and we emailed you the date. To keep it, sign in before then and cancel."
+      action={<Button nativeButton={false} render={<Link href="/sign-in" />}>Sign in</Button>}
     />
   )
 }

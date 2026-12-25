@@ -12,39 +12,9 @@ const COPY = {
   },
 } as const
 
-type NoticeSources = {
-  kicked: SignOutReason | null
-  lost: string[]
-}
-
-export function signInNotice(sources: NoticeSources): SignInNoticeCopy | null {
-  const reason = noticeReason(sources)
-  if (reason === null) {
+export function signInNotice(kicked: SignOutReason | null): SignInNoticeCopy | null {
+  if (kicked === null) {
     return null
   }
-  const lost = [
-    ...new Set(sources.lost),
-  ]
-  return {
-    reason,
-    ...COPY[reason],
-    lost: lost.length === 0
-      ? null
-      : {
-          heading: lost.length === 1
-            ? "This change didn't save:"
-            : "These changes didn't save:",
-          descriptions: lost,
-        },
-  }
-}
-
-function noticeReason({ kicked, lost }: NoticeSources): SignOutReason | null {
-  if (kicked === "ended") {
-    return "ended"
-  }
-  if (kicked === "signed-out" || lost.length > 0) {
-    return "signed-out"
-  }
-  return null
+  return { reason: kicked, ...COPY[kicked] }
 }

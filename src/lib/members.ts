@@ -71,6 +71,18 @@ export function groupByRole(members: readonly BoardMember[]) {
     .filter(group => group.members.length > 0)
 }
 
-export function isLastAdmin(members: readonly BoardMember[], member: BoardMember) {
-  return member.role === "admin" && members.filter(other => other.role === "admin").length === 1
+type AdminCandidate = Readonly<{
+  id: string
+  role: BoardRole | WorkspaceRole
+  pendingDeletion?: boolean
+}>
+
+function isAdmin({ role }: AdminCandidate): boolean {
+  return role === "admin" || role === "Admin"
+}
+
+/** laneway-api doesn't count an admin who is pending deletion, so neither does this. */
+export function isLastAdmin(members: readonly AdminCandidate[], member: AdminCandidate): boolean {
+  return isAdmin(member)
+    && !members.some(other => other.id !== member.id && isAdmin(other) && other.pendingDeletion !== true)
 }

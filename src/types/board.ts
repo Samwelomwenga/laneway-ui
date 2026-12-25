@@ -97,6 +97,7 @@ export type BoardMember = {
   username: string
   role: BoardRole
   guest?: boolean
+  pendingDeletion?: boolean
 }
 
 export type Viewer = {

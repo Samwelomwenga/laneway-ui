@@ -2,8 +2,9 @@ import type { Mutation } from "@tanstack/react-query"
 import { environmentManager, hashKey, MutationCache, QueryCache, QueryClient } from "@tanstack/react-query"
 import { toastManager } from "@/components/ui/toast"
 import { apiErrorCopy } from "@/hooks/use-api-error"
+import { cachedUserId } from "@/hooks/use-profile"
 import { ApiError, NetworkError, SessionEndedError } from "@/lib/api/errors"
-import { handleSessionEnded } from "@/lib/auth/session-ended"
+import { handleSessionEnded, recordLostChange } from "@/lib/auth/session-ended"
 import { activityKeys, boardAbilityKeys, workspaceAbilityKeys } from "@/lib/queries/keys"
 import { reportError } from "@/lib/telemetry/browser-report"
 
@@ -96,7 +97,7 @@ function makeQueryClient(): QueryClient {
   })
 
   function leaveForSignIn(description: string | undefined): void {
-    handleSessionEnded(description, (signIn) => {
+    handleSessionEnded(cachedUserId(client), (signIn) => {
       if (router === null) {
         location.assign(signIn)
       }
@@ -105,6 +106,9 @@ function makeQueryClient(): QueryClient {
       }
       client.clear()
     })
+    if (description !== undefined) {
+      recordLostChange(description)
+    }
   }
 
   return client

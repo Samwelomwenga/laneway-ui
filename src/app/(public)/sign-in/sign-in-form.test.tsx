@@ -49,12 +49,14 @@ describe("signInForm", () => {
     vi.mocked(signIn).mockResolvedValue(undefined)
     const queryClient = renderWithQueries(<SignInForm returnTo="/settings/email?tab=1" />)
     queryClient.setQueryData(["profile", "me"], { id: "the last user" })
+    sessionStorage.setItem("lnw:pending-signup", "sam@laneway.test")
 
     await submit()
 
     await vi.waitFor(() => expect(router.replace).toHaveBeenCalledWith("/settings/email?tab=1"))
     expect(signIn).toHaveBeenCalledWith({ email: "sam@laneway.test", password: "correct horse" }, expect.anything())
     expect(queryClient.getQueryData(["profile", "me"])).toBeUndefined()
+    expect(sessionStorage.getItem("lnw:pending-signup")).toBeNull()
     expect(postedAuthMessages).toEqual([
       { type: "signed-in" },
     ])

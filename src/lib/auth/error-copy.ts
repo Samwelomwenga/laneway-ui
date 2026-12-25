@@ -4,6 +4,7 @@ export const FALLBACK_ERROR_COPY = "Something went wrong. Try again."
 
 const COPY_BY_CODE = new Map([
   ["invalidCredentials", "Those credentials are incorrect. Give it another go."],
+  ["termsNotAccepted", "That didn't save. Accept the new terms, then try again."],
   ["wrongPassword", "Incorrect password."],
   ["tooShort", "Use at least 8 characters."],
   ["tooLong", "Use 128 characters or fewer."],

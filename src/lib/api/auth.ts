@@ -1,4 +1,4 @@
-import type { Credentials, EmailChange, EmailChangeUndo, NewUser, PasswordChange, PasswordReset } from "@/types/api/auth"
+import type { Credentials, DeletionPreview, EmailChange, EmailChangeUndo, NewUser, PasswordChange, PasswordReset } from "@/types/api/auth"
 import { apiClient } from "@/lib/api/client"
 
 const NO_REFRESH = { refresh: false } as const
@@ -55,9 +55,31 @@ export async function changePassword(change: PasswordChange): Promise<void> {
   await apiClient.post("/auth/change-password", change)
 }
 
-/** Deletes the user and clears this device's cookies. */
+export async function previewDeletion(signal?: AbortSignal): Promise<DeletionPreview> {
+  return apiClient.get("/auth/deletion-preview", { signal })
+}
+
+export async function requestDeleteLink(email: string): Promise<void> {
+  await apiClient.post("/auth/delete-request", { email }, NO_REFRESH)
+}
+
+/** Leaves the link usable. */
+export async function previewDeleteRequest({ token }: { token: string }): Promise<DeletionPreview> {
+  return apiClient.post("/auth/delete-request/preview", { token }, NO_REFRESH)
+}
+
+/** Starts the user's pending deletion and ends every session, but leaves this device's cookies. */
+export async function confirmDeleteRequest({ token }: { token: string }): Promise<void> {
+  await apiClient.post("/auth/delete-request/confirm", { token }, NO_REFRESH)
+}
+
+/** Starts the user's pending deletion, ends every session, and clears this device's cookies. */
 export async function leaveLaneway({ password }: { password: string }): Promise<void> {
   await apiClient.post("/auth/delete-user", { password })
+}
+
+export async function cancelDeletion(): Promise<void> {
+  await apiClient.post("/auth/cancel-deletion")
 }
 
 export async function signOut(): Promise<void> {

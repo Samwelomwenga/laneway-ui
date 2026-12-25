@@ -15,14 +15,16 @@ import {
 } from "@hugeicons/core-free-icons"
 import { useId, useRef, useState } from "react"
 import { ApiImage } from "@/components/api-image"
+import { BusyBar } from "@/components/busy-bar"
 import { Icon } from "@/components/icon"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { contentUrl } from "@/lib/api/attachments"
-import { extensionOf, KIB, MIB } from "@/lib/attachments"
+import { extensionOf } from "@/lib/attachments"
 import { ATTACHMENT_NAME_MAX_LENGTH, attachmentNameSchema } from "@/lib/board-schemas"
+import { fileSize } from "@/lib/file-size"
 import { cn, focusOnMount } from "@/lib/utils"
 
 type IconData = React.ComponentProps<typeof Icon>["icon"]
@@ -59,12 +61,6 @@ function fileIcon(tile: Extract<Tile, { kind: "file" }>) {
     : iconForFile(tile.fileName)
 }
 
-function fileSize(bytes: number) {
-  return bytes >= MIB
-    ? `${(bytes / MIB).toFixed(1)} MB`
-    : `${Math.max(1, Math.round(bytes / KIB))} KB`
-}
-
 function TypeIcon({ icon }: Readonly<{ icon: IconData }>) {
   return (
     <span className="flex size-full items-center justify-center text-muted-foreground">
@@ -77,13 +73,7 @@ function Thumbnail({ children }: Readonly<{ children: React.ReactNode }>) {
   return <div className="relative aspect-video w-full bg-muted">{children}</div>
 }
 
-function BusyBar({ label }: Readonly<{ label: string }>) {
-  return (
-    <div role="progressbar" aria-label={label} className="absolute inset-x-0 top-0 h-1 overflow-hidden bg-primary/20">
-      <div className="h-full w-1/3 animate-indeterminate bg-primary motion-reduce:w-full motion-reduce:animate-pulse" />
-    </div>
-  )
-}
+const BUSY_BAR_CLASS = "absolute inset-x-0 top-0"
 
 const SMALL_BUTTON_CLASS = "h-control-sm px-2 text-meta"
 
@@ -133,7 +123,7 @@ export function AttachmentTile({ tile, edits = {}, onOpenFile }: Readonly<{
               />
             )}
       </Thumbnail>
-      {pending && <BusyBar label={`Adding ${tile.name}`} />}
+      {pending && <BusyBar label={`Adding ${tile.name}`} className={BUSY_BAR_CLASS} />}
       {mode.kind === "confirming" && onDelete
         ? (
             <ConfirmDelete
@@ -314,7 +304,7 @@ export function UploadTile({ upload, uploads }: Readonly<{ upload: Upload, uploa
       <Thumbnail>
         <TypeIcon icon={iconForFile(upload.name)} />
       </Thumbnail>
-      {failure === undefined && <BusyBar label={`Uploading ${upload.name}`} />}
+      {failure === undefined && <BusyBar label={`Uploading ${upload.name}`} className={BUSY_BAR_CLASS} />}
       <div className="flex flex-col gap-1 p-2">
         <span className="truncate text-meta font-semibold">{upload.name}</span>
         {failure === undefined

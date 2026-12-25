@@ -1,13 +1,19 @@
 import type { EmailChange, EmailChangeUndo, NewUser, PasswordChange, PasswordReset, Session } from "@/types/api/auth"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
 import { ignoringEndedSession, useLeaveSession } from "@/hooks/use-leave-session"
+import { profileQueries } from "@/hooks/use-profile"
 import {
+  cancelDeletion,
   changeEmail,
   changePassword,
+  confirmDeleteRequest,
   confirmEmailChange,
   forgotPassword,
   leaveLaneway,
+  previewDeleteRequest,
+  previewDeletion,
+  requestDeleteLink,
   resendVerification,
   resetPassword,
   signIn,
@@ -17,8 +23,9 @@ import {
   verifyEmail,
 } from "@/lib/api/auth"
 import { listSessions } from "@/lib/api/sessions"
-import { forgetKick, postAuthMessage } from "@/lib/auth/broadcast"
-import { rememberPendingSignUp } from "@/lib/auth/pending-sign-up"
+import { postAuthMessage } from "@/lib/auth/broadcast"
+import { endBrowserSession } from "@/lib/auth/browser-state"
+import { forgetPendingSignUp, rememberPendingSignUp } from "@/lib/auth/pending-sign-up"
 import { profileKeys } from "@/lib/queries/keys"
 import { endedSessions } from "@/lib/sessions"
 
@@ -26,6 +33,7 @@ function useEnterSession(): (path: string) => void {
   const router = useRouter()
   const queryClient = useQueryClient()
   return (path) => {
+    forgetPendingSignUp()
     queryClient.clear()
     postAuthMessage({ type: "signed-in" })
     router.replace(path)
@@ -69,7 +77,7 @@ export function useVerifyEmail() {
 
 async function clearRevokedCookies(): Promise<void> {
   await ignoringEndedSession(signOut).catch(() => undefined)
-  forgetKick()
+  endBrowserSession(null)
 }
 
 function useEndingEverySession<Variables>(send: (variables: Variables) => Promise<void>) {
@@ -125,6 +133,41 @@ export function useChangePassword() {
     },
     meta: {
       lostChange: () => "Change your password",
+    },
+  })
+}
+
+export function useDeletionPreview() {
+  return useQuery({
+    queryKey: profileKeys.deletionPreview(),
+    queryFn: async ({ signal }) => previewDeletion(signal),
+    staleTime: 0,
+  })
+}
+
+export function useRequestDeleteLink() {
+  return useMutation({ mutationFn: requestDeleteLink })
+}
+
+export function usePreviewDeleteRequest() {
+  return useMutation({ mutationFn: previewDeleteRequest })
+}
+
+export function useConfirmDeleteRequest() {
+  return useEndingEverySession(confirmDeleteRequest)
+}
+
+export function useCancelDeletion() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: cancelDeletion,
+    meta: {
+      lostChange: () => "Cancel your account deletion",
+    },
+    onSuccess: async () => {
+      const { queryKey } = profileQueries.me()
+      await queryClient.cancelQueries({ queryKey })
+      queryClient.setQueryData(queryKey, profile => profile && { ...profile, deletionDate: null })
     },
   })
 }
