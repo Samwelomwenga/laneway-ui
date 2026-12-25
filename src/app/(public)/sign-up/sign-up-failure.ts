@@ -1,5 +1,5 @@
 import type { ApiFieldError } from "@/types/api/errors"
-import { ApiError } from "@/lib/api/errors"
+import { ApiError, isStaleTerms } from "@/lib/api/errors"
 import { copyForError, FALLBACK_ERROR_COPY } from "@/lib/auth/error-copy"
 import { tooManyRequestsOr } from "@/lib/auth/form-state"
 import { USERNAME_COPY } from "@/lib/auth/username"
@@ -11,7 +11,7 @@ export type SignUpFailure = ReturnType<typeof signUpFailure>
 export function signUpFailure(error: Error) {
   const refused = error instanceof ApiError && (error.status === 400 || error.status === 409)
   if (refused) {
-    if (error.errors.some(({ code }) => code === "staleTerms")) {
+    if (isStaleTerms(error)) {
       return { status: "staleTerms" } as const
     }
     return error.errors.length > 0

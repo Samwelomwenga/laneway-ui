@@ -1,5 +1,5 @@
 import type { CalendarDay } from "@/lib/card-fields"
-import type { LegalDocument, LegalVersion } from "@/types/legal"
+import type { LegalDocument, LegalVersion, TermsVersion } from "@/types/legal"
 import { format } from "date-fns"
 import { fromCalendarDay } from "@/lib/card-fields"
 import { PRIVACY } from "@/lib/legal/privacy"
@@ -24,6 +24,13 @@ export function replacedOn(document: LegalDocument, version: LegalVersion): Cale
   return index > 0
     ? document.versions[index - 1]?.effective
     : undefined
+}
+
+export function changesSince(terms: LegalDocument<TermsVersion>, accepted: CalendarDay | null): readonly string[] {
+  const [current] = terms.versions
+  return accepted === null
+    ? current.whatChanged
+    : terms.versions.filter(version => version.effective > accepted).flatMap(version => version.whatChanged)
 }
 
 export function formatEffectiveDate(day: CalendarDay): string {

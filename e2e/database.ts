@@ -45,6 +45,14 @@ export async function inviteUnsubscribeToken(address: string): Promise<string> {
   return token
 }
 
+export async function moveAcceptanceTo(email: string, termsVersion: string): Promise<void> {
+  const { rowCount } = await pool.query(
+    `UPDATE "TermsAcceptances" a SET "TermsVersion" = $2 FROM "Users" u WHERE u."Id" = a."UserId" AND u."Email" = $1`,
+    [email, termsVersion],
+  )
+  expect(rowCount, `${email} has no terms acceptance to move`).toBe(1)
+}
+
 export async function acceptedVersions(email: string): Promise<{ terms: string, privacyPolicy: string }> {
   const { rows } = await pool.query<{ terms: string, privacyPolicy: string }>(
     `SELECT a."TermsVersion"::text AS terms, a."PrivacyPolicyVersion"::text AS "privacyPolicy"

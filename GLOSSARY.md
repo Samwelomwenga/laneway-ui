@@ -26,6 +26,10 @@ _Avoid_: Auth panel, hero panel, split screen
 The block above the sign-in form that says why the user is signing in again: their session ended, or they signed out. The browser client writes the ended case to `sessionStorage` when a refresh fails, and the notice shows it after hydration, then clears it. Changes that didn't save show after the same user signs back in, never on the sign-in page.
 _Avoid_: Banner, alert, flash message
 
+**Accept screen**:
+The full page that replaces every signed-in screen when the terms changed, until the user accepts them, leaves Laneway, or signs out.
+_Avoid_: Terms modal, consent screen, interstitial
+
 **Tint step**:
 The pale version of a label color, used for named label pills and mixed into a colored list.
 _Avoid_: Background color, light variant

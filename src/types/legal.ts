@@ -16,6 +16,8 @@ export type LegalVersion = Readonly<{
   sections: readonly LegalSection[]
 }>
 
+export type TermsVersion = LegalVersion & Readonly<{ whatChanged: readonly string[] }>
+
 export type LegalDocument<V extends LegalVersion = LegalVersion> = Readonly<{
   title: string
   path: "/terms" | "/privacy"

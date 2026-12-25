@@ -46,6 +46,10 @@ export function isGone(error: unknown): error is ApiError {
   return error instanceof ApiError && error.status === 404
 }
 
+export function isStaleTerms(error: unknown): boolean {
+  return error instanceof ApiError && error.hasCode("staleTerms")
+}
+
 export class SessionEndedError extends Error {
   constructor() {
     super("The session ended")

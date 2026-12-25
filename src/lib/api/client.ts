@@ -1,7 +1,9 @@
 import type { ApiFieldError } from "@/types/api/errors"
 import type { PagedResponse, Pagination } from "@/types/api/paging"
+import type { TermsNotAccepted } from "@/types/api/terms"
 import { ApiError, NetworkError, SessionEndedError } from "@/lib/api/errors"
 import { endBrowserSession } from "@/lib/auth/browser-state"
+import { closeTermsGate } from "@/lib/auth/terms-gate"
 
 const API_V1 = "/api/v1"
 
@@ -109,8 +111,7 @@ function readRetryAfter(response: Response): number | null {
     : null
 }
 
-async function toApiError(response: Response): Promise<ApiError> {
-  const envelope = await readEnvelope<unknown>(response).catch(() => null)
+function toApiError(response: Response, envelope: ApiEnvelope<unknown> | null): ApiError {
   return new ApiError({
     status: response.status,
     message: envelope?.message ?? response.statusText,
@@ -136,7 +137,12 @@ function readPage<T>(envelope: ApiEnvelope<unknown> | null): PagedResponse<T> {
 
 async function unwrap<T>(response: Response, readBody: ReadBody<T>): Promise<T> {
   if (!response.ok) {
-    throw await toApiError(response)
+    const envelope = await readEnvelope<unknown>(response).catch(() => null)
+    const error = toApiError(response, envelope)
+    if (error.hasCode("termsNotAccepted")) {
+      closeTermsGate(readData<TermsNotAccepted>(envelope))
+    }
+    throw error
   }
   if (response.status === 204) {
     return undefined as T

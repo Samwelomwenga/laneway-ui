@@ -1,7 +1,5 @@
-import type { LegalDocument, LegalVersion } from "@/types/legal"
+import type { LegalDocument, TermsVersion } from "@/types/legal"
 import { LEGAL_CONTACT } from "@/lib/legal/contact"
-
-type TermsVersion = LegalVersion & Readonly<{ whatChanged: readonly string[] }>
 
 export const TERMS: LegalDocument<TermsVersion> = {
   title: "Terms of Service",

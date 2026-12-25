@@ -575,6 +575,18 @@ The split edge is the layout for sign-in, sign-up, forgot password, and check yo
 - "In effect from <date>" sits under the title in `muted-foreground`. An earlier version gives the day it stopped applying and links to the current one.
 - The page ends with the contact address, then the legal footer.
 
+### Accept screen
+
+When the terms change, one full page replaces every signed-in screen until the user accepts. It isn't an edge, because the user has a document to read, so it has no mascot. It has no sidebar either. `AcceptTerms` in `src/app/(protected)/accept-terms.tsx` builds it.
+
+- The page fill is `secondary`. One column stops at 45rem, with "Laneway" in `title` at the top.
+- "The terms changed" is display and takes focus when the screen appears. Under it, in `muted-foreground`, are the new date and the date of the version the user accepted.
+- "What changed" is a bulleted list under a `heading`. It hides when there's nothing to list.
+- The whole new terms sit in a 20rem scroll box on `background`, and the keyboard can scroll it.
+- The checkbox enables "Continue to Laneway".
+- A tab opened before the new terms shipped doesn't have their text. It shows a Reload button in place of the terms and the checkbox.
+- Below a top border are the ways out, as link buttons. Leave Laneway opens its form in place, under the links. Sign out opens the same dialog as the user menu.
+
 ### Motion
 
 Short, spatial, and never bouncy. Things that arrive or move use the enter ease. Things that leave use the exit ease. Nothing uses a spring or overshoot, and durations don't scale with screen size.
