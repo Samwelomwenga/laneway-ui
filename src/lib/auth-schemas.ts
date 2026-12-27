@@ -30,6 +30,8 @@ const passwordField = z.string().min(1, { error: "Enter your password." })
 
 export const noFieldsSchema = z.object({})
 
+export const emailStepSchema = z.object({ email: emailField })
+
 export const signInSchema = z.object({
   email: emailField,
   password: passwordField,
@@ -54,7 +56,7 @@ export const forgotPasswordSchema = z.object({ email: emailField })
 
 export const requestDeleteLinkSchema = z.object({ email: emailField })
 
-export const resendVerificationSchema = z.object({ email: emailField })
+export const resendVerificationSchema = z.object({ unverifiedEmail: emailField })
 
 export const resetPasswordSchema = z.object({ newPassword: newPasswordField })
 

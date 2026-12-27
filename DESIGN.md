@@ -566,6 +566,9 @@ The split edge is the layout for sign-in, sign-up, forgot password, check your e
 - The caption is the same on every screen: "A list for each stage, a card for each task. Drag the card when the work moves."
 - Call it "the split edge's panel". It's never a term of its own, so it doesn't clash with the members panel.
 - The legal footer, with Terms, Privacy, and Delete your account in `meta`, sits at the bottom of the form column.
+- Sign-in and sign-up open with "Continue with Google", an "or" divider, and one email field. `GoogleOrEmail` in `src/components/auth/google-or-email.tsx` builds them. Continuing with an email opens the rest of the form in place, keeps the email, and moves focus to the first empty field. That step never calls laneway-api, so it can't say whether a user exists.
+- The Google button is `card` with a `border` hairline, so the lime button stays the primary action. Google's mark keeps its own four colors.
+- What went wrong at Google shows as a notice above the Google button on `/sign-in`.
 
 ### Legal pages
 

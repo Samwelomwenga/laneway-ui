@@ -36,8 +36,8 @@ test("a stale-terms refusal reloads the page", async ({ page }) => {
 
   await submitSignUp(page, newUser())
 
-  await expect(page.getByLabel("First name")).toHaveValue("")
-  await expect(page.getByRole("checkbox", { name: "I agree to the Terms of Service" })).not.toBeChecked()
+  await expect(page.getByRole("button", { name: "Continue with email" })).toBeVisible()
+  await expect(page.getByLabel("Email")).toHaveValue("")
   await expect(page).toHaveURL("/sign-up")
 })
 

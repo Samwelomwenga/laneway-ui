@@ -15,21 +15,19 @@ import { Button } from "@/components/ui/button"
 import { FieldGroup } from "@/components/ui/field"
 import { useSignIn } from "@/hooks/use-auth"
 import { signInSchema } from "@/lib/auth-schemas"
-import { subscribeToAuthMessages } from "@/lib/auth/broadcast"
 import { copyForError, signInBlockHint } from "@/lib/auth/error-copy"
 
-export function SignInForm({ returnTo }: Readonly<{ returnTo: string }>) {
+export function SignInForm({ email, returnTo }: Readonly<{ email: string, returnTo: string }>) {
   const signIn = useSignIn(returnTo)
   const form = useForm({
     resolver: zodResolver(signInSchema),
-    defaultValues: { email: "", password: "" },
+    defaultValues: { email, password: "" },
   })
+  const { setFocus } = form
 
-  useEffect(() => subscribeToAuthMessages((message) => {
-    if (message.type === "signed-in") {
-      location.reload()
-    }
-  }), [])
+  useEffect(() => {
+    setFocus("password")
+  }, [setFocus])
 
   const busy = signIn.isPending || signIn.isSuccess
 
@@ -46,7 +44,7 @@ export function SignInForm({ returnTo }: Readonly<{ returnTo: string }>) {
         <form
           noValidate
           method="post"
-          className="mt-section-gap"
+          className="mt-form-gap"
           onSubmit={(event) => {
             void form.handleSubmit(values => signIn.mutate(values))(event)
           }}

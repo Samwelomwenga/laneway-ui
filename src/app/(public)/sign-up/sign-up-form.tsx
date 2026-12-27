@@ -3,6 +3,7 @@
 import type { SignUpFailure } from "@/app/(public)/sign-up/sign-up-failure"
 import { zodResolver } from "@hookform/resolvers/zod"
 import Link from "next/link"
+import { useEffect } from "react"
 import { Controller, FormProvider, useForm, useWatch } from "react-hook-form"
 import { signUpFailure } from "@/app/(public)/sign-up/sign-up-failure"
 import { UsernameField } from "@/app/(public)/sign-up/username-field"
@@ -17,7 +18,7 @@ import { signUpSchema } from "@/lib/auth-schemas"
 import { accountFreeCopy } from "@/lib/auth/error-copy"
 import { TERMS_VERSION } from "@/lib/legal/versions"
 
-export function SignUpForm({ email = "" }: Readonly<{ email?: string }>) {
+export function SignUpForm({ email }: Readonly<{ email: string }>) {
   const signUp = useSignUp()
   const form = useForm({
     resolver: zodResolver(signUpSchema),
@@ -31,6 +32,12 @@ export function SignUpForm({ email = "" }: Readonly<{ email?: string }>) {
       ageConfirmed: false,
     },
   })
+  const { setFocus } = form
+
+  useEffect(() => {
+    setFocus("firstName")
+  }, [setFocus])
+
   const [termsAccepted, ageConfirmed] = useWatch({
     control: form.control,
     name: ["termsAccepted", "ageConfirmed"],
@@ -45,7 +52,7 @@ export function SignUpForm({ email = "" }: Readonly<{ email?: string }>) {
         <form
           noValidate
           method="post"
-          className="mt-section-gap"
+          className="mt-form-gap"
           onSubmit={(event) => {
             void form.handleSubmit(({ termsAccepted: _, ...values }) => {
               signUp.mutate({
@@ -72,12 +79,12 @@ export function SignUpForm({ email = "" }: Readonly<{ email?: string }>) {
           }}
         >
           <FieldGroup>
+            <TextField name="email" label="Email" type="email" autoComplete="email" maxLength={255} />
             <div className="grid grid-cols-2 gap-3">
               <TextField name="firstName" label="First name" autoComplete="given-name" maxLength={50} />
               <TextField name="lastName" label="Last name" autoComplete="family-name" maxLength={50} />
             </div>
             <UsernameField />
-            <TextField name="email" label="Email" type="email" autoComplete="email" maxLength={255} />
             <PasswordField
               name="password"
               label="Password"

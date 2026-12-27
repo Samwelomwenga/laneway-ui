@@ -3,7 +3,7 @@ import { apiFailure } from "./api"
 import { signedInUser } from "./auth"
 import { confirmWithGoogle, linkGoogle, removePassword } from "./database"
 import { expect, test } from "./fixtures"
-import { stubGoogleFlow, stubGoogleSignUp, stubGoogleStart } from "./google"
+import { stubGoogleFlow, stubGoogleSignUp } from "./google"
 
 test("laneway-api takes a seeded Google confirmation from a user with no password", async ({ page }) => {
   const { email } = await signedInUser(page)
@@ -33,15 +33,6 @@ test("laneway-api takes a seeded Google confirmation from a user with no passwor
 
   await confirmWithGoogle(email)
   expect((await addPassword()).ok(), "the API refused the seeded confirmation").toBe(true)
-})
-
-test("the start stub lands where the callback would", async ({ page }) => {
-  const { returnTos } = await stubGoogleStart(page, { path: "/sign-in?googleError=cancelled" })
-
-  await page.goto("/api/v1/auth/google/start?returnTo=/w/1")
-
-  await expect(page).toHaveURL("/sign-in?googleError=cancelled")
-  expect(returnTos).toEqual(["/w/1"])
 })
 
 test("the flow stub sends the browser through the callback, which seeds before it lands", async ({ page }) => {

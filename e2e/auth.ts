@@ -31,10 +31,10 @@ export function newUser(): NewUser {
 
 export async function submitSignUp(page: Page, user: NewUser): Promise<void> {
   await gotoHydrated(page, "/sign-up")
+  await continueWithEmail(page, user.email)
   await page.getByLabel("First name").fill(user.firstName)
   await page.getByLabel("Last name").fill(user.lastName)
   await page.getByLabel("Username").fill(user.username)
-  await page.getByLabel("Email").fill(user.email)
   await page.getByLabel("Password", { exact: true }).fill(user.password)
   await page.getByRole("checkbox", { name: "I agree to the Terms of Service" }).click()
   await page.getByRole("checkbox", { name: "I am 18 or older" }).click()
@@ -47,16 +47,21 @@ export async function signUp(page: Page, user: NewUser): Promise<void> {
 }
 
 /**
- * Sign-in needs JavaScript, so it waits for hydration before it submits. React sets `__reactProps$`
+ * The sign-in and sign-up forms need JavaScript, so it waits for hydration before it submits. React sets `__reactProps$`
  * on a node once it hydrates it. `networkidle` won't do after a client-side navigation, because
  * Chromium doesn't fire it again for the same document.
  */
-export async function signIn(page: Page, user: Credentials): Promise<void> {
-  const submit = page.getByRole("button", { name: "Sign in" })
+async function continueWithEmail(page: Page, email: string): Promise<void> {
+  const submit = page.getByRole("button", { name: "Continue with email" })
   await expect.poll(async () => submit.evaluate(button => Object.keys(button).some(key => key.startsWith("__reactProps$")))).toBe(true)
-  await page.getByLabel("Email", { exact: true }).fill(user.email)
-  await page.getByLabel("Password", { exact: true }).fill(user.password)
+  await page.getByLabel("Email", { exact: true }).fill(email)
   await submit.click()
+}
+
+export async function signIn(page: Page, user: Credentials): Promise<void> {
+  await continueWithEmail(page, user.email)
+  await page.getByLabel("Password", { exact: true }).fill(user.password)
+  await page.getByRole("button", { name: "Sign in" }).click()
 }
 
 /**
