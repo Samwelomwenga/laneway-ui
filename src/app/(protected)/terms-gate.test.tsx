@@ -1,6 +1,7 @@
-import { useQuery } from "@tanstack/react-query"
-import { cleanup, screen, within } from "@testing-library/react"
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
+import { cleanup, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { Activity } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { SessionWatch } from "@/app/(protected)/session-watch"
 import { TermsGate } from "@/app/(protected)/terms-gate"
@@ -182,19 +183,25 @@ describe("termsGate", () => {
     expect(reload).toHaveBeenCalledOnce()
   })
 
-  it("doesn't greet the next user with a gate the last one left closed", async () => {
+  it("stays closed when Next hides the signed-in layout and shows it again", async () => {
     accepted = true
     closeTermsGate({ termsVersion: TERMS_VERSION, acceptedTermsVersion: "2026-12-01" })
-
-    renderWithQueries(
-      <>
+    const layout = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
         <SessionWatch />
         <TermsGate><Boards /></TermsGate>
-      </>,
+      </Activity>
     )
+    const queryClient = new QueryClient()
+    const { rerender } = render(layout("visible"), {
+      wrapper: ({ children }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>,
+    })
 
-    expect(await screen.findByText("Your boards")).toBeDefined()
-    expect(screen.queryByText("The terms changed")).toBeNull()
+    rerender(layout("hidden"))
+    rerender(layout("visible"))
+
+    expect(screen.getByRole("heading", { level: 1, name: "The terms changed" })).toBeDefined()
+    expect(screen.queryByText("Your boards")).toBeNull()
   })
 
   it("signs out without accepting", async () => {
