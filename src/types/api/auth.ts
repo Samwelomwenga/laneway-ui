@@ -12,6 +12,15 @@ export type NewUser = {
   ageConfirmed: boolean
 }
 
+export type GoogleSignUpPrefill = {
+  email: string
+  emailTrusted: boolean
+  firstName: string | null
+  lastName: string | null
+  photoUrl: string | null
+  returnTo: string
+}
+
 export type PasswordReset = { token: string, newPassword: string }
 
 export type EmailChangeUndo = { token: string, recentPassword: string, newPassword: string }

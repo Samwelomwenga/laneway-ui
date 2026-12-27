@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto"
 import { expect } from "@playwright/test"
 import pg from "pg"
 import { DAILY_EXPORTS } from "../src/lib/auth/export-copy"
@@ -11,6 +12,30 @@ const pool = new pg.Pool({ connectionString: DATABASE_URL, max: 2, allowExitOnId
 export async function markVerified(email: string): Promise<void> {
   const { rowCount } = await pool.query(`UPDATE "Users" SET "Verified" = true WHERE "Email" = $1`, [email])
   expect(rowCount, `no user signs in with ${email}`).toBe(1)
+}
+
+export async function linkGoogle(email: string): Promise<void> {
+  const { rowCount } = await pool.query(
+    `INSERT INTO "ExternalLogins" ("Id", "UserId", "Provider", "Subject", "LinkedAt")
+     SELECT gen_random_uuid(), u."Id", 'Google', $2, now() FROM "Users" u WHERE u."Email" = $1`,
+    [email, `e2e-${randomUUID()}`],
+  )
+  expect(rowCount, `no user signs in with ${email}`).toBe(1)
+}
+
+export async function removePassword(email: string): Promise<void> {
+  const { rowCount } = await pool.query(`UPDATE "Users" SET "PasswordHash" = NULL WHERE "Email" = $1`, [email])
+  expect(rowCount, `no user signs in with ${email}`).toBe(1)
+}
+
+/** laneway-api takes `GoogleConfirmedAt` for 5 minutes, and one action spends it. */
+export async function confirmWithGoogle(email: string): Promise<void> {
+  const { rowCount } = await pool.query(
+    `UPDATE "Sessions" s SET "GoogleConfirmedAt" = now() FROM "Users" u
+     WHERE u."Id" = s."UserId" AND u."Email" = $1 AND s."EndedAt" IS NULL`,
+    [email],
+  )
+  expect(rowCount, `${email} needs exactly one live session to confirm`).toBe(1)
 }
 
 // The plain token stays in "Secret" only while a send is pending. compose.e2e.yaml makes Brevo
