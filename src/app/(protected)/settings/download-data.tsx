@@ -1,7 +1,7 @@
 "use client"
 
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useEffect, useState } from "react"
+import { useLayoutEffect, useState } from "react"
 import { FormProvider, useForm, useFormState } from "react-hook-form"
 import { FormOutcome } from "@/app/(protected)/settings/form-outcome"
 import { usePasswordChecked } from "@/app/(protected)/settings/use-password-checked"
@@ -33,7 +33,7 @@ const WHATS_INSIDE = [
 export function useDownloadDisclosure() {
   const [state, setState] = useState<"untouched" | "open" | "closed">("untouched")
   // Next hides a page the user left instead of unmounting it, so an open form would still be there on return.
-  useEffect(() => () => setState("untouched"), [])
+  useLayoutEffect(() => () => setState("untouched"), [])
   return {
     open: state === "open",
     show: () => setState("open"),
