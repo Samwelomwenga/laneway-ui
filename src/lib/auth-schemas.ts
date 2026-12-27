@@ -44,6 +44,8 @@ export const signUpSchema = z.object({
     .refine(value => isUsername(normalizeUsername(value)), { error: USERNAME_COPY.format }),
   email: emailField,
   password: newPasswordField,
+  termsAccepted: z.boolean(),
+  ageConfirmed: z.boolean(),
 })
 
 export type SignUpValues = z.infer<typeof signUpSchema>

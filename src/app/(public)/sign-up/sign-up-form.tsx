@@ -3,8 +3,7 @@
 import type { SignUpFailure } from "@/app/(public)/sign-up/sign-up-failure"
 import { zodResolver } from "@hookform/resolvers/zod"
 import Link from "next/link"
-import { useState } from "react"
-import { FormProvider, useForm } from "react-hook-form"
+import { Controller, FormProvider, useForm, useWatch } from "react-hook-form"
 import { signUpFailure } from "@/app/(public)/sign-up/sign-up-failure"
 import { UsernameField } from "@/app/(public)/sign-up/username-field"
 import { ConfirmCheckbox } from "@/components/auth/confirm-checkbox"
@@ -20,8 +19,6 @@ import { TERMS_VERSION } from "@/lib/legal/versions"
 
 export function SignUpForm({ email = "" }: Readonly<{ email?: string }>) {
   const signUp = useSignUp()
-  const [termsAccepted, setTermsAccepted] = useState(false)
-  const [ageConfirmed, setAgeConfirmed] = useState(false)
   const form = useForm({
     resolver: zodResolver(signUpSchema),
     defaultValues: {
@@ -30,7 +27,13 @@ export function SignUpForm({ email = "" }: Readonly<{ email?: string }>) {
       username: "",
       email,
       password: "",
+      termsAccepted: false,
+      ageConfirmed: false,
     },
+  })
+  const [termsAccepted, ageConfirmed] = useWatch({
+    control: form.control,
+    name: ["termsAccepted", "ageConfirmed"],
   })
 
   const busy = signUp.isPending || signUp.isSuccess
@@ -44,13 +47,12 @@ export function SignUpForm({ email = "" }: Readonly<{ email?: string }>) {
           method="post"
           className="mt-section-gap"
           onSubmit={(event) => {
-            void form.handleSubmit((values) => {
+            void form.handleSubmit(({ termsAccepted: _, ...values }) => {
               signUp.mutate({
                 ...values,
                 language: navigator.language,
                 timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
                 termsVersion: TERMS_VERSION,
-                ageConfirmed,
               }, {
                 onError: (error) => {
                   const failure = signUpFailure(error)
@@ -82,18 +84,30 @@ export function SignUpForm({ email = "" }: Readonly<{ email?: string }>) {
               autoComplete="new-password"
               hint="Use 8 to 128 characters. Leave out your username, your email, and the word laneway."
             />
-            <ConfirmCheckbox id="terms-accepted" checked={termsAccepted} onCheckedChange={setTermsAccepted}>
-              I agree to the
-              {" "}
-              <Link className={linkClassName} href="/terms" target="_blank">Terms of Service</Link>
-              {" "}
-              and have read the
-              {" "}
-              <Link className={linkClassName} href="/privacy" target="_blank">Privacy policy</Link>
-            </ConfirmCheckbox>
-            <ConfirmCheckbox id="age-confirmed" checked={ageConfirmed} onCheckedChange={setAgeConfirmed}>
-              I am 18 or older
-            </ConfirmCheckbox>
+            <Controller
+              control={form.control}
+              name="termsAccepted"
+              render={({ field }) => (
+                <ConfirmCheckbox id="terms-accepted" checked={field.value} onCheckedChange={field.onChange}>
+                  I agree to the
+                  {" "}
+                  <Link className={linkClassName} href="/terms" target="_blank">Terms of Service</Link>
+                  {" "}
+                  and have read the
+                  {" "}
+                  <Link className={linkClassName} href="/privacy" target="_blank">Privacy policy</Link>
+                </ConfirmCheckbox>
+              )}
+            />
+            <Controller
+              control={form.control}
+              name="ageConfirmed"
+              render={({ field }) => (
+                <ConfirmCheckbox id="age-confirmed" checked={field.value} onCheckedChange={field.onChange}>
+                  I am 18 or older
+                </ConfirmCheckbox>
+              )}
+            />
             <Button type="submit" className="w-full" disabled={busy || !termsAccepted || !ageConfirmed}>
               {busy
                 ? "One moment…"
