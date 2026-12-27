@@ -1,5 +1,4 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { useRouter } from "next/navigation"
 import { ApiError, SessionEndedError } from "@/lib/api/errors"
 import { postAuthMessage } from "@/lib/auth/broadcast"
 import { endBrowserSession } from "@/lib/auth/browser-state"
@@ -16,13 +15,13 @@ export async function ignoringEndedSession(send: () => Promise<void>): Promise<v
   }
 }
 
+/** Loads a new document, so nothing the user typed stays in a page Next keeps mounted. */
 export function useLeaveSession(): (path: "/signed-out" | "/left") => void {
-  const router = useRouter()
   const queryClient = useQueryClient()
   return (path) => {
     endBrowserSession(null)
     queryClient.clear()
     postAuthMessage({ type: "signed-out", reason: "signed-out" })
-    router.replace(path)
+    location.replace(path)
   }
 }

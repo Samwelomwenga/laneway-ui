@@ -9,13 +9,7 @@ import { postedAuthMessages, renderWithQueries, stubBroadcastChannel } from "@/t
 
 vi.mock("@/lib/api/auth")
 
-const router = vi.hoisted(() => ({
-  replace: vi.fn(),
-}))
-
-vi.mock("next/navigation", () => ({
-  useRouter: () => router,
-}))
+const loadPage = vi.fn()
 
 async function submit(email = "sam@laneway.test") {
   await userEvent.type(screen.getByLabelText("Email"), email)
@@ -25,6 +19,7 @@ async function submit(email = "sam@laneway.test") {
 
 beforeEach(() => {
   stubBroadcastChannel()
+  vi.spyOn(location, "replace").mockImplementation(loadPage)
 })
 
 afterEach(() => {
@@ -45,7 +40,7 @@ describe("signInForm", () => {
     expect(button.disabled).toBe(true)
   })
 
-  it("signs in, clears the cache, tells other tabs, and goes to returnTo", async () => {
+  it("signs in, clears the cache, tells other tabs, and loads returnTo", async () => {
     vi.mocked(signIn).mockResolvedValue(undefined)
     const queryClient = renderWithQueries(<SignInForm returnTo="/settings/email?tab=1" />)
     queryClient.setQueryData(["profile", "me"], { id: "the last user" })
@@ -53,7 +48,7 @@ describe("signInForm", () => {
 
     await submit()
 
-    await vi.waitFor(() => expect(router.replace).toHaveBeenCalledWith("/settings/email?tab=1"))
+    await vi.waitFor(() => expect(loadPage).toHaveBeenCalledWith("/settings/email?tab=1"))
     expect(signIn).toHaveBeenCalledWith({ email: "sam@laneway.test", password: "correct horse" }, expect.anything())
     expect(queryClient.getQueryData(["profile", "me"])).toBeUndefined()
     expect(sessionStorage.getItem("lnw:pending-signup")).toBeNull()
@@ -71,7 +66,7 @@ describe("signInForm", () => {
     await submit()
 
     expect((await screen.findByText(/Those credentials are incorrect/)).textContent).toContain("Give it another go.")
-    expect(router.replace).not.toHaveBeenCalled()
+    expect(loadPage).not.toHaveBeenCalled()
   })
 
   it("asks to confirm the email it signed in with on a 403 emailNotVerified", async () => {

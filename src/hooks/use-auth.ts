@@ -29,14 +29,14 @@ import { forgetPendingSignUp, rememberPendingSignUp } from "@/lib/auth/pending-s
 import { profileKeys } from "@/lib/queries/keys"
 import { endedSessions } from "@/lib/sessions"
 
+/** Loads a new document, because Next keeps the last user's pages mounted, with what they typed, across a client-side navigation. */
 function useEnterSession(): (path: string) => void {
-  const router = useRouter()
   const queryClient = useQueryClient()
   return (path) => {
     forgetPendingSignUp()
     queryClient.clear()
     postAuthMessage({ type: "signed-in" })
-    router.replace(path)
+    location.replace(path)
   }
 }
 

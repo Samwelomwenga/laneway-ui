@@ -21,6 +21,8 @@ const fetchMock = vi.fn<typeof fetch>()
 
 const reload = vi.fn()
 
+const loadPage = vi.fn()
+
 function reply(status: number, data: unknown, code?: string): Response {
   return status === 204
     ? new Response(null, { status })
@@ -101,6 +103,7 @@ beforeEach(() => {
   })
   vi.stubGlobal("fetch", fetchMock)
   vi.spyOn(location, "reload").mockImplementation(reload)
+  vi.spyOn(location, "replace").mockImplementation(loadPage)
   stubBroadcastChannel()
 })
 
@@ -200,7 +203,7 @@ describe("termsGate", () => {
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }))
     await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Sign out" }))
 
-    await vi.waitFor(() => expect(router.replace).toHaveBeenCalledWith("/signed-out"))
+    await vi.waitFor(() => expect(loadPage).toHaveBeenCalledWith("/signed-out"))
     expect(sentTo("POST /api/v1/terms/acceptances")).toEqual([])
   })
 
@@ -213,7 +216,7 @@ describe("termsGate", () => {
     await userEvent.type(within(leaving).getByLabelText("Password"), "correct horse")
     await userEvent.click(within(leaving).getByRole("button", { name: "Leave Laneway" }))
 
-    await vi.waitFor(() => expect(router.replace).toHaveBeenCalledWith("/left"))
+    await vi.waitFor(() => expect(loadPage).toHaveBeenCalledWith("/left"))
     expect(sentTo("POST /api/v1/auth/delete-user")).toEqual([
       { password: "correct horse" },
     ])

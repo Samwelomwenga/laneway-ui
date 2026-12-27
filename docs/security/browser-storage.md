@@ -17,4 +17,6 @@ A new key joins `clearBrowserState()`, or its own file says why it survives sign
 
 Faro keeps its own random session id in `sessionStorage`. The UI holds no service worker, IndexedDB, or Cache Storage, and laneway-api sends `Cache-Control: no-store`, so no board data sits on disk. The query cache lives in memory, and every session end clears it.
 
+Page state isn't storage, but it outlives a session too. Next hides a page the user leaves instead of unmounting it, so the page keeps what they typed. Sign-in and a sign-out in this tab call `location.replace()`, which loads a new document and drops those pages. A tab kicked out by a 401 or by another tab keeps its hidden pages until someone signs in, because writes still in flight record themselves in `lnw:lost-changes`.
+
 laneway-api's [data protection records](https://github.com/Samwelomwenga/laneway-api/blob/main/docs/security/data-protection.md) describe what the browser keeps. A change to this table that stores personal data goes there too.

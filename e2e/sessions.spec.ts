@@ -1,15 +1,27 @@
-import { signOutEverywhere } from "./api"
-import { ACCESS_COOKIE, gotoHydrated, REFRESH_COOKIE, signedInUser, signIn } from "./auth"
+import type { BrowserContext, Page } from "@playwright/test"
+import type { NewUser } from "./auth"
+import { seedAsNewUser, signOutEverywhere } from "./api"
+import { ACCESS_COOKIE, gotoHydrated, newUser, REFRESH_COOKIE, signedInUser, signIn } from "./auth"
 import { expect, test } from "./fixtures"
+
+async function signOut(page: Page, user: NewUser): Promise<void> {
+  await page.getByRole("button", { name: `${user.firstName} ${user.lastName}` }).click()
+  await page.getByRole("menuitem", { name: "Sign out" }).click()
+  await page.getByRole("dialog").getByRole("button", { name: "Sign out" }).click()
+}
+
+async function loseSession(page: Page, context: BrowserContext): Promise<void> {
+  await context.clearCookies({ name: ACCESS_COOKIE })
+  await context.clearCookies({ name: REFRESH_COOKIE })
+  await page.getByRole("button", { name: "Change password" }).click()
+}
 
 test("signing out sends a second tab to sign-in", async ({ page, context }) => {
   const user = await signedInUser(page)
   const secondTab = await context.newPage()
   await gotoHydrated(secondTab, "/")
 
-  await page.getByRole("button", { name: `${user.firstName} ${user.lastName}` }).click()
-  await page.getByRole("menuitem", { name: "Sign out" }).click()
-  await page.getByRole("dialog").getByRole("button", { name: "Sign out" }).click()
+  await signOut(page, user)
 
   await expect(page).toHaveURL("/signed-out")
   await expect(secondTab).toHaveURL("/sign-in?returnTo=%2F")
@@ -81,4 +93,32 @@ test("a write that gets a 401 names the lost change once the same user signs bac
   await expect(page).toHaveURL("/settings/email")
   await expect(page.getByText("This change didn't save:")).toBeVisible()
   await expect(page.getByRole("listitem").filter({ hasText: `Change your email to ${newEmail}` })).toBeVisible()
+})
+
+test("what a user typed is gone once they sign out", async ({ page }) => {
+  const user = await signedInUser(page)
+  await gotoHydrated(page, "/settings/password")
+  await page.getByLabel("Current password").fill(user.password)
+
+  await signOut(page, user)
+
+  await expect(page).toHaveURL("/signed-out")
+  await expect(page.getByLabel("Current password")).toHaveCount(0)
+})
+
+test("the next user never sees what the last one typed before their session ended", async ({ page, context, clientIp }) => {
+  const next = newUser()
+  await seedAsNewUser(next, clientIp)
+  const user = await signedInUser(page)
+  await gotoHydrated(page, "/settings/password")
+  await page.getByLabel("Current password").fill(user.password)
+  await page.getByLabel("New password").fill(newUser().password)
+  await loseSession(page, context)
+  await expect(page).toHaveURL("/sign-in?returnTo=%2Fsettings%2Fpassword")
+
+  await signIn(page, next)
+
+  await expect(page).toHaveURL("/settings/password")
+  await expect(page.getByLabel("Current password")).toHaveValue("")
+  await expect(page.getByLabel("New password")).toHaveValue("")
 })

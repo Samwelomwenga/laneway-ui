@@ -9,13 +9,7 @@ import { endSession, listSessions, signOutEverywhere } from "@/lib/api/sessions"
 
 vi.mock("@/lib/api/sessions")
 
-const router = {
-  replace: vi.fn(),
-}
-
-vi.mock("next/navigation", () => ({
-  useRouter: () => router,
-}))
+const loadPage = vi.fn()
 
 const thisDevice: Session = {
   id: "s-this",
@@ -48,6 +42,7 @@ function renderList() {
 }
 
 beforeEach(() => {
+  vi.spyOn(location, "replace").mockImplementation(loadPage)
   vi.stubGlobal("BroadcastChannel", class {
     postMessage() {}
     addEventListener() {}
@@ -138,7 +133,7 @@ describe("sessionsList leaving this session", () => {
     renderList()
     await userEvent.click(await screen.findByRole("button", { name: "Sign out" }))
 
-    await vi.waitFor(() => expect(router.replace).toHaveBeenCalledWith("/signed-out"))
+    await vi.waitFor(() => expect(loadPage).toHaveBeenCalledWith("/signed-out"))
     expect(endSession).toHaveBeenCalledWith("s-this")
     expect(sessionStorage.getItem("lnw:kicked")).toBeNull()
     expect(localStorage.getItem("laneway:last-workspace")).toBeNull()
@@ -160,7 +155,7 @@ describe("sessionsList leaving this session", () => {
     const dialog = await screen.findByRole("dialog")
     await userEvent.click(within(dialog).getByRole("button", { name: "Sign out everywhere" }))
 
-    await vi.waitFor(() => expect(router.replace).toHaveBeenCalledWith("/signed-out"))
+    await vi.waitFor(() => expect(loadPage).toHaveBeenCalledWith("/signed-out"))
     expect(localStorage.getItem("laneway:copy-jobs-seen")).toBeNull()
   })
 
@@ -174,6 +169,6 @@ describe("sessionsList leaving this session", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Sign out everywhere" }))
 
     expect((await within(dialog).findByRole("alert")).textContent).toContain("Couldn't reach Laneway.")
-    expect(router.replace).not.toHaveBeenCalled()
+    expect(loadPage).not.toHaveBeenCalled()
   })
 })
