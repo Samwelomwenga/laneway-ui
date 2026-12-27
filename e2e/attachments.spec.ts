@@ -1,7 +1,7 @@
 import type { Page, Route } from "@playwright/test"
 import { Buffer } from "node:buffer"
-import { apiFailure, seedAsNewUser } from "./api"
-import { attachmentsRegion, cardOnBoard, contentImage, envelope, FILE_ID, fileAttachment, IMAGE_ID, patchReply, PNG, serveContent } from "./attachment-stubs"
+import { apiFailure, envelope, seedAsNewUser } from "./api"
+import { attachmentsRegion, cardOnBoard, contentImage, FILE_ID, fileAttachment, IMAGE_ID, patchReply, PNG, serveContent } from "./attachment-stubs"
 import { newUser, signedInUser } from "./auth"
 import { expect, test } from "./fixtures"
 

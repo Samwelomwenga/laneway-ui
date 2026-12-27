@@ -257,6 +257,17 @@ export async function seedAsNewUser(user: NewUser, clientIp: string, timeZone = 
   return seeder(await signInCookie(user, clientIp), clientIp)
 }
 
+export function envelope(data: unknown) {
+  return {
+    success: true,
+    message: "OK",
+    data,
+    statusCode: 200,
+    errors: null,
+    traceId: null,
+  }
+}
+
 /** A laneway-api failure envelope, for answering one request through `page.route`. */
 export function apiFailure(status: number, message: string, code: string) {
   return {
