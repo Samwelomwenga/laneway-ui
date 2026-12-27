@@ -44,11 +44,15 @@ export const signUpSchema = z.object({
     .refine(value => isUsername(normalizeUsername(value)), { error: USERNAME_COPY.format }),
   email: emailField,
   password: newPasswordField,
+  termsAccepted: z.boolean(),
+  ageConfirmed: z.boolean(),
 })
 
 export type SignUpValues = z.infer<typeof signUpSchema>
 
 export const forgotPasswordSchema = z.object({ email: emailField })
+
+export const requestDeleteLinkSchema = z.object({ email: emailField })
 
 export const resendVerificationSchema = z.object({ email: emailField })
 
@@ -65,6 +69,8 @@ export const changePasswordSchema = z.object({
 })
 
 export const leaveLanewaySchema = z.object({ password: passwordField })
+
+export const downloadDataSchema = z.object({ exportPassword: passwordField })
 
 export const changeEmailSchema = z.object({
   newEmail: z.email({

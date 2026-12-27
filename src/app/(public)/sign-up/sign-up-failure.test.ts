@@ -41,6 +41,13 @@ describe("signUpFailure", () => {
     })
   })
 
+  it("reports stale terms ahead of any field the API also refused", () => {
+    expect(signUpFailure(apiError(400, [
+      { field: "username", code: "duplicate" },
+      { field: "termsVersion", code: "staleTerms" },
+    ]))).toEqual({ status: "staleTerms" })
+  })
+
   it("passes Retry-After on a 429", () => {
     expect(signUpFailure(apiError(429, [], 300))).toEqual({ status: "tooManyRequests", retryAfterSeconds: 300 })
   })

@@ -8,6 +8,7 @@ import { useId, useRef, useState } from "react"
 import { AddForm } from "@/components/members/add-form"
 import { InviteList } from "@/components/members/invite-list"
 import { MemberAvatar } from "@/components/members/member-avatar"
+import { PendingDeletionBadge } from "@/components/members/pending-deletion-badge"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
@@ -159,6 +160,7 @@ function MemberRow({ member, isViewer, expanded, canChangeRole, lastAdmin, refus
             <span className="min-w-0 truncate">{member.fullName}</span>
             {isViewer && <span className="text-meta text-muted-foreground">(you)</span>}
             {member.guest && <Badge variant="outline" title="Not a member of this workspace">Guest</Badge>}
+            {member.pendingDeletion && <PendingDeletionBadge />}
           </p>
           <p className="truncate text-meta text-muted-foreground">{`@${member.username}`}</p>
         </div>

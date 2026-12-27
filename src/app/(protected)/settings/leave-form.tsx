@@ -6,29 +6,40 @@ import { FormProvider, useForm, useFormState } from "react-hook-form"
 import { FormOutcome } from "@/app/(protected)/settings/form-outcome"
 import { usePasswordChecked } from "@/app/(protected)/settings/use-password-checked"
 import { PasswordField } from "@/components/auth/password-field"
+import { UnderstoodCheckbox } from "@/components/deletion/understood-checkbox"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Field, FieldGroup, FieldLabel, FieldSet } from "@/components/ui/field"
+import { FieldGroup, FieldSet } from "@/components/ui/field"
 import { useLeaveLaneway } from "@/hooks/use-auth"
 import { useUnsaved } from "@/hooks/use-unsaved"
 import { leaveLanewaySchema } from "@/lib/auth-schemas"
+import { lastAdminCopy } from "@/lib/auth/error-copy"
 
 const LOST_CHANGE_LABEL = "Leave Laneway"
 
-export function LeaveForm() {
+type LeaveFormProps = Readonly<{
+  deletionDate: string
+  soleAdminOf: readonly string[]
+}>
+
+export function LeaveForm({ deletionDate, soleAdminOf }: LeaveFormProps) {
   const leaveLaneway = useLeaveLaneway()
-  const [understood, setUnderstood] = useState(false)
+  const [understoodDate, setUnderstoodDate] = useState<string | null>(null)
+  const understood = understoodDate === deletionDate
   const form = useForm({
     resolver: zodResolver(leaveLanewaySchema),
     defaultValues: { password: "" },
   })
   const check = usePasswordChecked(form, { password: "password" }, leaveLaneway)
+  const refused = soleAdminOf.length > 0
   const { isDirty } = useFormState({ control: form.control })
   useUnsaved(isDirty ? LOST_CHANGE_LABEL : null)
 
   return (
     <>
-      <FormOutcome notice={check.notice} />
+      <FormOutcome notice={refused
+        ? lastAdminCopy(soleAdminOf)
+        : check.notice}
+      />
       <FormProvider {...form}>
         <form
           noValidate
@@ -38,12 +49,13 @@ export function LeaveForm() {
             void form.handleSubmit(values => check.submit(values))(event)
           }}
         >
-          <FieldSet disabled={check.blocked}>
+          <FieldSet disabled={check.blocked || refused}>
             <FieldGroup>
-              <Field orientation="horizontal" className="items-start">
-                <Checkbox id="understood" checked={understood} onCheckedChange={setUnderstood} className="mt-1" />
-                <FieldLabel htmlFor="understood" className="text-body">I understand this deletes me from Laneway for good.</FieldLabel>
-              </Field>
+              <UnderstoodCheckbox
+                deletionDate={deletionDate}
+                checked={understood}
+                onCheckedChange={checked => setUnderstoodDate(checked ? deletionDate : null)}
+              />
               <PasswordField name="password" label="Password" autoComplete="current-password" />
               <div>
                 <Button type="submit" variant="destructive" disabled={!understood || check.pending}>

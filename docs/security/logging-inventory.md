@@ -110,6 +110,10 @@ The Faro SDK runs `ErrorsInstrumentation` and `SessionInstrumentation` only. It 
 
 Frames from any other file are dropped, and an exception left with no frame is dropped too. That stops browser extensions from reporting through the route. The route forwards neither the user agent nor the client IP. It copies the kept session id into the `X-Faro-Session-Id` header, because the collector refuses a batch without it. A batch with no valid session id goes nowhere and counts as `no_session`.
 
+`clearBrowserState()` calls `faro.api.resetSession()` whenever a session ends, so two people who use one tab never share a Faro session id.
+
+Faro runs on legitimate interest with no consent. Adding web vitals, user meta, tracing, session replay, or a persistent session id reopens that basis. Read laneway-api's [data protection records](https://github.com/Samwelomwenga/laneway-api/blob/main/docs/security/data-protection.md) before any Faro change, and update them in the same release.
+
 `pnpm build` moves the browser source maps out of `.next/static`, so the app never serves them, and nothing uploads them to Grafana. `main.yml` keeps each commit's maps as the `source-maps-<sha>` artifact, and `pnpm resolve-frame` turns a reported frame back into a source line.
 
 ### Why the route rebuilds batches and rate-limits

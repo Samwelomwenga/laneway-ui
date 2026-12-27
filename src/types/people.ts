@@ -10,6 +10,7 @@ export type WorkspaceMember = {
   fullName: string
   username: string
   role: WorkspaceRole
+  pendingDeletion?: boolean
 }
 
 export type WorkspaceMembers = {

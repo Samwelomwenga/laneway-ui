@@ -6,12 +6,13 @@ import { MoreHorizontalIcon } from "@hugeicons/core-free-icons"
 import { useId, useRef, useState } from "react"
 import { Icon } from "@/components/icon"
 import { MemberAvatar } from "@/components/members/member-avatar"
+import { PendingDeletionBadge } from "@/components/members/pending-deletion-badge"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select"
 import { RefusalLines } from "@/components/workspace-settings/refusal-lines"
-import { WORKSPACE_ROLE_ITEMS } from "@/lib/members"
+import { isLastAdmin, WORKSPACE_ROLE_ITEMS } from "@/lib/members"
 
 type MemberListProps = Readonly<WorkspaceMemberEdits & {
   members: WorkspaceMember[]
@@ -23,10 +24,6 @@ type MemberListProps = Readonly<WorkspaceMemberEdits & {
 }>
 
 type Refusal = { memberId: string, messages: string[] }
-
-function isLastAdmin(members: readonly WorkspaceMember[], member: WorkspaceMember) {
-  return member.role === "Admin" && members.filter(other => other.role === "Admin").length === 1
-}
 
 export function WorkspaceMemberList({ members, viewerId, allMembersLoaded, hasNextPage, isFetchingNextPage, onLoadMore, onChangeRole, onRemove, onLeave }: MemberListProps) {
   const rootRef = useRef<HTMLDivElement>(null)
@@ -103,9 +100,10 @@ function MemberRow({ member, isViewer, lastAdmin, refusals, onChangeRole, onRemo
       <div className="flex items-center gap-3">
         <MemberAvatar member={member} />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-card-title">
-            {member.fullName}
-            {isViewer && <span className="text-meta text-muted-foreground"> (you)</span>}
+          <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-card-title">
+            <span className="min-w-0 truncate">{member.fullName}</span>
+            {isViewer && <span className="text-meta text-muted-foreground">(you)</span>}
+            {member.pendingDeletion && <PendingDeletionBadge />}
           </span>
           <span className="truncate text-meta text-muted-foreground">{`@${member.username}`}</span>
         </span>

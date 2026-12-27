@@ -24,7 +24,7 @@ type BoardCopyJobs = Readonly<{
   markFinishedSeen: () => void
 }>
 
-export function useBoardCopyJobs(boardId: string, boardIfLoaded: BoardData | undefined, userIdIfLoaded: string | undefined, menuShown: boolean): BoardCopyJobs {
+export function useBoardCopyJobs(boardId: string, boardIfLoaded: BoardData | undefined, menuShown: boolean): BoardCopyJobs {
   const jobs = useCopyJobList() ?? []
   const fromHere = boardIfLoaded === undefined
     ? []
@@ -34,13 +34,13 @@ export function useBoardCopyJobs(boardId: string, boardIfLoaded: BoardData | und
   const boards = useFirstBoardPages(intoOtherBoards
     ? workspaces.map(workspace => workspace.id)
     : []).flat()
-  const seen = useSeenCopyJobs(userIdIfLoaded ?? "")
-  const onDismiss = useDismissCopyJob(userIdIfLoaded ?? "")
+  const seen = useSeenCopyJobs()
+  const onDismiss = useDismissCopyJob()
 
   function markFinishedSeen() {
     const finished = fromHere.filter(job => isFinished(job.status)).map(job => job.id)
-    if (userIdIfLoaded !== undefined && finished.length > 0)
-      markSeen(userIdIfLoaded, finished, jobs.map(job => job.id))
+    if (finished.length > 0)
+      markSeen(finished, jobs.map(job => job.id))
   }
 
   function sourceName(job: CopyJob) {
