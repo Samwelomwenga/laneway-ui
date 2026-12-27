@@ -9,8 +9,8 @@ const API_V1 = "/api/v1"
 
 const REFRESH_LOCK = "lnw:refresh"
 
-/** Survives sign-out: it holds only a time, and tabs read it to skip a refresh another tab just made. */
-const REFRESHED_AT_KEY = "lnw:refreshed-at"
+/** Survives sign-out. It holds only the time a refresh, password sign-in, or verification last set the cookies, and tabs read it to skip a refresh they don't need. */
+const COOKIES_SET_AT_KEY = "lnw:refreshed-at"
 
 const SUPERSEDED_WAIT_MS = 500
 
@@ -158,8 +158,12 @@ type RefreshOutcome = "refreshed" | "superseded"
 
 let pendingRefresh: Promise<RefreshOutcome> | null = null
 
-function refreshedAt(): number {
-  return Number(localStorage.getItem(REFRESHED_AT_KEY) ?? 0)
+function cookiesSetAt(): number {
+  return Number(localStorage.getItem(COOKIES_SET_AT_KEY) ?? 0)
+}
+
+function rememberCookiesSet(): void {
+  localStorage.setItem(COOKIES_SET_AT_KEY, String(Date.now()))
 }
 
 function throwSessionEnded(reason: "signed-out" | "ended"): never {
@@ -168,7 +172,7 @@ function throwSessionEnded(reason: "signed-out" | "ended"): never {
 }
 
 async function postRefresh(sentAt: number): Promise<RefreshOutcome> {
-  if (refreshedAt() > sentAt) {
+  if (cookiesSetAt() > sentAt) {
     return "refreshed"
   }
   try {
@@ -185,7 +189,7 @@ async function postRefresh(sentAt: number): Promise<RefreshOutcome> {
     }
     throw error
   }
-  localStorage.setItem(REFRESHED_AT_KEY, String(Date.now()))
+  rememberCookiesSet()
   return "refreshed"
 }
 
@@ -225,10 +229,22 @@ async function request<T>(method: Method, path: string, body: unknown, options?:
   return unwrap(await exchange(method, path, body, options), readBody)
 }
 
+/**
+ * For calls that sign in. laneway-api ends the browser's old session on them, so the reply to a refresh
+ * running at the same time would clear or overwrite the new cookies.
+ */
+async function startSession(path: string, body: unknown): Promise<void> {
+  await navigator.locks.request(REFRESH_LOCK, async () => {
+    await request("POST", path, body, { refresh: false })
+    rememberCookiesSet()
+  })
+}
+
 export const apiClient = {
   get: async <T>(path: string, options?: RequestOptions) => request<T>("GET", path, undefined, options),
   getPage: async <T>(path: string, options?: RequestOptions) => request("GET", path, undefined, options, readPage<T>),
   post: async <T>(path: string, body?: unknown, options?: RequestOptions) => request<T>("POST", path, body, options),
+  startSession,
   postUnread: async (path: string, body?: unknown, options?: RequestOptions) => exchange("POST", path, body, options),
   put: async <T>(path: string, body?: unknown, options?: RequestOptions) => request<T>("PUT", path, body, options),
   patch: async <T>(path: string, body?: unknown, options?: RequestOptions) => request<T>("PATCH", path, body, options),

@@ -15,7 +15,7 @@ export async function usernameAvailable(name: string, { signal }: { signal?: Abo
 }
 
 export async function signIn(credentials: Credentials): Promise<void> {
-  await apiClient.post("/auth/sign-in", credentials, NO_REFRESH)
+  await apiClient.startSession("/auth/sign-in", credentials)
 }
 
 export async function signUp(user: NewUser): Promise<void> {
@@ -32,7 +32,7 @@ export async function resendVerification(email: string): Promise<void> {
 
 /** Signs the user in on this device. */
 export async function verifyEmail({ token }: { token: string }): Promise<void> {
-  await apiClient.post("/auth/verify-email", { token }, NO_REFRESH)
+  await apiClient.startSession("/auth/verify-email", { token })
 }
 
 export async function resetPassword(reset: PasswordReset): Promise<void> {
