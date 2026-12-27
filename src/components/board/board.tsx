@@ -151,6 +151,7 @@ export function Board({ lists: boardLists, onOpenCard, onMoveCard, onMoveList, o
   }
 
   function handleDragStart({ active }: DragStartEvent) {
+    setPreview(undefined)
     setDragging(true)
     const id = String(active.id)
     originRef.current = findPlacement(cardsByList, cardId, id)

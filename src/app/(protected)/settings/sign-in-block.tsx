@@ -17,9 +17,12 @@ type SignInBlock = {
 const SignInBlockContext = createContext<SignInBlock | null>(null)
 
 export function SignInBlockProvider({ children }: Readonly<{ children: React.ReactNode }>) {
-  const [block, setBlock] = useState({ seconds: 0, attempt: 0 })
-  const secondsLeft = useCountdown(block.seconds, block.attempt)
-  const report = (seconds: number) => setBlock(current => ({ seconds, attempt: current.attempt + 1 }))
+  const [block, setBlock] = useState({ seconds: 0, startedAt: 0 })
+  const secondsLeft = useCountdown(block.seconds, block.startedAt)
+  const report = (seconds: number) => setBlock({
+    seconds,
+    startedAt: Date.now(),
+  })
 
   return (
     <SignInBlockContext value={{

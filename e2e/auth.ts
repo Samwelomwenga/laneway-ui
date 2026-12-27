@@ -59,6 +59,10 @@ export async function signIn(page: Page, user: Credentials): Promise<void> {
   await submit.click()
 }
 
+/**
+ * Returns once the home page has loaded, so a test can't abort a refresh that page started. The abort
+ * loses the new cookie. The browser then resends the old one, and laneway-api refuses it.
+ */
 export async function signedInUser(page: Page): Promise<NewUser> {
   const user = newUser()
   await signUp(page, user)
@@ -66,6 +70,7 @@ export async function signedInUser(page: Page): Promise<NewUser> {
   await page.goto("/sign-in")
   await signIn(page, user)
   await expect(page).toHaveURL("/")
+  await page.waitForLoadState("networkidle")
   return user
 }
 
