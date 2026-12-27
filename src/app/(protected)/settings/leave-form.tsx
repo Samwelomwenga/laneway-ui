@@ -23,7 +23,8 @@ type LeaveFormProps = Readonly<{
 
 export function LeaveForm({ deletionDate, soleAdminOf }: LeaveFormProps) {
   const leaveLaneway = useLeaveLaneway()
-  const [understood, setUnderstood] = useState(false)
+  const [understoodDate, setUnderstoodDate] = useState<string | null>(null)
+  const understood = understoodDate === deletionDate
   const form = useForm({
     resolver: zodResolver(leaveLanewaySchema),
     defaultValues: { password: "" },
@@ -50,7 +51,11 @@ export function LeaveForm({ deletionDate, soleAdminOf }: LeaveFormProps) {
         >
           <FieldSet disabled={check.blocked || refused}>
             <FieldGroup>
-              <UnderstoodCheckbox deletionDate={deletionDate} checked={understood} onCheckedChange={setUnderstood} />
+              <UnderstoodCheckbox
+                deletionDate={deletionDate}
+                checked={understood}
+                onCheckedChange={checked => setUnderstoodDate(checked ? deletionDate : null)}
+              />
               <PasswordField name="password" label="Password" autoComplete="current-password" />
               <div>
                 <Button type="submit" variant="destructive" disabled={!understood || check.pending}>
