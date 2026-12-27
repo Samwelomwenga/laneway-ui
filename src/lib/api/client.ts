@@ -1,12 +1,15 @@
 import type { ApiFieldError } from "@/types/api/errors"
 import type { PagedResponse, Pagination } from "@/types/api/paging"
+import type { TermsNotAccepted } from "@/types/api/terms"
 import { ApiError, NetworkError, SessionEndedError } from "@/lib/api/errors"
-import { rememberKick } from "@/lib/auth/broadcast"
+import { endBrowserSession } from "@/lib/auth/browser-state"
+import { closeTermsGate } from "@/lib/auth/terms-gate"
 
 const API_V1 = "/api/v1"
 
 const REFRESH_LOCK = "lnw:refresh"
 
+/** Survives sign-out: it holds only a time, and tabs read it to skip a refresh another tab just made. */
 const REFRESHED_AT_KEY = "lnw:refreshed-at"
 
 const SUPERSEDED_WAIT_MS = 500
@@ -99,7 +102,7 @@ async function readEnvelope<T>(response: Response): Promise<ApiEnvelope<T> | nul
 }
 
 function readRetryAfter(response: Response): number | null {
-  if (response.status !== 429) {
+  if (response.status !== 429 && response.status !== 503) {
     return null
   }
   const seconds = Number(response.headers.get("retry-after"))
@@ -108,8 +111,7 @@ function readRetryAfter(response: Response): number | null {
     : null
 }
 
-async function toApiError(response: Response): Promise<ApiError> {
-  const envelope = await readEnvelope<unknown>(response).catch(() => null)
+function toApiError(response: Response, envelope: ApiEnvelope<unknown> | null): ApiError {
   return new ApiError({
     status: response.status,
     message: envelope?.message ?? response.statusText,
@@ -133,10 +135,19 @@ function readPage<T>(envelope: ApiEnvelope<unknown> | null): PagedResponse<T> {
   }
 }
 
-async function unwrap<T>(response: Response, readBody: ReadBody<T>): Promise<T> {
-  if (!response.ok) {
-    throw await toApiError(response)
+async function throwIfRefused(response: Response): Promise<void> {
+  if (response.ok) {
+    return
   }
+  const envelope = await readEnvelope<unknown>(response).catch(() => null)
+  const error = toApiError(response, envelope)
+  if (error.hasCode("termsNotAccepted")) {
+    closeTermsGate(readData<TermsNotAccepted>(envelope))
+  }
+  throw error
+}
+
+async function unwrap<T>(response: Response, readBody: ReadBody<T>): Promise<T> {
   if (response.status === 204) {
     return undefined as T
   }
@@ -152,7 +163,7 @@ function refreshedAt(): number {
 }
 
 function throwSessionEnded(reason: "signed-out" | "ended"): never {
-  rememberKick(reason)
+  endBrowserSession(reason)
   throw new SessionEndedError()
 }
 
@@ -191,12 +202,13 @@ async function wait(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms))
 }
 
-async function request<T>(method: Method, path: string, body: unknown, options: RequestOptions = {}, readBody: ReadBody<T> = readData): Promise<T> {
+async function exchange(method: Method, path: string, body: unknown, options: RequestOptions = {}): Promise<Response> {
   const prepared = prepare(method, path, body, options)
   const sentAt = Date.now()
   const response = await send(prepared)
   if (response.status !== 401 || options.refresh === false) {
-    return unwrap(response, readBody)
+    await throwIfRefused(response)
+    return response
   }
   if (await refreshSession(sentAt) === "superseded") {
     await wait(SUPERSEDED_WAIT_MS)
@@ -205,13 +217,19 @@ async function request<T>(method: Method, path: string, body: unknown, options: 
   if (retry.status === 401) {
     throwSessionEnded("ended")
   }
-  return unwrap(retry, readBody)
+  await throwIfRefused(retry)
+  return retry
+}
+
+async function request<T>(method: Method, path: string, body: unknown, options?: RequestOptions, readBody: ReadBody<T> = readData): Promise<T> {
+  return unwrap(await exchange(method, path, body, options), readBody)
 }
 
 export const apiClient = {
   get: async <T>(path: string, options?: RequestOptions) => request<T>("GET", path, undefined, options),
   getPage: async <T>(path: string, options?: RequestOptions) => request("GET", path, undefined, options, readPage<T>),
   post: async <T>(path: string, body?: unknown, options?: RequestOptions) => request<T>("POST", path, body, options),
+  postUnread: async (path: string, body?: unknown, options?: RequestOptions) => exchange("POST", path, body, options),
   put: async <T>(path: string, body?: unknown, options?: RequestOptions) => request<T>("PUT", path, body, options),
   patch: async <T>(path: string, body?: unknown, options?: RequestOptions) => request<T>("PATCH", path, body, options),
   delete: async <T>(path: string, body?: unknown, options?: RequestOptions) => request<T>("DELETE", path, body, options),

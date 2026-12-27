@@ -8,6 +8,8 @@ const UNREAD: LinkToken = { state: "unread" }
 
 const MISSING: LinkToken = { state: "missing" }
 
+type Opening = Readonly<{ count: number, fragmentToken: string | null }>
+
 function stripFragment() {
   if (location.hash !== "") {
     history.replaceState(null, "", location.pathname + location.search)
@@ -15,14 +17,20 @@ function stripFragment() {
 }
 
 function createLinkTokenStore() {
-  let fragmentToken: string | null | undefined
-  const read = (): string | null => {
-    fragmentToken ??= fragmentParam("token")
-    return fragmentToken
+  let opening: Opening | undefined
+  const read = (): Opening => {
+    opening ??= {
+      count: 1,
+      fragmentToken: fragmentParam("token"),
+    }
+    return opening
   }
   const subscribe = (onChange: () => void): (() => void) => {
     const listener = () => {
-      fragmentToken = fragmentParam("token")
+      opening = {
+        count: read().count + 1,
+        fragmentToken: fragmentParam("token"),
+      }
       stripFragment()
       onChange()
     }
@@ -38,25 +46,28 @@ function notReadOnServer(): undefined {
 
 export function useLinkToken(): LinkToken {
   const [store] = useState(createLinkTokenStore)
-  const fragmentToken = useSyncExternalStore(store.subscribe, store.read, notReadOnServer)
+  const opening = useSyncExternalStore(store.subscribe, store.read, notReadOnServer)
 
   // Next routes replaceState through its router, so the first strip can't run during render.
   useEffect(stripFragment, [])
 
-  switch (fragmentToken) {
-    case undefined:
-      return UNREAD
-    case null:
-      return MISSING
-    default:
-      return { state: "present", value: fragmentToken }
+  if (opening === undefined) {
+    return UNREAD
   }
+  return opening.fragmentToken === null
+    ? MISSING
+    : {
+        state: "present",
+        value: opening.fragmentToken,
+        opening: opening.count,
+      }
 }
 
+/** Changes each time a link is opened, the same link included, so a page keyed by it starts over. */
 export function linkTokenKey(token: LinkToken): string {
   switch (token.state) {
     case "present":
-      return `token:${token.value}`
+      return `opening:${token.opening}`
     case "unread":
     case "missing":
       return token.state

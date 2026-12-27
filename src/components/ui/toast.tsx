@@ -29,7 +29,10 @@ function ToastList() {
       ].join(" ")}
     >
       <ToastPrimitive.Content className="flex h-full items-center gap-2 overflow-hidden py-2 ps-4 pe-2 transition-opacity duration-(--duration-base) data-behind:opacity-0 data-expanded:opacity-100">
-        <ToastPrimitive.Title className="min-w-0 flex-1 text-card-title" />
+        <div className="min-w-0 flex-1">
+          <ToastPrimitive.Title className="text-card-title" />
+          <ToastPrimitive.Description className="mt-1 text-meta text-muted-foreground" />
+        </div>
         <ToastPrimitive.Action render={<Button variant="secondary" />} />
         <ToastPrimitive.Close render={<Button variant="ghost" size="icon" />} aria-label="Dismiss">
           <Icon icon={Cancel01Icon} />

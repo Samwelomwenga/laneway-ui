@@ -59,7 +59,7 @@ export function SignInBlockBanner() {
           <span className="sr-only">{`about ${formatRetryAfter(totalSeconds)}`}</span>
         </p>
         <p className="text-meta text-pretty">
-          Someone entered an incorrect password too many times. Changing your email or password and leaving Laneway wait until it ends. Until then nobody can sign in as you, from any device. Devices already signed in, this one too, keep working.
+          Someone entered an incorrect password too many times. Changing your email or password, downloading your data, and leaving Laneway wait until it ends. Until then nobody can sign in as you, from any device. Devices already signed in, this one too, keep working.
         </p>
       </div>
     </div>

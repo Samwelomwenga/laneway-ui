@@ -2,15 +2,21 @@
 
 import type { Profile } from "@/types/api/user"
 import { useQuery } from "@tanstack/react-query"
+import { DownloadData, useDownloadDisclosure } from "@/app/(protected)/settings/download-data"
 import { EmailSettings } from "@/app/(protected)/settings/email-settings"
 import { LeaveForm } from "@/app/(protected)/settings/leave-form"
 import { PasswordForm } from "@/app/(protected)/settings/password-form"
 import { SessionsList } from "@/app/(protected)/settings/sessions-list"
 import { ApiErrorNotice } from "@/components/api-error-notice"
+import { DeletedWorkspaces } from "@/components/deletion/deleted-workspaces"
 import { ThemeRadioGroup } from "@/components/theme-choices"
-import { profileQueries } from "@/hooks/use-profile"
+import { Button } from "@/components/ui/button"
+import { useDeletionPreview } from "@/hooks/use-auth"
+import { useDataExportStatus } from "@/hooks/use-data-export"
+import { profileQueries, useTimeZone } from "@/hooks/use-profile"
 import { fullName } from "@/lib/api/profile"
-import { formatDateTimeIn } from "@/lib/dates"
+import { soleAdminPlaces } from "@/lib/auth/last-admin"
+import { formatDateIn, formatDateTimeIn } from "@/lib/dates"
 
 function PaneHeading({ title, description }: Readonly<{ title: string, description: string }>) {
   return (
@@ -55,7 +61,48 @@ export function ProfilePane() {
           </dl>
         )}
       </WithProfile>
+      <YourData />
     </>
+  )
+}
+
+export function DownloadDataFirst() {
+  const download = useDownloadDisclosure()
+  return (
+    <div className="mt-section-gap">
+      {download.open
+        ? <DownloadData onClose={download.close} />
+        : <Button variant="secondary" ref={download.returnFocusRef} onClick={download.show}>Download your data first</Button>}
+    </div>
+  )
+}
+
+function YourData() {
+  const status = useDataExportStatus()
+  const timeZone = useTimeZone()
+  const download = useDownloadDisclosure()
+  const lastCompletedAt = status.data?.lastCompletedAt ?? null
+  return (
+    <section aria-labelledby="your-data" className="mt-section-gap max-w-150 border-t pt-section-gap">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 id="your-data" className="text-heading">Your data</h3>
+          {status.isSuccess && (
+            <p className="mt-1 text-body text-muted-foreground">
+              {lastCompletedAt === null
+                ? "A zip of everything Laneway holds about you."
+                : `Last downloaded ${formatDateTimeIn(lastCompletedAt, timeZone)}.`}
+            </p>
+          )}
+        </div>
+        {!download.open && <Button variant="secondary" ref={download.returnFocusRef} onClick={download.show}>Download…</Button>}
+      </div>
+      {download.open && (
+        <div className="mt-section-gap">
+          <DownloadData onClose={download.close} />
+        </div>
+      )}
+    </section>
   )
 }
 
@@ -115,22 +162,37 @@ export function SessionsPane() {
 }
 
 const LEAVING_MEANS = [
-  "You leave every workspace and board you're in.",
-  "Your accounts get deleted too.",
-  "Every device you're signed in on gets signed out.",
-  "Cards, comments, and activity you made stay, under your name.",
+  "Every device you're signed in on gets signed out now.",
+  "Until that date, other members see you marked as pending deletion.",
+  "On that date we erase your personal data.",
+  "Cards and comments you added to shared boards stay, shown as \"Deleted user\".",
 ]
 
-export function LeavePane() {
+export function LeavePane({ beforeForm }: Readonly<{ beforeForm?: React.ReactNode }>) {
+  return (
+    <WithProfile>
+      {profile => <LeaveDetails timeZone={profile.timeZone} beforeForm={beforeForm} />}
+    </WithProfile>
+  )
+}
+
+function LeaveDetails({ timeZone, beforeForm }: Readonly<Pick<Profile, "timeZone"> & { beforeForm: React.ReactNode }>) {
+  const preview = useDeletionPreview()
+  if (preview.data === undefined) {
+    return preview.isError
+      ? <ApiErrorNotice state={preview.error} onRetry={() => void preview.refetch()} />
+      : <p role="status" className="text-body text-muted-foreground">Loading…</p>
+  }
+  const date = formatDateIn(preview.data.deletionDate, timeZone)
   return (
     <>
-      <PaneHeading title="Leave Laneway" description="Leaving deletes you from Laneway for good. Nobody can undo it." />
+      <PaneHeading title="Leave Laneway" description={`If you leave, your account will be deleted on ${date}. To keep it, sign in before then and cancel.`} />
       <ul className="flex max-w-[68ch] list-disc flex-col gap-1 ps-5 text-body">
         {LEAVING_MEANS.map(line => <li key={line}>{line}</li>)}
       </ul>
-      <WithProfile>
-        {() => <LeaveForm />}
-      </WithProfile>
+      <DeletedWorkspaces workspaces={preview.data.soleMemberWorkspaces} headingLevel={3} />
+      {beforeForm}
+      <LeaveForm deletionDate={date} soleAdminOf={soleAdminPlaces(preview.data)} />
     </>
   )
 }

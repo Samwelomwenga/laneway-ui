@@ -14,7 +14,6 @@ export type SignInNoticeCopy = {
   reason: SignOutReason
   title: string
   body: string
-  lost: { heading: string, descriptions: string[] } | null
 }
 
 type EndedSession = { id: string, device: string }

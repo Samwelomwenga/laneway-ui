@@ -1,26 +1,28 @@
+const STORAGE_KEY = "laneway:copy-jobs-seen"
+
 const listeners = new Set<() => void>()
 
-function storageKey(userId: string) {
-  return `laneway:copy-jobs-seen:${userId}`
-}
-
 /** Sorted ids joined by spaces, so `useSyncExternalStore` sees the same snapshot until the ids change. */
-export function seenSnapshot(userId: string): string {
-  return localStorage.getItem(storageKey(userId)) ?? ""
+export function seenSnapshot(): string {
+  return localStorage.getItem(STORAGE_KEY) ?? ""
 }
 
 export function idsOf(snapshot: string): Set<string> {
   return new Set(snapshot.split(" ").filter(id => id !== ""))
 }
 
-function readSeen(userId: string): Set<string> {
-  return idsOf(seenSnapshot(userId))
+function readSeen(): Set<string> {
+  return idsOf(seenSnapshot())
 }
 
-function writeSeen(userId: string, ids: ReadonlySet<string>) {
-  localStorage.setItem(storageKey(userId), [...ids].sort((a, b) => a.localeCompare(b)).join(" "))
+function notify() {
   for (const listener of listeners)
     listener()
+}
+
+function writeSeen(ids: ReadonlySet<string>) {
+  localStorage.setItem(STORAGE_KEY, [...ids].sort((a, b) => a.localeCompare(b)).join(" "))
+  notify()
 }
 
 export function subscribeSeen(listener: () => void): () => void {
@@ -32,19 +34,24 @@ export function subscribeSeen(listener: () => void): () => void {
   }
 }
 
-export function markSeen(userId: string, ids: readonly string[], listedJobIds: readonly string[]): void {
-  const seen = readSeen(userId)
+export function markSeen(ids: readonly string[], listedJobIds: readonly string[]): void {
+  const seen = readSeen()
   if (ids.every(id => seen.has(id)))
     return
   const stillListed = new Set(listedJobIds)
-  writeSeen(userId, new Set([
+  writeSeen(new Set([
     ...[...seen].filter(id => stillListed.has(id)),
     ...ids,
   ]))
 }
 
-export function forgetSeen(userId: string, id: string): void {
-  const seen = readSeen(userId)
+export function forgetSeen(id: string): void {
+  const seen = readSeen()
   if (seen.delete(id))
-    writeSeen(userId, seen)
+    writeSeen(seen)
+}
+
+export function forgetAllSeen(): void {
+  localStorage.removeItem(STORAGE_KEY)
+  notify()
 }

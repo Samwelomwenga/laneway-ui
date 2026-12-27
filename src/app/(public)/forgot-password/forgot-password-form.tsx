@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useState } from "react"
 import { FormProvider, useForm } from "react-hook-form"
 import { FooterButton, FooterLink } from "@/components/auth/footer-link"
-import { FailedNotice, TooManyRequestsNotice } from "@/components/auth/form-notices"
+import { EmailRequestFailedNotice } from "@/components/auth/form-notices"
 import { Notice } from "@/components/auth/notice"
 import { TextField } from "@/components/auth/text-field"
 import { Button } from "@/components/ui/button"
@@ -12,7 +12,6 @@ import { FieldGroup } from "@/components/ui/field"
 import { useForgotPassword } from "@/hooks/use-auth"
 import { forgotPasswordSchema } from "@/lib/auth-schemas"
 import { accountFreeCopy } from "@/lib/auth/error-copy"
-import { emailLinkFailure } from "@/lib/auth/form-state"
 
 export function ForgotPasswordForm() {
   const [round, setRound] = useState(0)
@@ -34,7 +33,7 @@ function ForgotPassword({ onTryAgain }: Readonly<{ onTryAgain: () => void }>) {
     <>
       <h1 className="text-display text-balance">Forgot your password?</h1>
       <p className="mt-2 text-body text-pretty text-muted-foreground">Enter your email and we'll send you a link to pick a new one.</p>
-      {request.error !== null && <RequestFailed error={request.error} submittedAt={request.submittedAt} />}
+      {request.error !== null && <EmailRequestFailedNotice error={request.error} submittedAt={request.submittedAt} />}
       <FormProvider {...form}>
         <form
           noValidate
@@ -58,13 +57,6 @@ function ForgotPassword({ onTryAgain }: Readonly<{ onTryAgain: () => void }>) {
       </p>
     </>
   )
-}
-
-function RequestFailed({ error, submittedAt }: Readonly<{ error: Error, submittedAt: number }>) {
-  const failure = emailLinkFailure(error)
-  return failure.status === "tooManyRequests"
-    ? <TooManyRequestsNotice seconds={failure.retryAfterSeconds} submittedAt={submittedAt} />
-    : <FailedNotice />
 }
 
 function ResetLinkSent({ email, onTryAgain }: Readonly<{ email: string, onTryAgain: () => void }>) {

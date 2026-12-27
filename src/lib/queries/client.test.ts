@@ -2,6 +2,7 @@ import { MutationObserver, QueryObserver } from "@tanstack/react-query"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { toastManager } from "@/components/ui/toast"
 import { ApiError, NetworkError, SessionEndedError } from "@/lib/api/errors"
+import { readLostChanges } from "@/lib/auth/lost-changes"
 import { sessionStarted } from "@/lib/auth/session-ended"
 import { getQueryClient, setQueryRouter } from "@/lib/queries/client"
 import { reportError } from "@/lib/telemetry/browser-report"
@@ -50,9 +51,10 @@ async function runQuery(queryFn: () => Promise<unknown>, key = "q"): Promise<voi
   unsubscribe()
 }
 
+const OWNER_ID = "sam-id"
+
 function storedLostChanges(): string[] {
-  const entries = JSON.parse(sessionStorage.getItem("lnw:lost-changes") ?? "[]") as { description: string }[]
-  return entries.map(entry => entry.description)
+  return readLostChanges(OWNER_ID)
 }
 
 beforeEach(() => {
@@ -72,8 +74,9 @@ afterEach(() => {
 })
 
 describe("the ended handler", () => {
-  it("records the first mutation's change, clears the cache, and goes to sign-in once", async () => {
+  it("records the signed-in user's changes, clears the cache, and goes to sign-in once", async () => {
     queryClient.setQueryData(["sessions"], ["cached"])
+    queryClient.setQueryData(["profile", "me"], { id: OWNER_ID })
     const lostChange = (name: string) => `End the session on ${name}`
 
     await runMutation({
@@ -89,6 +92,18 @@ describe("the ended handler", () => {
     expect(queryClient.getQueryData(["sessions"])).toBeUndefined()
     expect(router.replace).toHaveBeenCalledOnce()
     expect(router.replace).toHaveBeenCalledWith("/sign-in?returnTo=%2Fsettings%2Fsessions%3Ftab%3D1")
+  })
+
+  it("records nothing when no profile was loaded to name the owner", async () => {
+    await runMutation({
+      mutationFn: async () => Promise.reject(new SessionEndedError()),
+      meta: {
+        lostChange: () => "Rename Review",
+      },
+    })
+
+    expect(sessionStorage.getItem("lnw:lost-changes")).toBeNull()
+    expect(router.replace).toHaveBeenCalledOnce()
   })
 
   it("skips a mutation with meta.endsSession", async () => {

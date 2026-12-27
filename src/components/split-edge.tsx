@@ -1,3 +1,4 @@
+import { LegalFooter } from "@/components/legal/legal-footer"
 import { Mascot } from "@/components/mascot"
 
 type SplitEdgeProps = Readonly<{
@@ -15,6 +16,7 @@ export function SplitEdge({ eyebrow, headline, children }: SplitEdgeProps) {
           <Mascot expression="neutral" size="hero" className="mb-4 self-center lg:hidden" />
           {children}
         </div>
+        <LegalFooter />
       </section>
       <aside className="@container sticky top-0 flex h-svh flex-col rounded-l-popover bg-accent p-10 max-lg:hidden">
         <p className="text-meta tracking-[0.12em] text-muted-foreground uppercase">{eyebrow}</p>

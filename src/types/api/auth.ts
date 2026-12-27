@@ -8,6 +8,8 @@ export type NewUser = {
   password: string
   language: string
   timeZone: string
+  termsVersion: string
+  ageConfirmed: boolean
 }
 
 export type PasswordReset = { token: string, newPassword: string }
@@ -17,6 +19,16 @@ export type EmailChangeUndo = { token: string, recentPassword: string, newPasswo
 export type EmailChange = { password: string, newEmail: string }
 
 export type PasswordChange = { currentPassword: string, newPassword: string }
+
+type Place = { id: string, name: string }
+
+export type DeletionPreview = {
+  email: string
+  deletionDate: string
+  soleMemberWorkspaces: Place[]
+  soleAdminWorkspaces: Place[]
+  soleAdminBoards: Place[]
+}
 
 export type Session = {
   id: string

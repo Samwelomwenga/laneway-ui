@@ -3,7 +3,7 @@ export type LinkPhase = "unread" | "missing" | "ready" | "working" | "done" | "d
 export type LinkToken = Readonly<
   | { state: "unread" }
   | { state: "missing" }
-  | { state: "present", value: string }
+  | { state: "present", value: string, opening: number }
 >
 
 export type LinkTarget = Readonly<{ label: string, href: string }>

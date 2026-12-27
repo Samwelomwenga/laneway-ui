@@ -5,6 +5,7 @@ export type Profile = {
   /** Set while an email change waits for its link. laneway-api leaves out expired changes. */
   pendingEmail: string | null
   pendingEmailExpiresAt: string | null
+  deletionDate: string | null
   timeZone: string
   firstName: string
   lastName: string
