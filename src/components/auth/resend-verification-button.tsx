@@ -41,7 +41,7 @@ type ResendVerificationButtonProps = Readonly<{
 export function ResendVerificationButton({ email, className }: ResendVerificationButtonProps) {
   const resend = useResendVerification()
   const state = resendState(resend)
-  const left = useCountdown(cooldownSeconds(state), resend.isPending ? null : resend.submittedAt)
+  const left = useCountdown(cooldownSeconds(state), resend.submittedAt)
   const coolingDown = left > 0
 
   return (
