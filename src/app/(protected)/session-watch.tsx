@@ -7,14 +7,14 @@ import { cachedUserId } from "@/hooks/use-profile"
 import { subscribeToAuthMessages } from "@/lib/auth/broadcast"
 import { endBrowserSession } from "@/lib/auth/browser-state"
 import { recordLostChanges } from "@/lib/auth/lost-changes"
-import { currentPath, sessionStarted } from "@/lib/auth/session-ended"
+import { currentPath, signedInPageLoaded } from "@/lib/auth/session-ended"
 import { unsavedNames } from "@/lib/auth/unsaved"
 
 export function SessionWatch() {
   const router = useRouter()
   const queryClient = useQueryClient()
 
-  useEffect(sessionStarted, [])
+  useEffect(signedInPageLoaded, [])
 
   useEffect(() => subscribeToAuthMessages((message) => {
     if (message.type === "signed-in") {

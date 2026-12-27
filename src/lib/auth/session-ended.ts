@@ -1,4 +1,6 @@
+import { forgetKick } from "@/lib/auth/broadcast"
 import { addLostChanges } from "@/lib/auth/lost-changes"
+import { forgetPendingSignUp } from "@/lib/auth/pending-sign-up"
 import { signInHref } from "@/lib/auth/return-to"
 
 type EndedSession = { ownerId: string | undefined }
@@ -23,6 +25,9 @@ export function recordLostChange(description: string): void {
   }
 }
 
-export function sessionStarted(): void {
+/** A Google sign-in comes back as a redirect, so no other code of ours sees that session start. */
+export function signedInPageLoaded(): void {
   endedSession = null
+  forgetPendingSignUp()
+  forgetKick()
 }
