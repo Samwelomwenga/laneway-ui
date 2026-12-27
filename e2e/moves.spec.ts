@@ -46,13 +46,17 @@ async function centre(locator: Locator) {
 }
 
 /** dnd-kit's mouse sensor waits for 10px of travel, so the pointer moves in steps rather than jumping. */
-async function drag(page: Page, source: Locator, target: Locator, edge: "top" | "bottom" | "centre" = "centre") {
+async function pickUp(page: Page, source: Locator) {
   const from = await centre(source)
-  const to = await centre(target)
-  const shift = { top: -to.height / 4, bottom: to.height / 4, centre: 0 }[edge]
   await page.mouse.move(from.x, from.y)
   await page.mouse.down()
   await page.mouse.move(from.x + 15, from.y + 15, { steps: 5 })
+}
+
+async function drag(page: Page, source: Locator, target: Locator, edge: "top" | "bottom" | "centre" = "centre") {
+  const to = await centre(target)
+  const shift = { top: -to.height / 4, bottom: to.height / 4, centre: 0 }[edge]
+  await pickUp(page, source)
   await page.mouse.move(to.x, to.y + shift, { steps: 20 })
   await page.mouse.move(to.x, to.y + shift + 1, { steps: 2 })
   await page.mouse.up()
@@ -90,6 +94,26 @@ test("a dragged card keeps its new place within and across lists", async ({ page
   await page.reload()
   await expect(cards(page, "To do")).toHaveText([/Ship it/, /Fix login/])
   await expect(cards(page, "Doing")).toHaveText([/Write docs/, /Plan sprint/])
+})
+
+test("a drag starts from the board as it is, not as the last drag left it", async ({ page, context, clientIp }) => {
+  await board(page, context, clientIp, {
+    "To do": ["Fix login", "Write docs"],
+    "Doing": ["Plan sprint"],
+    "Later": [],
+  })
+  const reply = settled(page)
+  await drag(page, cards(page, "To do").first(), cards(page, "Doing").first(), "top")
+  await reply
+  await page.getByRole("button", { name: "Actions for list Later" }).click()
+  await page.getByRole("menuitem", { name: "Archive list" }).click()
+  await expect(listNames(page)).toHaveText([/^To do/, /^Doing/])
+
+  await pickUp(page, cards(page, "To do").first())
+
+  await expect(page.getByText("Picked up Write docs in To do, position 1 of 1.")).toBeAttached()
+  await expect(listNames(page)).toHaveText([/^To do/, /^Doing/])
+  await page.mouse.up()
 })
 
 test("the move panel moves a card, and Undo puts it back", async ({ page, context, clientIp }) => {

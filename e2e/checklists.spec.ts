@@ -188,6 +188,33 @@ test.describe("in a window tall enough that the dialog doesn't scroll", () => {
     await expectItems(launch, ["Flip the flag", "Sketch the screen", "Review copy"])
   })
 
+  test("a check item added after a drag stays through the next one", async ({ page, context, clientIp }) => {
+    const { cardUrl } = await cardWithChecklists(page, context, clientIp, {
+      Design: [
+        ["Sketch the screen", false],
+        ["Review copy", false],
+      ],
+      Launch: [
+        ["Flip the flag", false],
+      ],
+    })
+    await page.goto(cardUrl)
+    const design = checklist(page, "Design")
+    const moved = replies(page, 1, "PUT", ITEM_MOVE)
+    await dragTo(page, design.getByRole("button", { name: "Drag Sketch the screen" }), checklist(page, "Launch").getByRole("listitem").filter({ hasText: "Flip the flag" }), 30)
+    await moved
+    await addItem(design, "Pick the colors")
+
+    const grip = await box(design.getByRole("button", { name: "Drag Review copy" }))
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(grip.x + grip.width / 2 + PAST_DRAG_THRESHOLD, grip.y + grip.height / 2, { steps: 5 })
+
+    await expect(page.getByText("Picked up Review copy in Design, position 1 of 2.")).toBeAttached()
+    await expect(design.getByRole("checkbox", { name: "Pick the colors" })).toBeVisible()
+    await page.mouse.up()
+  })
+
   test("checklists reorder by grip and by menu", async ({ page, context, clientIp }) => {
     const { cardUrl } = await cardWithChecklists(page, context, clientIp, {
       Design: [

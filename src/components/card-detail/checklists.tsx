@@ -154,6 +154,7 @@ export function Checklists({
             const from = findPlacement(columns, checkItemId, String(active.id))
             originRef.current = from && { checklistId: from.listId, index: from.index }
             setDropAnimation(readDropAnimation())
+            setPreview(undefined)
             setDrag(true)
           }}
           onDragEnd={() => setDrag(false)}
