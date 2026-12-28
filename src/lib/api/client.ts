@@ -250,6 +250,7 @@ export const apiClient = {
   getPage: async <T>(path: string, options?: RequestOptions) => request("GET", path, undefined, options, readPage<T>),
   post: async <T>(path: string, body?: unknown, options?: RequestOptions) => request<T>("POST", path, body, options),
   startSession,
+  refreshSession: async () => refreshSession(Date.now()),
   postUnread: async (path: string, body?: unknown, options?: RequestOptions) => exchange("POST", path, body, options),
   put: async <T>(path: string, body?: unknown, options?: RequestOptions) => request<T>("PUT", path, body, options),
   patch: async <T>(path: string, body?: unknown, options?: RequestOptions) => request<T>("PATCH", path, body, options),

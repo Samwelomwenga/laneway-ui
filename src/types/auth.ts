@@ -26,7 +26,7 @@ export type FormClosers = {
   onChangedElsewhere: (copy: string) => void
 }
 
-export type GoogleReturn = { linked: boolean, confirmed: boolean, error: string | null }
+export type GoogleReturn = { linked: boolean, confirmed: boolean, undone: boolean, error: string | null }
 
 export type ProofKind = "password" | "google"
 

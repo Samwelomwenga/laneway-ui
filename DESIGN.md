@@ -648,6 +648,13 @@ A user with no password confirms with Google in place of giving one. Adding a pa
 - The button is disabled when the user can't finish: they're the only admin somewhere, or have started 5 data exports in a day.
 - With an email change waiting for its link, one confirmation covers sending the link again, cancelling, or picking another email.
 
+`/undo-email-change` asks for Google too, when the emailed link says only Google can undo the change. Nobody is signed in there, so `UndoWithGoogle` in `src/app/(public)/undo-email-change/undo-with-google.tsx` builds it instead.
+
+- "Confirm with Google" replaces the password form. A dead link or a taken address shows before the trip to Google.
+- Until the browser reads the link, the page shows its heading and no form, so a user with no password never sees one ask for it.
+- What went wrong at Google shows as a notice above the button, and the user can try again from there.
+- Once the change is undone, "Your email is back" offers "Continue with Google".
+
 ### Motion
 
 Short, spatial, and never bouncy. Things that arrive or move use the enter ease. Things that leave use the exit ease. Nothing uses a spring or overshoot, and durations don't scale with screen size.

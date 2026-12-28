@@ -56,6 +56,11 @@ export async function undoEmailChange(undo: EmailChangeUndo): Promise<void> {
   await apiClient.post("/auth/undo-email-change", undo, NO_REFRESH)
 }
 
+/** Refuses a dead link or a taken address before it returns Google's URL. */
+export async function startGoogleUndo({ token }: { token: string }): Promise<GoogleUrl> {
+  return apiClient.post("/auth/google/undo-email-change", { token }, NO_REFRESH)
+}
+
 export async function changeEmail(change: EmailChange): Promise<void> {
   await apiClient.post("/auth/change-email", change)
 }
@@ -106,6 +111,11 @@ export async function leaveLaneway({ password }: ProofOfUser): Promise<void> {
 
 export async function cancelDeletion(): Promise<void> {
   await apiClient.post("/auth/cancel-deletion")
+}
+
+/** laneway-api answers 401 and clears both cookies if the session has ended. */
+export async function refreshSession(): Promise<void> {
+  await apiClient.refreshSession()
 }
 
 export async function signOut(): Promise<void> {

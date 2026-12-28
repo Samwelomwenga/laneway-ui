@@ -31,6 +31,29 @@ export function GoogleButton({ returnTo, label = "Continue with Google", classNa
   )
 }
 
+type ConfirmWithGoogleButtonProps = Readonly<{
+  isPending: boolean
+  disabled?: boolean
+  className?: string
+  onClick: () => void
+}>
+
+export function ConfirmWithGoogleButton({ isPending, disabled = false, className, onClick }: ConfirmWithGoogleButtonProps) {
+  return (
+    <Button
+      variant="secondary"
+      className={cn(googleButtonClassName, className)}
+      disabled={isPending || disabled}
+      onClick={onClick}
+    >
+      <GoogleMark />
+      {isPending
+        ? "Opening Google…"
+        : "Confirm with Google"}
+    </Button>
+  )
+}
+
 export function GoogleMark() {
   return (
     <svg viewBox="0 0 24 24" className="size-4 shrink-0" aria-hidden>

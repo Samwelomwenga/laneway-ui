@@ -4,7 +4,7 @@ import type { GoogleConfirmation } from "@/hooks/use-google-confirmation"
 import type { FormClosers } from "@/types/auth"
 import { useId } from "react"
 import { FormOutcome } from "@/app/(protected)/settings/form-outcome"
-import { googleButtonClassName, GoogleMark } from "@/components/auth/google-button"
+import { ConfirmWithGoogleButton, GoogleMark } from "@/components/auth/google-button"
 import { Button } from "@/components/ui/button"
 import { apiErrorCopy } from "@/hooks/use-api-error"
 import { useConfirmWithGoogle } from "@/hooks/use-auth"
@@ -38,22 +38,16 @@ export function ConfirmWithGoogleFirst({ confirmation, why, disabled = false, fo
         : null)}
       />
       <div className="mt-form-gap flex flex-wrap gap-2">
-        <Button
-          variant="secondary"
-          className={googleButtonClassName}
-          disabled={confirm.isPending || disabled}
+        <ConfirmWithGoogleButton
+          isPending={confirm.isPending}
+          disabled={disabled}
           onClick={() => confirm.mutate(undefined, {
             onSuccess: ({ url }) => {
               rememberConfirmingFor(confirmation.action)
               location.assign(url)
             },
           })}
-        >
-          <GoogleMark />
-          {confirm.isPending
-            ? "Opening Google…"
-            : "Confirm with Google"}
-        </Button>
+        />
         {onCancel !== undefined && <Button variant="ghost" disabled={confirm.isPending} onClick={onCancel}>Cancel</Button>}
       </div>
     </div>

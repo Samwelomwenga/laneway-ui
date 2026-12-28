@@ -15,6 +15,8 @@ export const MISSING = {
   description: "This page needs the link we emailed you. If you reloaded the page, go back to the email and click the link again.",
 }
 
+export const UNDO_TITLE = "Didn't change your email?"
+
 export const NEW_PASSWORD = {
   label: "New password",
   hint: "8 to 128 characters. Leave out your username, email, and \"laneway\".",

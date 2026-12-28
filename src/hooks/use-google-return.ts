@@ -8,10 +8,16 @@ import { useEffect, useState } from "react"
 const googleReturnParsers = {
   googleLinked: parseAsString,
   googleConfirmed: parseAsString,
+  googleUndone: parseAsString,
   googleError: parseAsString,
 }
 
-export const NO_GOOGLE_RETURN: GoogleReturn = { linked: false, confirmed: false, error: null }
+export const NO_GOOGLE_RETURN: GoogleReturn = {
+  linked: false,
+  confirmed: false,
+  undone: false,
+  error: null,
+}
 
 export function useHasUnreadGoogleReturn(): boolean {
   const [query] = useQueryStates(googleReturnParsers)
@@ -33,6 +39,7 @@ export function useGoogleReturn(): { visit: number, googleReturn: GoogleReturn }
     googleReturn: {
       linked: query.googleLinked === "1",
       confirmed: query.googleConfirmed === "1",
+      undone: query.googleUndone === "1",
       error: query.googleError,
     },
   }))

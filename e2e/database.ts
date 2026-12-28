@@ -38,6 +38,15 @@ export async function confirmWithGoogle(email: string): Promise<void> {
   expect(rowCount, `${email} needs exactly one live session to confirm`).toBe(1)
 }
 
+export async function endSessionsForUndoneEmailChange(email: string): Promise<void> {
+  const { rowCount } = await pool.query(
+    `UPDATE "Sessions" s SET "EndedAt" = now(), "EndReason" = 'EmailChangeUndone' FROM "Users" u
+     WHERE u."Id" = s."UserId" AND u."Email" = $1 AND s."EndedAt" IS NULL`,
+    [email],
+  )
+  expect(rowCount, `${email} has no live session to end`).toBeGreaterThan(0)
+}
+
 // The plain token stays in "Secret" only while a send is pending. compose.e2e.yaml makes Brevo
 // unreachable, so every send retries and the token stays readable for about 12 minutes.
 export async function emailToken(address: string, type: EmailType): Promise<string> {

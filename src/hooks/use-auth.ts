@@ -20,6 +20,7 @@ import {
   leaveLaneway,
   previewDeleteRequest,
   previewDeletion,
+  refreshSession,
   requestDeleteLink,
   resendVerification,
   resetPassword,
@@ -28,6 +29,7 @@ import {
   signUp,
   startGoogleConfirmation,
   startGoogleLink,
+  startGoogleUndo,
   undoEmailChange,
   unlinkGoogle,
   verifyEmail,
@@ -124,6 +126,15 @@ export function useVerifyEmail() {
 async function clearRevokedCookies(): Promise<void> {
   await ignoringEndedSession(signOut).catch(() => undefined)
   endBrowserSession(null)
+}
+
+export async function endBrowserSessionUnlessLive(): Promise<void> {
+  try {
+    await refreshSession()
+  }
+  catch {
+    endBrowserSession(null)
+  }
 }
 
 function useEndingEverySession<Variables>(send: (variables: Variables) => Promise<void>) {
@@ -256,6 +267,13 @@ export function useConfirmWithGoogle(returnTo: GoogleReturnPlace, changedElsewhe
     mutationFn: async () => startGoogleConfirmation(returnTo),
     ...FAIL_WHEN_OFFLINE,
     ...useSignInWaysCallbacks(changedElsewhere),
+  })
+}
+
+export function useStartGoogleUndo() {
+  return useMutation({
+    mutationFn: startGoogleUndo,
+    ...FAIL_WHEN_OFFLINE,
   })
 }
 

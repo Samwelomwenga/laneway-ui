@@ -4,11 +4,11 @@ import { Notice } from "@/components/auth/notice"
 type GoogleReturnNoticeProps = Readonly<{
   googleReturn: GoogleReturn
   purpose: "link" | "confirm"
+  className?: string
 }>
 
 /** `purpose` picks the wording, because laneway-api's codes don't say which trip to Google they came from. */
-export function GoogleReturnNotice({ googleReturn, purpose }: GoogleReturnNoticeProps) {
-  const className = "mb-6 max-w-120"
+export function GoogleReturnNotice({ googleReturn, purpose, className = "mb-6 max-w-120" }: GoogleReturnNoticeProps) {
   if (googleReturn.linked) {
     return <Notice className={className}>Google is linked. You can sign in with it from now on. We emailed you about it.</Notice>
   }
