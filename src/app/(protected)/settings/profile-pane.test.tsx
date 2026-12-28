@@ -8,6 +8,7 @@ import { Toaster } from "@/components/ui/toast"
 import { getDataExportStatus } from "@/lib/api/data-export"
 import { NetworkError } from "@/lib/api/errors"
 import { getProfile, updateProfile } from "@/lib/api/profile"
+import { ada } from "@/test/profile"
 import { renderWithQueries } from "@/test/render"
 
 vi.mock("@/lib/api/data-export")
@@ -20,26 +21,14 @@ vi.mock("@/lib/api/profile", async importOriginal => ({
 
 const PHOTO = "https://lh3.googleusercontent.com/a/ada"
 
-const ada: Profile = {
-  id: "ada-id",
-  username: "ada",
-  email: "ada@laneway.test",
-  pendingEmail: null,
-  pendingEmailExpiresAt: null,
-  deletionDate: null,
-  firstName: "Ada",
-  lastName: "Odhiambo",
-  language: "en-KE",
-  timeZone: "Africa/Nairobi",
-  location: null,
-  phoneNumber: null,
-  bio: null,
+const adaWithPhoto: Profile = {
+  ...ada,
   profilePictureUrl: PHOTO,
 }
 
 async function open(profile: Partial<Profile> = {}) {
   vi.mocked(getProfile).mockResolvedValue({
-    ...ada,
+    ...adaWithPhoto,
     ...profile,
   })
   renderWithQueries(<Toaster><ProfilePane /></Toaster>)
@@ -67,7 +56,7 @@ describe("the photo on the Profile pane", () => {
   })
 
   it("removes the photo, then moves focus to the profile, because the button is gone", async () => {
-    vi.mocked(updateProfile).mockResolvedValue({ ...ada, profilePictureUrl: null })
+    vi.mocked(updateProfile).mockResolvedValue({ ...adaWithPhoto, profilePictureUrl: null })
     await open()
 
     await userEvent.click(removeButton()!)
@@ -78,7 +67,7 @@ describe("the photo on the Profile pane", () => {
   })
   it("puts the same photo back on Undo", async () => {
     vi.mocked(updateProfile).mockImplementation(async change => ({
-      ...ada,
+      ...adaWithPhoto,
       ...change,
     }))
     await open()
@@ -94,9 +83,9 @@ describe("the photo on the Profile pane", () => {
 
   it("offers to try again when Undo fails, because nothing else in the UI has the photo's address", async () => {
     vi.mocked(updateProfile)
-      .mockResolvedValueOnce({ ...ada, profilePictureUrl: null })
+      .mockResolvedValueOnce({ ...adaWithPhoto, profilePictureUrl: null })
       .mockRejectedValueOnce(new NetworkError(new TypeError("x")))
-      .mockResolvedValueOnce(ada)
+      .mockResolvedValueOnce(adaWithPhoto)
     await open()
     await userEvent.click(removeButton()!)
     await userEvent.click(await screen.findByRole("button", { name: "Undo" }))
@@ -130,7 +119,7 @@ describe("the photo on the Profile pane", () => {
   it("reads the profile again after a failed removal, because laneway-api may have saved it before the reply was lost", async () => {
     vi.mocked(updateProfile).mockRejectedValue(new NetworkError(new TypeError("x")))
     await open()
-    vi.mocked(getProfile).mockResolvedValue({ ...ada, profilePictureUrl: null })
+    vi.mocked(getProfile).mockResolvedValue({ ...adaWithPhoto, profilePictureUrl: null })
 
     await userEvent.click(removeButton()!)
 

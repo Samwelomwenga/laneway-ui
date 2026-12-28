@@ -21,6 +21,9 @@ const READ_ONLY = {
   pendingEmail: null,
   pendingEmailExpiresAt: null,
   deletionDate: null,
+  hasPassword: true,
+  googleLinkedAt: null,
+  googleUnlinkableAt: null,
 }
 
 const fetchMock = vi.fn<typeof fetch>()

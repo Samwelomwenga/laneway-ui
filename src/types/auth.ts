@@ -20,6 +20,14 @@ type EndedSession = { id: string, device: string }
 
 export type EndedSessions = { known: true, sessions: EndedSession[] } | { known: false }
 
+export type FormClosers = {
+  onDone: (ended: EndedSessions) => void
+  onCancel: () => void
+  onChangedElsewhere: (copy: string) => void
+}
+
+export type GoogleReturn = { linked: boolean, confirmed: boolean, error: string | null }
+
 export type PasswordCheckedFailure
   = | { reason: "invalid", errors: Partial<Record<string, string>> }
     | { reason: "blocked", retryAfterSeconds: number }

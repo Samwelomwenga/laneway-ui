@@ -1,10 +1,13 @@
-import type { EmailChange, EmailChangeUndo, GoogleSignUpPrefill, NewUser, PasswordChange, PasswordReset, Session } from "@/types/api/auth"
+import type { CurrentPassword, EmailChange, EmailChangeUndo, FirstPassword, GoogleReturnPlace, GoogleSignUpPrefill, NewUser, PasswordChange, PasswordReset, Session } from "@/types/api/auth"
+import type { EndedSessions, FormClosers } from "@/types/auth"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
+import { apiErrorCopy } from "@/hooks/use-api-error"
 import { ignoringEndedSession, useLeaveSession } from "@/hooks/use-leave-session"
 import { profileQueries } from "@/hooks/use-profile"
 import { suggestUsername } from "@/hooks/use-username"
 import {
+  addPassword,
   cancelDeletion,
   changeEmail,
   changePassword,
@@ -22,9 +25,13 @@ import {
   signIn,
   signOut,
   signUp,
+  startGoogleConfirmation,
+  startGoogleLink,
   undoEmailChange,
+  unlinkGoogle,
   verifyEmail,
 } from "@/lib/api/auth"
+import { ApiError, SessionEndedError } from "@/lib/api/errors"
 import { listSessions } from "@/lib/api/sessions"
 import { postAuthMessage } from "@/lib/auth/broadcast"
 import { endBrowserSession } from "@/lib/auth/browser-state"
@@ -161,17 +168,92 @@ async function readSessionsBypassingCache(): Promise<Session[] | null> {
   return listSessions().catch(() => null)
 }
 
+type ChangedElsewhere = Pick<FormClosers, "onChangedElsewhere">
+
+function useSignInWaysCallbacks({ onChangedElsewhere }: ChangedElsewhere) {
+  const queryClient = useQueryClient()
+  return {
+    onError: (error: Error) => {
+      if (error instanceof ApiError && error.status === 409) {
+        onChangedElsewhere(apiErrorCopy(error))
+      }
+    },
+    onSettled: (_: unknown, error: Error | null) => {
+      if (!(error instanceof SessionEndedError)) {
+        void queryClient.invalidateQueries({
+          queryKey: profileKeys.me(),
+        })
+      }
+    },
+  }
+}
+
 /** Resolves with the devices the change signed out, read from the sessions list before and after. */
+async function endingOtherSessions(send: () => Promise<void>): Promise<EndedSessions> {
+  const before = await readSessionsBypassingCache()
+  await send()
+  return endedSessions(before, await readSessionsBypassingCache())
+}
+
+// The default holds an offline submit until the connection returns, and Cancel waits for the reply.
+const FAIL_WHEN_OFFLINE = { networkMode: "always" } as const
+
 export function useChangePassword() {
   return useMutation({
-    mutationFn: async (change: PasswordChange) => {
-      const before = await readSessionsBypassingCache()
-      await changePassword(change)
-      return endedSessions(before, await readSessionsBypassingCache())
-    },
+    mutationFn: async (change: PasswordChange) => endingOtherSessions(async () => changePassword(change)),
     meta: {
       lostChange: () => "Change your password",
     },
+    ...FAIL_WHEN_OFFLINE,
+  })
+}
+
+export function useAddPassword({ onChangedElsewhere, onUnconfirmed }: ChangedElsewhere & { onUnconfirmed: () => void }) {
+  const { onError, onSettled } = useSignInWaysCallbacks({ onChangedElsewhere })
+  return useMutation({
+    mutationFn: async (first: FirstPassword) => endingOtherSessions(async () => addPassword(first)),
+    meta: {
+      lostChange: () => "Add a password",
+    },
+    ...FAIL_WHEN_OFFLINE,
+    onError: (error) => {
+      onError(error)
+      if (error instanceof ApiError && error.hasCode("requiresGoogleConfirmation")) {
+        onUnconfirmed()
+      }
+    },
+    onSettled,
+  })
+}
+
+export function useUnlinkGoogle(changedElsewhere: ChangedElsewhere) {
+  return useMutation({
+    mutationFn: async (current: CurrentPassword) => endingOtherSessions(async () => unlinkGoogle(current)),
+    meta: {
+      lostChange: () => "Unlink Google",
+    },
+    ...FAIL_WHEN_OFFLINE,
+    ...useSignInWaysCallbacks(changedElsewhere),
+  })
+}
+
+/** Resolves with Google's URL. Open it from `mutate`'s own `onSuccess`, which doesn't run once the user has left the page. */
+export function useLinkGoogle(changedElsewhere: ChangedElsewhere) {
+  return useMutation({
+    mutationFn: startGoogleLink,
+    meta: {
+      lostChange: () => "Link Google",
+    },
+    ...FAIL_WHEN_OFFLINE,
+    ...useSignInWaysCallbacks(changedElsewhere),
+  })
+}
+
+export function useConfirmWithGoogle(returnTo: GoogleReturnPlace, changedElsewhere: ChangedElsewhere) {
+  return useMutation({
+    mutationFn: async () => startGoogleConfirmation(returnTo),
+    ...FAIL_WHEN_OFFLINE,
+    ...useSignInWaysCallbacks(changedElsewhere),
   })
 }
 

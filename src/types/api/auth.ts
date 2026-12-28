@@ -23,6 +23,10 @@ export type GoogleSignUpPrefill = {
 
 export type NewGoogleUser = Omit<NewUser, "email" | "password"> & { keepPhoto: boolean }
 
+export type GoogleReturnPlace = "Profile" | "Email" | "Password" | "Leave" | "PendingDeletion" | "AcceptTerms"
+
+export type GoogleUrl = { url: string }
+
 export type PasswordReset = { token: string, newPassword: string }
 
 export type EmailChangeUndo = { token: string, recentPassword: string, newPassword: string }
@@ -30,6 +34,10 @@ export type EmailChangeUndo = { token: string, recentPassword: string, newPasswo
 export type EmailChange = { password: string, newEmail: string }
 
 export type PasswordChange = { currentPassword: string, newPassword: string }
+
+export type FirstPassword = { newPassword: string }
+
+export type CurrentPassword = { password: string }
 
 type Place = { id: string, name: string }
 

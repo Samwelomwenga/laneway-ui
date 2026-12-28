@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query"
 import { DownloadData, useDownloadDisclosure } from "@/app/(protected)/settings/download-data"
 import { EmailSettings } from "@/app/(protected)/settings/email-settings"
 import { LeaveForm } from "@/app/(protected)/settings/leave-form"
-import { PasswordForm } from "@/app/(protected)/settings/password-form"
+import { PasswordAndGoogle } from "@/app/(protected)/settings/password-and-google"
 import { ProfileDetails } from "@/app/(protected)/settings/profile-details"
 import { SessionsList } from "@/app/(protected)/settings/sessions-list"
 import { ApiErrorNotice } from "@/components/api-error-notice"
@@ -29,13 +29,12 @@ function PaneHeading({ title, description }: Readonly<{ title: string, descripti
 
 function WithProfile({ children }: Readonly<{ children: (profile: Profile) => React.JSX.Element }>) {
   const profile = useQuery(profileQueries.me())
-  if (profile.isPending) {
-    return <p role="status" className="text-body text-muted-foreground">Loading…</p>
+  if (profile.data !== undefined) {
+    return children(profile.data)
   }
-  if (profile.isError) {
-    return <ApiErrorNotice state={profile.error} onRetry={() => void profile.refetch()} />
-  }
-  return children(profile.data)
+  return profile.isError
+    ? <ApiErrorNotice state={profile.error} onRetry={() => void profile.refetch()} />
+    : <p role="status" className="text-body text-muted-foreground">Loading…</p>
 }
 
 export function ProfilePane() {
@@ -125,11 +124,13 @@ function pendingChange({ pendingEmail, pendingEmailExpiresAt, timeZone }: Profil
   }
 }
 
-export function PasswordPane() {
+export function PasswordAndGooglePane() {
   return (
     <>
-      <PaneHeading title="Password" description="Changing your password signs out every other device. This one stays signed in." />
-      <PasswordForm />
+      <PaneHeading title="Password and Google" description="The ways you can sign in. With both set up, either one works." />
+      <WithProfile>
+        {profile => <PasswordAndGoogle profile={profile} />}
+      </WithProfile>
     </>
   )
 }

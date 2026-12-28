@@ -17,4 +17,8 @@ export type Profile = {
   pendingEmail: string | null
   pendingEmailExpiresAt: string | null
   deletionDate: string | null
+  hasPassword: boolean
+  googleLinkedAt: string | null
+  /** Null when no date holds back an unlink. */
+  googleUnlinkableAt: string | null
 } & EditableProfile

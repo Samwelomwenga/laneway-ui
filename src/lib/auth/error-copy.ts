@@ -12,6 +12,11 @@ const COPY_BY_CODE = new Map([
   ["containsContextWord", "Use a stronger password. Leave out your username, the part of your email before the @, and the word laneway."],
   ["breachedPassword", "Use a stronger password. That one appears in data leaks from other sites, so attackers try it first."],
   ["sameAsCurrent", "Pick a password that's different from your current one."],
+  ["hasPassword", "You already have a password."],
+  ["hasGoogleLink", "Google is already linked."],
+  ["noGoogleLink", "Google isn't linked anymore."],
+  ["undoNeedsGoogle", "Google is how you'd undo an email change right now, so you can't unlink it yet."],
+  ["googleUnavailable", "Couldn't reach Google. Try again."],
 ])
 
 export function copyForError({ field, code }: Pick<ApiFieldError, "field" | "code">): string {

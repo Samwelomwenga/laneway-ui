@@ -1,4 +1,4 @@
-import type { Credentials, DeletionPreview, EmailChange, EmailChangeUndo, GoogleSignUpPrefill, NewGoogleUser, NewUser, PasswordChange, PasswordReset } from "@/types/api/auth"
+import type { Credentials, CurrentPassword, DeletionPreview, EmailChange, EmailChangeUndo, FirstPassword, GoogleReturnPlace, GoogleSignUpPrefill, GoogleUrl, NewGoogleUser, NewUser, PasswordChange, PasswordReset } from "@/types/api/auth"
 import { apiClient } from "@/lib/api/client"
 
 const NO_REFRESH = { refresh: false } as const
@@ -62,6 +62,23 @@ export async function changeEmail(change: EmailChange): Promise<void> {
 
 export async function changePassword(change: PasswordChange): Promise<void> {
   await apiClient.post("/auth/change-password", change)
+}
+
+/** For a user with no password. Needs a Google confirmation under 5 minutes old, and spends it on success. */
+export async function addPassword(first: FirstPassword): Promise<void> {
+  await apiClient.post("/auth/add-password", first)
+}
+
+export async function startGoogleConfirmation(returnTo: GoogleReturnPlace): Promise<GoogleUrl> {
+  return apiClient.post("/auth/google/confirm", { returnTo })
+}
+
+export async function startGoogleLink(current: CurrentPassword): Promise<GoogleUrl> {
+  return apiClient.post("/auth/google/link", current)
+}
+
+export async function unlinkGoogle(current: CurrentPassword): Promise<void> {
+  await apiClient.post("/auth/google/unlink", current)
 }
 
 export async function previewDeletion(signal?: AbortSignal): Promise<DeletionPreview> {

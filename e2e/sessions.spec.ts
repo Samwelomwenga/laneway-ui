@@ -10,6 +10,11 @@ async function signOut(page: Page, user: NewUser): Promise<void> {
   await page.getByRole("dialog").getByRole("button", { name: "Sign out" }).click()
 }
 
+async function openChangePassword(page: Page): Promise<void> {
+  await gotoHydrated(page, "/settings/password")
+  await page.getByRole("button", { name: "Change password" }).click()
+}
+
 async function loseSession(page: Page, context: BrowserContext): Promise<void> {
   await context.clearCookies({ name: ACCESS_COOKIE })
   await context.clearCookies({ name: REFRESH_COOKIE })
@@ -97,7 +102,7 @@ test("a write that gets a 401 names the lost change once the same user signs bac
 
 test("what a user typed is gone once they sign out", async ({ page }) => {
   const user = await signedInUser(page)
-  await gotoHydrated(page, "/settings/password")
+  await openChangePassword(page)
   await page.getByLabel("Current password").fill(user.password)
 
   await signOut(page, user)
@@ -110,7 +115,7 @@ test("the next user never sees what the last one typed before their session ende
   const next = newUser()
   await seedAsNewUser(next, clientIp)
   const user = await signedInUser(page)
-  await gotoHydrated(page, "/settings/password")
+  await openChangePassword(page)
   await page.getByLabel("Current password").fill(user.password)
   await page.getByLabel("New password").fill(newUser().password)
   await loseSession(page, context)
@@ -119,6 +124,7 @@ test("the next user never sees what the last one typed before their session ende
   await signIn(page, next)
 
   await expect(page).toHaveURL("/settings/password")
+  await page.getByRole("button", { name: "Change password" }).click()
   await expect(page.getByLabel("Current password")).toHaveValue("")
   await expect(page.getByLabel("New password")).toHaveValue("")
 })

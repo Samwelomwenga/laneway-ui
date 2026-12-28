@@ -73,6 +73,10 @@ export const changePasswordSchema = z.object({
   newPassword: newPasswordField,
 })
 
+export const addPasswordSchema = z.object({ newPassword: newPasswordField })
+
+export const linkPasswordSchema = z.object({ linkPassword: passwordField })
+
 export const leaveLanewaySchema = z.object({ password: passwordField })
 
 export const downloadDataSchema = z.object({ exportPassword: passwordField })

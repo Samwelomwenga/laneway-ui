@@ -60,7 +60,7 @@ async function continueWithEmail(page: Page, email: string): Promise<void> {
 
 export async function signIn(page: Page, user: Credentials): Promise<void> {
   await continueWithEmail(page, user.email)
-  await page.getByLabel("Password", { exact: true }).fill(user.password)
+  await page.getByLabel("Password", { exact: true }).filter({ visible: true }).fill(user.password)
   await page.getByRole("button", { name: "Sign in" }).click()
 }
 
