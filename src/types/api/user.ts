@@ -1,13 +1,20 @@
+export type EditableProfile = {
+  username: string
+  firstName: string
+  lastName: string
+  language: string
+  timeZone: string
+  location: string | null
+  phoneNumber: string | null
+  bio: string | null
+  profilePictureUrl: string | null
+}
+
 export type Profile = {
   id: string
-  username: string
   email: string
   /** Set while an email change waits for its link. laneway-api leaves out expired changes. */
   pendingEmail: string | null
   pendingEmailExpiresAt: string | null
   deletionDate: string | null
-  timeZone: string
-  firstName: string
-  lastName: string
-  profilePictureUrl: string | null
-}
+} & EditableProfile

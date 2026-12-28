@@ -22,7 +22,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { profileQueries } from "@/hooks/use-profile"
 import { fullName } from "@/lib/api/profile"
 
-type MenuUser = { id: string, fullName: string, email: string }
+type MenuUser = { id: string, fullName: string, email: string, pictureUrl: string | null }
 
 export function UserMenuSkeleton() {
   return (
@@ -49,6 +49,7 @@ export function SignedInUserMenu() {
       id: profile.data.id,
       fullName: fullName(profile.data),
       email: profile.data.email,
+      pictureUrl: profile.data.profilePictureUrl,
     }}
     />
   )

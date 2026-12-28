@@ -5,10 +5,10 @@ import { cn } from "@/lib/utils"
 
 const INITIALS = "text-[0.8rem] font-semibold"
 
-export function MemberAvatar({ member, className }: Readonly<{ member: Pick<BoardMember, "id" | "fullName"> & { pictureUrl?: string }, className?: string }>) {
+export function MemberAvatar({ member, className }: Readonly<{ member: Pick<BoardMember, "id" | "fullName" | "pictureUrl">, className?: string }>) {
   return (
     <Avatar aria-hidden data-avatar={avatarStep(member.id)} className={className}>
-      {member.pictureUrl !== undefined && <AvatarImage src={member.pictureUrl} alt="" />}
+      {member.pictureUrl != null && <AvatarImage src={member.pictureUrl} alt="" />}
       <AvatarFallback className={cn(INITIALS, "bg-avatar-disc text-avatar-initials")}>
         {initials(member.fullName)}
       </AvatarFallback>

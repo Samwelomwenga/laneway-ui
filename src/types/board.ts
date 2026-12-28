@@ -95,6 +95,7 @@ export type BoardMember = {
   id: string
   fullName: string
   username: string
+  pictureUrl?: string | null
   role: BoardRole
   guest?: boolean
   pendingDeletion?: boolean

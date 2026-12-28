@@ -6,6 +6,7 @@ import { DownloadData, useDownloadDisclosure } from "@/app/(protected)/settings/
 import { EmailSettings } from "@/app/(protected)/settings/email-settings"
 import { LeaveForm } from "@/app/(protected)/settings/leave-form"
 import { PasswordForm } from "@/app/(protected)/settings/password-form"
+import { ProfileDetails } from "@/app/(protected)/settings/profile-details"
 import { SessionsList } from "@/app/(protected)/settings/sessions-list"
 import { ApiErrorNotice } from "@/components/api-error-notice"
 import { DeletedWorkspaces } from "@/components/deletion/deleted-workspaces"
@@ -14,7 +15,6 @@ import { Button } from "@/components/ui/button"
 import { useDeletionPreview } from "@/hooks/use-auth"
 import { useDataExportStatus } from "@/hooks/use-data-export"
 import { profileQueries, useTimeZone } from "@/hooks/use-profile"
-import { fullName } from "@/lib/api/profile"
 import { soleAdminPlaces } from "@/lib/auth/last-admin"
 import { formatDateIn, formatDateTimeIn } from "@/lib/dates"
 
@@ -43,23 +43,7 @@ export function ProfilePane() {
     <>
       <PaneHeading title="Profile" description="Your name, your username, and the email you sign in with." />
       <WithProfile>
-        {profile => (
-          <dl className="flex flex-col gap-form-gap">
-            {[
-              {
-                term: "Name",
-                detail: fullName(profile),
-              },
-              { term: "Username", detail: profile.username },
-              { term: "Email", detail: profile.email },
-            ].map(row => (
-              <div key={row.term}>
-                <dt className="text-meta text-muted-foreground">{row.term}</dt>
-                <dd className="text-body break-words">{row.detail}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
+        {profile => <ProfileDetails profile={profile} />}
       </WithProfile>
       <YourData />
     </>

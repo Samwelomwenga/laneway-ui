@@ -1,15 +1,10 @@
 import type { Page } from "@playwright/test"
 import type { GoogleSignUpPrefill } from "../src/types/api/auth"
-import { Buffer } from "node:buffer"
 import { randomUUID } from "node:crypto"
 import { apiFailure, envelope } from "./api"
 import { signedInUser } from "./auth"
 import { expect, test } from "./fixtures"
-import { stubGoogleSignUp, stubGoogleStart } from "./google"
-
-const PHOTO_URL = "https://lh3.googleusercontent.com/a/ada"
-
-const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64")
+import { GOOGLE_PHOTO_URL, stubGooglePhoto, stubGoogleSignUp, stubGoogleStart } from "./google"
 
 function googleUser(): GoogleSignUpPrefill & { username: string } {
   const username = `e2e-${randomUUID().slice(0, 13)}`
@@ -43,15 +38,15 @@ async function openInviteWithGoogle(page: Page, invited: string, picked: GoogleS
 
 test("a trusted Google sign-up shows the photo, suggests a username and opens returnTo", async ({ page }) => {
   await signedInUser(page)
-  await page.route(PHOTO_URL, async route => route.fulfill({ contentType: "image/png", body: PIXEL }))
+  await stubGooglePhoto(page)
   const { username, ...prefill } = googleUser()
-  const { bodies } = await stubGoogleSignUp(page, { ...prefill, photoUrl: PHOTO_URL }, {
+  const { bodies } = await stubGoogleSignUp(page, { ...prefill, photoUrl: GOOGLE_PHOTO_URL }, {
     json: envelope({}),
   })
 
   await page.goto("/sign-up/google")
 
-  await expect(page.locator(`img[src="${PHOTO_URL}"]`)).toBeVisible()
+  await expect(page.locator(`img[src="${GOOGLE_PHOTO_URL}"]`)).toBeVisible()
   await expect(page.getByLabel("Username")).toHaveValue(username)
   await expect(page.getByText("That one's free.")).toBeVisible()
   await agreeAndSignUp(page)

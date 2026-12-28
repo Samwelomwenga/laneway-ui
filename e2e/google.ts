@@ -1,9 +1,18 @@
 import type { Page, Route } from "@playwright/test"
 import type { GoogleSignUpPrefill } from "../src/types/api/auth"
+import { Buffer } from "node:buffer"
 import { envelope } from "./api"
 import { APP_URL } from "./stack"
 
 const GOOGLE_ROUTES = "/api/v1/auth/google"
+
+export const GOOGLE_PHOTO_URL = "https://lh3.googleusercontent.com/a/ada"
+
+const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64")
+
+export async function stubGooglePhoto(page: Page): Promise<void> {
+  await page.route(GOOGLE_PHOTO_URL, async route => route.fulfill({ contentType: "image/png", body: PIXEL }))
+}
 
 type Landing = Readonly<{
   path: string

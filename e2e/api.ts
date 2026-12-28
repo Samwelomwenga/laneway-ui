@@ -1,4 +1,5 @@
 import type { BrowserContext } from "@playwright/test"
+import type { EditableProfile } from "../src/types/api/user"
 import type { Credentials, NewUser } from "./auth"
 import { expect } from "@playwright/test"
 import { TERMS_VERSION } from "../src/lib/legal/versions"
@@ -103,7 +104,10 @@ type NewCard = Readonly<{
   labelIds?: string[]
 }>
 
+export type ProfileExtras = Partial<Pick<EditableProfile, "bio" | "location" | "phoneNumber" | "profilePictureUrl">>
+
 export type Seeder = Readonly<{
+  profile: (user: NewUser, extras: ProfileExtras) => Promise<void>
   workspace: (name: string) => Promise<string>
   renameWorkspace: (workspaceId: string, name: string) => Promise<void>
   board: (workspaceId: string, name: string, visibility?: BoardVisibility, description?: string) => Promise<string>
@@ -143,6 +147,22 @@ function seeder(cookie: string, clientIp: string): Seeder {
     expect(response.ok, `archiving ${what} failed`).toBe(true)
   }
   return {
+    profile: async ({ username, firstName, lastName }, extras) => {
+      const response = await callAsProxy("/api/v1/profile", {
+        clientIp,
+        cookie,
+        method: "PUT",
+        body: {
+          username,
+          firstName,
+          lastName,
+          language: "en-US",
+          timeZone: "UTC",
+          ...extras,
+        },
+      })
+      expect(response.ok, "changing the profile failed").toBe(true)
+    },
     workspace: async name => create("/api/v1/workspaces", { name, visibility: "Private" }, `workspace ${name}`),
     board: async (workspaceId, name, visibility = "Workspace", description = "") =>
       create(`/api/v1/workspaces/${workspaceId}/boards`, { name, visibility, description }, `board ${name}`),
