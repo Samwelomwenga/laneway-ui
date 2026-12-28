@@ -49,7 +49,7 @@ function UsernameMessage({ status, id }: Readonly<{ status: UsernameStatus, id: 
 }
 
 export function UsernameField() {
-  const { control } = useFormContext<SignUpValues>()
+  const { control } = useFormContext<Pick<SignUpValues, "username">>()
   const name = normalizeUsername(useWatch({ control, name: "username" }))
   const check = useQuery({
     ...usernameQueries.available(name),

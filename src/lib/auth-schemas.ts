@@ -37,17 +37,20 @@ export const signInSchema = z.object({
   password: passwordField,
 })
 
-export const signUpSchema = z.object({
+export const newUserSchema = z.object({
   firstName: z.string().trim().min(1, { error: "Enter your first name." }),
   lastName: z.string().trim().min(1, { error: "Enter your last name." }),
   username: z
     .string()
     .min(1, { error: USERNAME_COPY.empty })
     .refine(value => isUsername(normalizeUsername(value)), { error: USERNAME_COPY.format }),
-  email: emailField,
-  password: newPasswordField,
   termsAccepted: z.boolean(),
   ageConfirmed: z.boolean(),
+})
+
+export const signUpSchema = newUserSchema.extend({
+  email: emailField,
+  password: newPasswordField,
 })
 
 export type SignUpValues = z.infer<typeof signUpSchema>
