@@ -1,4 +1,5 @@
-import { forgetKick } from "@/lib/auth/broadcast"
+import { forgetKick, postAuthMessage } from "@/lib/auth/broadcast"
+import { forgetGoogleStart, startedAtGoogle } from "@/lib/auth/google-start"
 import { forgetInvitedEmail } from "@/lib/auth/invited-email"
 import { addLostChanges } from "@/lib/auth/lost-changes"
 import { forgetPendingSignUp } from "@/lib/auth/pending-sign-up"
@@ -32,4 +33,8 @@ export function signedInPageLoaded(): void {
   forgetInvitedEmail()
   forgetPendingSignUp()
   forgetKick()
+  if (startedAtGoogle()) {
+    forgetGoogleStart()
+    postAuthMessage({ type: "signed-in" })
+  }
 }

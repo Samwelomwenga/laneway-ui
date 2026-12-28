@@ -10,7 +10,7 @@ import { StartAgain } from "@/app/(public)/sign-up/google/start-again"
 import { signUpDetails } from "@/app/(public)/sign-up/sign-up-details"
 import { SignUpResult } from "@/app/(public)/sign-up/sign-up-result"
 import { UsernameField } from "@/app/(public)/sign-up/username-field"
-import { googleStartHref } from "@/components/auth/google-button"
+import { GoogleStartLink } from "@/components/auth/google-button"
 import { Notice } from "@/components/auth/notice"
 import { TextField } from "@/components/auth/text-field"
 import { MemberAvatar } from "@/components/members/member-avatar"
@@ -67,7 +67,7 @@ export function AlmostDone({ prefill, isInvited }: AlmostDoneProps) {
           We'll email this address a link to confirm it's yours.
           {" "}
           {isInvited
-            ? "You join your boards once you open it."
+            ? "Your invite goes through once you open it."
             : "You can sign in once you open it."}
         </Notice>
       )}
@@ -110,7 +110,7 @@ export function AlmostDone({ prefill, isInvited }: AlmostDoneProps) {
       <p className="mt-section-gap text-center text-meta text-muted-foreground">
         Not the right Google account?
         {" "}
-        <a className={linkClassName} href={googleStartHref(prefill.returnTo)}>Pick another</a>
+        <GoogleStartLink className={linkClassName} returnTo={prefill.returnTo}>Pick another</GoogleStartLink>
       </p>
     </>
   )

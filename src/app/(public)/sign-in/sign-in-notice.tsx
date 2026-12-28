@@ -5,6 +5,7 @@ import { useEffect } from "react"
 import { Notice } from "@/components/auth/notice"
 import { useBrowserValue } from "@/hooks/use-browser-value"
 import { forgetKick, postAuthMessage, readKick } from "@/lib/auth/broadcast"
+import { forgetGoogleStart } from "@/lib/auth/google-start"
 import { signInNotice } from "@/lib/auth/sign-in-notice"
 
 function useStoredNoticeForgottenAfterCommit(): SignInNoticeCopy | null {
@@ -16,6 +17,7 @@ function useStoredNoticeForgottenAfterCommit(): SignInNoticeCopy | null {
   useEffect(() => {
     if (read) {
       forgetKick()
+      forgetGoogleStart()
       postAuthMessage({ type: "signed-out", reason })
     }
   }, [read, reason])

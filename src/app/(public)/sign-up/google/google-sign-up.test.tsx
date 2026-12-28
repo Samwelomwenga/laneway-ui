@@ -355,7 +355,7 @@ describe("googleSignUp", () => {
 
     expect(heading.textContent).toBe(DIFFERENT_ADDRESS)
     expect(document.activeElement).toBe(heading)
-    expect(screen.getByText(/Your invite went to/).textContent).toBe("Your invite went to ada@laneway.test, and you picked ada.odhiambo@gmail.com. Signing up with this one won't join your boards.")
+    expect(screen.getByText(/Your invite went to/).textContent).toBe("Your invite went to ada@laneway.test, and you picked ada.odhiambo@gmail.com. Signing up with this one won't use your invite.")
     expect(screen.queryByLabelText("Username")).toBeNull()
   })
 
@@ -393,13 +393,13 @@ describe("googleSignUp", () => {
     expect(screen.queryByRole("status")).toBeNull()
   })
 
-  it("tells an invited person with an untrusted email that the link joins their boards", async () => {
+  it("tells an invited person with an untrusted email that their invite goes through once they open the link", async () => {
     await openInvited(ada.email, { emailTrusted: false })
 
-    expect(screen.getByRole("status").textContent).toBe("We'll email this address a link to confirm it's yours. You join your boards once you open it.")
+    expect(screen.getByRole("status").textContent).toBe("We'll email this address a link to confirm it's yours. Your invite goes through once you open it.")
   })
 
-  it("promises no boards to someone who carried on without the invite", async () => {
+  it("promises nothing about the invite to someone who carried on without the invite", async () => {
     await openInvited("ada@laneway.test", { emailTrusted: false })
 
     await userEvent.click(screen.getByRole("button", { name: "Carry on without the invite" }))

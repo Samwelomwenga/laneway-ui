@@ -129,6 +129,12 @@ describe("proxy signed-in redirect", () => {
     expect(getRedirectUrl(response)).toBe("https://laneway.test/")
   })
 
+  it("takes a Google error along to /, the page that shows it to a signed-in user", () => {
+    const response = proxy(request("/sign-in?googleError=failed", signedIn))
+
+    expect(getRedirectUrl(response)).toBe("https://laneway.test/?googleError=failed")
+  })
+
   it("sends sign-up with a refresh cookie to its returnTo", () => {
     const response = proxy(request("/sign-up?returnTo=%2Fsettings", signedIn))
 

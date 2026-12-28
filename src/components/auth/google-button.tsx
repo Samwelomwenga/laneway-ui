@@ -1,4 +1,6 @@
+import type { ComponentProps } from "react"
 import { Button } from "@/components/ui/button"
+import { rememberGoogleStart } from "@/lib/auth/google-start"
 import { cn } from "@/lib/utils"
 
 type GoogleButtonProps = Readonly<{
@@ -10,11 +12,24 @@ type GoogleButtonProps = Readonly<{
 
 export const googleButtonClassName = "border border-border bg-card"
 
-export function googleStartHref(returnTo: string): string {
-  return `/api/v1/auth/google/start?${new URLSearchParams({ returnTo })}`
-}
+type GoogleStartLinkProps = ComponentProps<"a"> & { returnTo: string }
 
 /** A plain link, because laneway-api answers with a redirect to Google that only a full page load can follow. */
+export function GoogleStartLink({ returnTo, onClick, children, ...props }: Readonly<GoogleStartLinkProps>) {
+  return (
+    <a
+      {...props}
+      href={`/api/v1/auth/google/start?${new URLSearchParams({ returnTo })}`}
+      onClick={(event) => {
+        rememberGoogleStart()
+        onClick?.(event)
+      }}
+    >
+      {children}
+    </a>
+  )
+}
+
 export function GoogleButton({ returnTo, label = "Continue with Google", className, onClick }: GoogleButtonProps) {
   return (
     <Button
@@ -22,10 +37,10 @@ export function GoogleButton({ returnTo, label = "Continue with Google", classNa
       className={cn("w-full", googleButtonClassName, className)}
       nativeButton={false}
       render={(
-        <a href={googleStartHref(returnTo)} onClick={onClick}>
+        <GoogleStartLink returnTo={returnTo} onClick={onClick}>
           <GoogleMark />
           {label}
-        </a>
+        </GoogleStartLink>
       )}
     />
   )

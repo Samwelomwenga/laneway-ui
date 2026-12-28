@@ -50,7 +50,7 @@ test("a user with no password changes their email, and confirms again for the ne
   await confirmButton(page).click()
   await page.getByRole("button", { name: "Cancel change" }).click()
 
-  await expect(page.getByText(`Your email change is cancelled. You still sign in with ${user.email}.`)).toBeVisible()
+  await expect(page.getByText(`Your email change is cancelled. Your email is still ${user.email}.`)).toBeVisible()
   await expect(confirmButton(page)).toBeVisible()
 })
 

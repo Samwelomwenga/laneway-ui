@@ -96,7 +96,7 @@ function PendingSteps({ email, pending, children }: PendingStepsProps) {
           {`Open the link we sent to ${pending.address}. It lasts 24 hours, until ${pending.expiresAt}.`}
         </Step>
         <Step state="later">
-          {`You sign in with ${email} until then. Once you open the link, we email ${email} a link to undo the change for 7 days.`}
+          {`Your email stays ${email} until then. Once you open the link, we email ${email} a link to undo the change for 7 days.`}
         </Step>
       </ol>
       {children}
@@ -164,7 +164,7 @@ function PendingForm({ email, pending, confirmation, onDone }: PendingFormProps)
                   onClick={() => send(
                     email,
                     `Cancel your email change to ${pending.address}`,
-                    `Your email change is cancelled. You still sign in with ${email}.`,
+                    `Your email change is cancelled. Your email is still ${email}.`,
                   )}
                 >
                   Cancel change

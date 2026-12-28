@@ -99,7 +99,7 @@ test("an invite opened with its own Google email goes straight to Almost done", 
   await openInviteWithGoogle(page, prefill.email, { ...prefill, emailTrusted: false })
 
   await expect(page.getByRole("heading", { level: 1, name: "Almost done" })).toBeVisible()
-  await expect(page.getByText("You join your boards once you open it.")).toBeVisible()
+  await expect(page.getByText("Your invite goes through once you open it.")).toBeVisible()
 })
 
 test("an invite opened with another Google email offers a password with the invited address", async ({ page }) => {

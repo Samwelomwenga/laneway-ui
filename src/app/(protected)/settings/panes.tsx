@@ -104,6 +104,12 @@ export function AppearancePane() {
   )
 }
 
+function howEmailIsUsed({ email, hasPassword }: Profile): string {
+  return hasPassword
+    ? `You sign in with ${email}.`
+    : `You sign in with Google, and we email you at ${email}.`
+}
+
 export function EmailPane() {
   return (
     <WithProfile>
@@ -111,7 +117,7 @@ export function EmailPane() {
         <>
           <PaneHeading
             title="Email"
-            description={`You sign in with ${profile.email}. A new address only takes over once you open the link we send it.`}
+            description={`${howEmailIsUsed(profile)} A new address only takes over once you open the link we send it.`}
           />
           <EmailSettings email={profile.email} pending={pendingChange(profile)} />
         </>

@@ -22,7 +22,7 @@ export function DifferentAddress({ invitedEmail, googleEmail, returnTo, onCarryO
         , and you picked
         {" "}
         <Address>{googleEmail}</Address>
-        . Signing up with this one won't join your boards.
+        . Signing up with this one won't use your invite.
       </p>
       <div className="mt-section-gap flex flex-col gap-3">
         <GoogleButton returnTo={returnTo} label="Pick another Google account" />

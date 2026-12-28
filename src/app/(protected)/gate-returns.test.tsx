@@ -8,6 +8,7 @@ import { DeletionGate } from "@/app/(protected)/deletion-gate"
 import RootPage from "@/app/(protected)/page"
 import { TermsGate } from "@/app/(protected)/terms-gate"
 import { SidebarProvider } from "@/components/ui/sidebar"
+import { Toaster } from "@/components/ui/toast"
 import { openTermsGate } from "@/lib/auth/terms-gate"
 import { TERMS_VERSION } from "@/lib/legal/versions"
 import { ada, adaWithGoogleOnly } from "@/test/profile"
@@ -15,14 +16,17 @@ import { renderWithQueries, stubBroadcastChannel } from "@/test/render"
 
 const CONFIRMED_LINE = "Confirmed with Google. Finish within 5 minutes."
 
-const redirect = vi.hoisted(() => vi.fn())
+const { redirect, router } = vi.hoisted(() => ({
+  redirect: vi.fn(),
+  router: {
+    replace: vi.fn(),
+  },
+}))
 
 vi.mock("next/navigation", () => ({
   redirect,
   usePathname: () => "/",
-  useRouter: () => ({
-    replace: vi.fn(),
-  }),
+  useRouter: () => router,
 }))
 
 type Gate = "deletion" | "terms" | "none"
@@ -91,13 +95,15 @@ function stubApi(profile: Profile, gate: Gate) {
 
 function landOnRoot(searchParams: string) {
   renderWithQueries(
-    <NuqsTestingAdapter searchParams={searchParams} hasMemory>
-      <DeletionGate>
-        <TermsGate>
-          <SidebarProvider><RootPage /></SidebarProvider>
-        </TermsGate>
-      </DeletionGate>
-    </NuqsTestingAdapter>,
+    <Toaster>
+      <NuqsTestingAdapter searchParams={searchParams} hasMemory>
+        <DeletionGate>
+          <TermsGate>
+            <SidebarProvider><RootPage /></SidebarProvider>
+          </TermsGate>
+        </DeletionGate>
+      </NuqsTestingAdapter>
+    </Toaster>,
   )
 }
 
@@ -140,6 +146,16 @@ describe("the pending deletion screen", () => {
 })
 
 describe("the accept screen", () => {
+  it("keeps a Google error for its own forms", async () => {
+    stubApi(adaWithGoogleOnly, "terms")
+
+    landOnRoot("?googleError=failed")
+
+    await screen.findByRole("button", { name: "Download your data" })
+    expect(router.replace).not.toHaveBeenCalled()
+    expect(screen.queryByText("That didn't work with Google, so nothing changed. Try again.")).toBeNull()
+  })
+
   it("opens the download back from Google, and leaves the form that leaves closed", async () => {
     const sent = stubApi(adaWithGoogleOnly, "terms")
     await askFromAcceptScreen("Download your data")
@@ -175,6 +191,19 @@ describe("the home page", () => {
     landOnRoot("")
 
     expect(redirect).toHaveBeenCalledWith("/w/design-id")
+  })
+
+  it.each([
+    ["failed", "That didn't work with Google, so nothing changed. Try again."],
+    ["cancelled", "You didn't finish with Google, so nothing changed."],
+    ["tooManyRequests", "Too many tries with Google. Wait a minute, then try again."],
+  ])("says what a Google %s error means, then goes to the last workspace", async (googleError, copy) => {
+    stubApi(ada, "none")
+
+    landOnRoot(`?googleError=${googleError}`)
+
+    expect(await screen.findByText(copy)).toBeTruthy()
+    expect(router.replace).toHaveBeenCalledExactlyOnceWith("/w/design-id")
   })
 
   it("holds an answer from Google until laneway-api shows that no gate is closed", async () => {

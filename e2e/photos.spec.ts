@@ -13,7 +13,7 @@ function userMenu(page: Page, email: string): Locator {
   return page.getByRole("button").filter({ hasText: email })
 }
 
-test("a member's photo shows on the board, in People and in the workspace's members", async ({ page, context, clientIp }) => {
+test("a member's photo shows on the board, in People, in the workspace's members and in its activity", async ({ page, context, clientIp }) => {
   await stubGooglePhoto(page)
   await signedInUser(page)
   const other = newUser()
@@ -36,6 +36,11 @@ test("a member's photo shows on the board, in People and in the workspace's memb
   const members = page.getByRole("list", { name: "Workspace members" })
   await expect(photoIn(members.getByRole("listitem").filter({ hasText: `@${other.username}` }))).toBeVisible()
   await expect(photoIn(members)).toHaveCount(1)
+
+  await otherSeed.board(workspaceId, "Backlog")
+  await page.goto(`/w/${workspaceId}/settings/activity`)
+  const activity = page.getByRole("list", { name: "Workspace activity" })
+  await expect(photoIn(activity.getByRole("listitem").filter({ hasText: "created Backlog" }))).toBeVisible()
 })
 
 test("a photo that fails to load falls back to initials", async ({ page, context, clientIp }) => {

@@ -1,6 +1,6 @@
 import type { AppAbility } from "@/lib/abilities"
 import type { ActivityActor, ActivityEntry } from "@/types/api/activity"
-import type { BoardMember } from "@/types/api/membership"
+import type { BoardMember, WorkspaceMember } from "@/types/api/membership"
 import type { ActivityPages, ConversationAuthor, ConversationEntry, SentenceScope } from "@/types/conversation"
 import { subject } from "@casl/ability"
 import { actorName, sentence } from "@/lib/activity/sentence"
@@ -13,7 +13,9 @@ export function pendingCommentId(): string {
 
 type Pictures = ReadonlyMap<string, string>
 
-function picturesOf(members: readonly BoardMember[]): Pictures {
+type WithUser = Pick<BoardMember | WorkspaceMember, "user">
+
+function picturesOf(members: readonly WithUser[]): Pictures {
   return new Map(members.flatMap(({ user }) => user.profilePictureUrl === null
     ? []
     : [
@@ -72,7 +74,7 @@ export function toConversation({ pages }: ActivityPages, members: readonly Board
     .toReversed()
 }
 
-export function toFeed({ pages }: ActivityPages, members: readonly BoardMember[], scope: Exclude<SentenceScope, "card">): ConversationEntry[] {
+export function toFeed({ pages }: ActivityPages, members: readonly WithUser[], scope: Exclude<SentenceScope, "card">): ConversationEntry[] {
   const mapping: EntryMapping = {
     pictures: picturesOf(members),
     scope,

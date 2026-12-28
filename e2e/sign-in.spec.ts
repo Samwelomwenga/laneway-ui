@@ -1,7 +1,18 @@
+import type { Page } from "@playwright/test"
+import type { Credentials } from "./auth"
+import { seedAs } from "./api"
 import { ACCESS_COOKIE, gotoHydrated, newUser, REFRESH_COOKIE, signedInUser, signIn, signUp } from "./auth"
 import { emailToken, markVerified } from "./database"
 import { expect, test } from "./fixtures"
 import { stubGoogleStart } from "./google"
+
+async function startSessionOutsideThePage(page: Page, { email, password }: Credentials): Promise<void> {
+  const session = await page.request.post("/api/v1/auth/sign-in", {
+    headers: { "x-laneway-csrf": "1" },
+    data: { email, password },
+  })
+  expect(session.ok(), "the API sign-in failed").toBe(true)
+}
 
 test("signing in returns to the page that asked for it", async ({ page }) => {
   const user = newUser()
@@ -22,13 +33,7 @@ test("Google takes returnTo along, and its session forgets the email that just s
   await markVerified(user.email)
   const { returnTos } = await stubGoogleStart(page, {
     path: "/settings/profile",
-    seedCallbackWrites: async () => {
-      const session = await page.request.post("/api/v1/auth/sign-in", {
-        headers: { "x-laneway-csrf": "1" },
-        data: { email: user.email, password: user.password },
-      })
-      expect(session.ok(), "the API sign-in failed").toBe(true)
-    },
+    seedCallbackWrites: async () => startSessionOutsideThePage(page, user),
   })
 
   await page.goto("/sign-in?returnTo=%2Fsettings%2Fprofile")
@@ -48,6 +53,34 @@ test("turning back at Google says so on the sign-in page", async ({ page }) => {
 
   await expect(page).toHaveURL("/sign-in?googleError=cancelled")
   await expect(page.getByText("You didn't finish with Google.")).toBeVisible()
+})
+
+test("signing in with Google takes another tab's sign-in page into the app", async ({ page, context }) => {
+  const user = newUser()
+  await signUp(page, user)
+  await markVerified(user.email)
+  await stubGoogleStart(page, {
+    path: "/settings/profile",
+    seedCallbackWrites: async () => startSessionOutsideThePage(page, user),
+  })
+  const secondTab = await context.newPage()
+  await gotoHydrated(secondTab, "/sign-in?returnTo=%2Fsettings%2Femail")
+
+  await gotoHydrated(page, "/sign-in")
+  await page.getByRole("button", { name: "Continue with Google" }).click()
+
+  await expect(page).toHaveURL("/settings/profile")
+  await expect(secondTab).toHaveURL("/settings/email")
+})
+
+test("a signed-in user sees why a trip to Google failed when laneway-api sends them to sign-in", async ({ page, context, clientIp }) => {
+  await signedInUser(page)
+  const workspaceId = await (await seedAs(context, clientIp)).workspace("Product")
+
+  await page.goto("/sign-in?googleError=failed")
+
+  await expect(page).toHaveURL(`/w/${workspaceId}`)
+  await expect(page.getByText("That didn't work with Google, so nothing changed. Try again.")).toBeVisible()
 })
 
 test("a verification link waits for the refresh another tab is running", async ({ page, context }) => {

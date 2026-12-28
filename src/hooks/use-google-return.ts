@@ -19,9 +19,12 @@ export const NO_GOOGLE_RETURN: GoogleReturn = {
   error: null,
 }
 
-export function useHasUnreadGoogleReturn(): boolean {
+export function useUnreadGoogleReturn(): { unread: boolean, error: string | null } {
   const [query] = useQueryStates(googleReturnParsers)
-  return Object.values(query).some(value => value !== null)
+  return {
+    unread: Object.values(query).some(value => value !== null),
+    error: query.googleError,
+  }
 }
 
 /**

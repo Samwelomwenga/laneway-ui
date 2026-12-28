@@ -14,12 +14,13 @@ afterEach(() => {
 })
 
 describe("endBrowserSession", () => {
-  it("removes the last workspace, the seen copies, the pending sign-up and invited emails, and the form that asked for Google", () => {
+  it("removes the last workspace, the seen copies, the pending sign-up and invited emails, the form that asked for Google, and a sign-in started there", () => {
     localStorage.setItem("laneway:last-workspace", "workspace-1")
     localStorage.setItem("laneway:copy-jobs-seen", "job-1 job-2")
     sessionStorage.setItem("lnw:pending-signup", "sam@laneway.test")
     sessionStorage.setItem("lnw:invited-email", "sam@laneway.test")
     sessionStorage.setItem("lnw:google-confirm-for", "leave")
+    sessionStorage.setItem("lnw:google-started", "1")
 
     endBrowserSession(null)
 
@@ -28,6 +29,7 @@ describe("endBrowserSession", () => {
     expect(sessionStorage.getItem("lnw:pending-signup")).toBeNull()
     expect(sessionStorage.getItem("lnw:invited-email")).toBeNull()
     expect(sessionStorage.getItem("lnw:google-confirm-for")).toBeNull()
+    expect(sessionStorage.getItem("lnw:google-started")).toBeNull()
   })
 
   it("keeps the refresh time and the lost changes, which the next sign-in needs", () => {

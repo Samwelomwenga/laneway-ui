@@ -80,6 +80,16 @@ describe("a user with a password", () => {
 })
 
 describe("a user with no password", () => {
+  it("is told they sign in with Google, not with their email", async () => {
+    await open({
+      ...adaWithGoogleOnly,
+      ...PENDING,
+    })
+
+    expect(screen.getByText("You sign in with Google, and we email you at ada@laneway.test. A new address only takes over once you open the link we send it.")).toBeTruthy()
+    expect(screen.queryByText(/sign in with ada@laneway.test/)).toBeNull()
+  })
+
   it("confirms with Google before the form shows, and the pane doesn't take focus on load", async () => {
     vi.mocked(startGoogleConfirmation).mockResolvedValue({ url: GOOGLE_URL })
     await open(adaWithGoogleOnly)

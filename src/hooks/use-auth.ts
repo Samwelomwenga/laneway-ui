@@ -38,6 +38,7 @@ import { ApiError, SessionEndedError } from "@/lib/api/errors"
 import { listSessions } from "@/lib/api/sessions"
 import { postAuthMessage } from "@/lib/auth/broadcast"
 import { endBrowserSession } from "@/lib/auth/browser-state"
+import { forgetGoogleStart } from "@/lib/auth/google-start"
 import { forgetInvitedEmail } from "@/lib/auth/invited-email"
 import { forgetPendingSignUp, rememberPendingSignUp } from "@/lib/auth/pending-sign-up"
 import { safeReturnTo } from "@/lib/auth/return-to"
@@ -48,6 +49,7 @@ import { endedSessions } from "@/lib/sessions"
 function useEnterSession(): (path: string) => void {
   const queryClient = useQueryClient()
   return (path) => {
+    forgetGoogleStart()
     forgetInvitedEmail()
     forgetPendingSignUp()
     queryClient.clear()
