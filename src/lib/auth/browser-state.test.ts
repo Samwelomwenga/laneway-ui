@@ -14,16 +14,18 @@ afterEach(() => {
 })
 
 describe("endBrowserSession", () => {
-  it("removes the last workspace, the seen copies, and the pending sign-up email", () => {
+  it("removes the last workspace, the seen copies, and the pending sign-up and invited emails", () => {
     localStorage.setItem("laneway:last-workspace", "workspace-1")
     localStorage.setItem("laneway:copy-jobs-seen", "job-1 job-2")
     sessionStorage.setItem("lnw:pending-signup", "sam@laneway.test")
+    sessionStorage.setItem("lnw:invited-email", "sam@laneway.test")
 
     endBrowserSession(null)
 
     expect(localStorage.getItem("laneway:last-workspace")).toBeNull()
     expect(localStorage.getItem("laneway:copy-jobs-seen")).toBeNull()
     expect(sessionStorage.getItem("lnw:pending-signup")).toBeNull()
+    expect(sessionStorage.getItem("lnw:invited-email")).toBeNull()
   })
 
   it("keeps the refresh time and the lost changes, which the next sign-in needs", () => {

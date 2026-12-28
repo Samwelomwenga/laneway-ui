@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto"
 import { apiFailure, envelope } from "./api"
 import { signedInUser } from "./auth"
 import { expect, test } from "./fixtures"
-import { stubGoogleSignUp } from "./google"
+import { stubGoogleSignUp, stubGoogleStart } from "./google"
 
 const PHOTO_URL = "https://lh3.googleusercontent.com/a/ada"
 
@@ -28,6 +28,17 @@ async function agreeAndSignUp(page: Page): Promise<void> {
   await page.getByRole("checkbox", { name: "I agree to the Terms of Service" }).click()
   await page.getByRole("checkbox", { name: "I am 18 or older" }).click()
   await page.getByRole("button", { name: "Sign up" }).click()
+}
+
+async function openInviteWithGoogle(page: Page, invited: string, picked: GoogleSignUpPrefill): Promise<void> {
+  await stubGoogleStart(page, { path: "/sign-up/google" })
+  await stubGoogleSignUp(page, picked, {
+    status: 202,
+    json: envelope(null),
+  })
+  await page.goto(`/sign-up#email=${encodeURIComponent(invited)}`)
+  await page.getByText("Continue with Google").click()
+  await expect(page).toHaveURL("/sign-up/google")
 }
 
 test("a trusted Google sign-up shows the photo, suggests a username and opens returnTo", async ({ page }) => {
@@ -85,6 +96,39 @@ test("a stale-terms refusal reloads the Google sign-up with Google's details", a
   await expect(page.getByLabel("First name")).toHaveValue("Ada")
   await expect(page.getByRole("button", { name: "Sign up" })).toBeDisabled()
   await expect(page).toHaveURL("/sign-up/google")
+})
+
+test("an invite opened with its own Google email goes straight to Almost done", async ({ page }) => {
+  const { username: _, ...prefill } = googleUser()
+
+  await openInviteWithGoogle(page, prefill.email, { ...prefill, emailTrusted: false })
+
+  await expect(page.getByRole("heading", { level: 1, name: "Almost done" })).toBeVisible()
+  await expect(page.getByText("You join your boards once you open it.")).toBeVisible()
+})
+
+test("an invite opened with another Google email offers a password with the invited address", async ({ page }) => {
+  const { username: _, ...prefill } = googleUser()
+  await openInviteWithGoogle(page, "invited+work@example.com", prefill)
+  await expect(page.getByRole("heading", { level: 1, name: "That's a different address" })).toBeVisible()
+
+  await page.getByText("Use a password with invited+work@example.com").click()
+
+  await expect(page.getByRole("heading", { level: 1, name: "Join your team on Laneway" })).toBeVisible()
+  await expect(page.getByLabel("Email")).toHaveValue("invited+work@example.com")
+})
+
+test("carrying on without the invite finishes the sign-up, and a reload doesn't ask again", async ({ page }) => {
+  const { username: _, ...prefill } = googleUser()
+  await openInviteWithGoogle(page, "invited@example.com", prefill)
+
+  await page.getByRole("button", { name: "Carry on without the invite" }).click()
+  await expect(page.getByRole("heading", { level: 1, name: "Almost done" })).toBeVisible()
+  await page.reload()
+  await expect(page.getByLabel("First name")).toHaveValue("Ada")
+  await agreeAndSignUp(page)
+
+  await expect(page).toHaveURL("/check-your-email")
 })
 
 test("the real API answers a missing Google sign-up with an offer to start again", async ({ page }) => {

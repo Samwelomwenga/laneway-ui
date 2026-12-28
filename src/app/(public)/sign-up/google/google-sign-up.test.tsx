@@ -1,5 +1,5 @@
 import type { GoogleSignUpPrefill } from "@/types/api/auth"
-import { cleanup, screen } from "@testing-library/react"
+import { cleanup, screen, waitForElementToBeRemoved } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { GoogleSignUp } from "@/app/(public)/sign-up/google/google-sign-up"
@@ -45,6 +45,21 @@ async function open(prefill: Partial<GoogleSignUpPrefill> = {}) {
   })
   renderWithQueries(<GoogleSignUp />)
   await screen.findByLabelText("Username")
+}
+
+const INVITED_KEY = "lnw:invited-email"
+
+const DIFFERENT_ADDRESS = "That's a different address"
+
+async function openInvited(invited: string, prefill: Partial<GoogleSignUpPrefill> = {}) {
+  sessionStorage.setItem(INVITED_KEY, invited)
+  vi.mocked(getGoogleSignUp).mockResolvedValue({
+    ...ada,
+    ...prefill,
+  })
+  renderWithQueries(<GoogleSignUp />)
+  await waitForElementToBeRemoved(screen.queryByText("One moment…"))
+  return screen.getByRole("heading", { level: 1 })
 }
 
 const noGoogleSignUp = apiError(401, [
@@ -333,5 +348,75 @@ describe("googleSignUp", () => {
     await open()
 
     expect(screen.queryByRole("button", { name: "Remove photo" })).toBeNull()
+  })
+
+  it("stops before Almost done when the invite went to another address", async () => {
+    const heading = await openInvited("ada@laneway.test")
+
+    expect(heading.textContent).toBe(DIFFERENT_ADDRESS)
+    expect(document.activeElement).toBe(heading)
+    expect(screen.getByText(/Your invite went to/).textContent).toBe("Your invite went to ada@laneway.test, and you picked ada.odhiambo@gmail.com. Signing up with this one won't join your boards.")
+    expect(screen.queryByLabelText("Username")).toBeNull()
+  })
+
+  it("offers another Google account, keeping the invited address for the next answer", async () => {
+    await openInvited("ada@laneway.test")
+
+    const another = screen.getByText("Pick another Google account")
+
+    expect(another.getAttribute("href")).toBe("/api/v1/auth/google/start?returnTo=%2Fw%2F1%3Ftab%3Da")
+    expect(sessionStorage.getItem(INVITED_KEY)).toBe("ada@laneway.test")
+  })
+
+  it("offers a password with the invited address", async () => {
+    await openInvited("ada+work@laneway.test")
+
+    const password = screen.getByText("Use a password with ada+work@laneway.test")
+
+    expect(password.getAttribute("href")).toBe("/sign-up#email=ada%2Bwork%40laneway.test&with=password")
+  })
+
+  it("carries on without the invite, and forgets it, so a reload doesn't ask again", async () => {
+    await openInvited("ada@laneway.test")
+
+    await userEvent.click(screen.getByRole("button", { name: "Carry on without the invite" }))
+
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1, name: "Almost done" }))
+    expect(screen.getByLabelText("Username")).toBeTruthy()
+    expect(sessionStorage.getItem(INVITED_KEY)).toBeNull()
+  })
+
+  it("goes straight to Almost done when the invite went to Google's email", async () => {
+    const heading = await openInvited(ada.email)
+
+    expect(heading.textContent).toBe("Almost done")
+    expect(screen.queryByRole("status")).toBeNull()
+  })
+
+  it("tells an invited person with an untrusted email that the link joins their boards", async () => {
+    await openInvited(ada.email, { emailTrusted: false })
+
+    expect(screen.getByRole("status").textContent).toBe("We'll email this address a link to confirm it's yours. You join your boards once you open it.")
+  })
+
+  it("promises no boards to someone who carried on without the invite", async () => {
+    await openInvited("ada@laneway.test", { emailTrusted: false })
+
+    await userEvent.click(screen.getByRole("button", { name: "Carry on without the invite" }))
+
+    expect(screen.getByRole("status").textContent).toBe("We'll email this address a link to confirm it's yours. You can sign in once you open it.")
+  })
+
+  it.each([
+    [true, loadPage],
+    [false, router.replace],
+  ])("forgets the invited address once the sign-up finishes with signedIn %s", async (signedIn, leave) => {
+    vi.mocked(finishGoogleSignUp).mockResolvedValue({ signedIn })
+    await openInvited(ada.email)
+
+    await submit()
+
+    await vi.waitFor(() => expect(leave).toHaveBeenCalled())
+    expect(sessionStorage.getItem(INVITED_KEY)).toBeNull()
   })
 })

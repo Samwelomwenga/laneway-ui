@@ -18,8 +18,14 @@ import { Button, linkClassName } from "@/components/ui/button"
 import { FieldGroup } from "@/components/ui/field"
 import { useFinishGoogleSignUp } from "@/hooks/use-auth"
 import { newUserSchema } from "@/lib/auth-schemas"
+import { focusOnMount } from "@/lib/utils"
 
-export function AlmostDone({ prefill }: Readonly<{ prefill: GoogleSignUpPrefill & { username: string } }>) {
+type AlmostDoneProps = Readonly<{
+  prefill: GoogleSignUpPrefill & { username: string }
+  isInvited: boolean
+}>
+
+export function AlmostDone({ prefill, isInvited }: AlmostDoneProps) {
   const finish = useFinishGoogleSignUp(prefill)
   const [keepPhoto, setKeepPhoto] = useState(true)
   const form = useForm({
@@ -42,7 +48,7 @@ export function AlmostDone({ prefill }: Readonly<{ prefill: GoogleSignUpPrefill 
 
   return (
     <>
-      <h1 className="text-display text-balance">Almost done</h1>
+      <h1 ref={focusOnMount} tabIndex={-1} className="text-display text-balance outline-none">Almost done</h1>
       <p className="mt-2 text-body text-pretty text-muted-foreground">
         Continuing as
         {" "}
@@ -58,7 +64,11 @@ export function AlmostDone({ prefill }: Readonly<{ prefill: GoogleSignUpPrefill 
       )}
       {!prefill.emailTrusted && (
         <Notice className="mt-section-gap">
-          We'll email this address a link to confirm it's yours. You can sign in once you open it.
+          We'll email this address a link to confirm it's yours.
+          {" "}
+          {isInvited
+            ? "You join your boards once you open it."
+            : "You can sign in once you open it."}
         </Notice>
       )}
       {failure !== null && <SignUpResult failure={failure} submittedAt={finish.submittedAt} />}

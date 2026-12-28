@@ -552,7 +552,7 @@ The shell is only 1.5 to 3.7:1 against the light board. That is accepted for `ar
 
 ### Split edge
 
-The split edge is the layout for sign-in, sign-up, the "Almost done" step, forgot password, check your email, and the two delete-account pages, and for no other screen. Every other email-link page, 404, errors, onboarding, and empty states stay centered edges. `SplitEdge` in `src/components/split-edge.tsx` builds it.
+The split edge is the layout for sign-in, sign-up, the invite page, "That's a different address", the "Almost done" step, forgot password, check your email, and the two delete-account pages, and for no other screen. Every other email-link page, 404, errors, onboarding, and empty states stay centered edges. `SplitEdge` in `src/components/split-edge.tsx` builds it.
 
 - From 64rem up there are two equal columns with no gap and no page padding. The form is on the left and the panel on the right.
 - The form column has "Laneway" in `title` at the top left, with 1.5rem padding above and below, 1rem at the sides, and 2.5rem at the sides from 64rem up. The form is centered in its half. It stops at 24rem wide, and at 28rem from 64rem up, so less empty space surrounds it on a wide screen.
@@ -566,10 +566,12 @@ The split edge is the layout for sign-in, sign-up, the "Almost done" step, forgo
 - The caption is the same on every screen: "A list for each stage, a card for each task. Drag the card when the work moves."
 - Call it "the split edge's panel". It's never a term of its own, so it doesn't clash with the members panel.
 - The legal footer, with Terms, Privacy, and Delete your account in `meta`, sits at the bottom of the form column.
-- Sign-in and sign-up open with "Continue with Google", an "or" divider, and one email field. `GoogleOrEmail` in `src/components/auth/google-or-email.tsx` builds them. Continuing with an email opens the rest of the form in place, keeps the email, and moves focus to the first empty field. That step never calls laneway-api, so it can't say whether a user exists.
+- Sign-in, and sign-up without an invite, open with "Continue with Google", an "or" divider, and one email field. `GoogleOrEmail` in `src/components/auth/google-or-email.tsx` builds them. Continuing with an email opens the rest of the form in place, keeps the email, and moves focus to the first empty field. That step never calls laneway-api, so it can't say whether a user exists.
 - The Google button is `card` with a `border` hairline, so the lime button stays the primary action. Google's mark keeps its own four colors.
 - What went wrong at Google shows as a notice above the Google button on `/sign-in`.
 - `/sign-up/google` is the "Almost done" step of a Google sign-up. It names the email in a line of text, never in a field. If Google sent a photo, it shows as a member avatar beside a "Remove photo" link, and removing it shows the initials. When the sign-up is gone, "Start again with Google" replaces the whole form.
+- `/sign-up` opened from an invite is a page about the invite, built by `InviteLanding` in `src/app/(public)/sign-up/invite-landing.tsx`. The panel says "Someone saved you a spot on a board." The heading is "Join your team on Laneway", and the invited address sits under it in a `secondary` box. Below are "Continue with Google" and a ghost button, "Use a password instead", which opens the form in place.
+- If Google's email isn't the invited one, "That's a different address" comes before "Almost done". It names both addresses and keeps the invite's panel. It offers another Google account, a password with the invited address, and carrying on without the invite.
 
 ### Legal pages
 

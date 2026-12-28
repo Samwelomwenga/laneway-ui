@@ -28,6 +28,7 @@ import {
 import { listSessions } from "@/lib/api/sessions"
 import { postAuthMessage } from "@/lib/auth/broadcast"
 import { endBrowserSession } from "@/lib/auth/browser-state"
+import { forgetInvitedEmail } from "@/lib/auth/invited-email"
 import { forgetPendingSignUp, rememberPendingSignUp } from "@/lib/auth/pending-sign-up"
 import { safeReturnTo } from "@/lib/auth/return-to"
 import { googleSignUpKeys, profileKeys } from "@/lib/queries/keys"
@@ -37,6 +38,7 @@ import { endedSessions } from "@/lib/sessions"
 function useEnterSession(): (path: string) => void {
   const queryClient = useQueryClient()
   return (path) => {
+    forgetInvitedEmail()
     forgetPendingSignUp()
     queryClient.clear()
     postAuthMessage({ type: "signed-in" })
@@ -57,6 +59,7 @@ export function useSignUp() {
   return useMutation({
     mutationFn: signUp,
     onSuccess: (_, user: NewUser) => {
+      forgetInvitedEmail()
       rememberPendingSignUp(user.email)
       router.push("/check-your-email")
     },
@@ -87,6 +90,7 @@ export function useFinishGoogleSignUp({ email, returnTo }: Pick<GoogleSignUpPref
         enter(safeReturnTo(returnTo))
         return
       }
+      forgetInvitedEmail()
       rememberPendingSignUp(email)
       router.replace("/check-your-email")
     },

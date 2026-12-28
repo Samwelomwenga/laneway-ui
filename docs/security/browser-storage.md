@@ -6,16 +6,17 @@ Every key laneway-ui keeps in `localStorage` or `sessionStorage`, and what happe
 
 A new key joins `clearBrowserState()`, or its own file says why it survives sign-out.
 
-| Key                      | Storage | Holds                                                                                  | At a session end                                                                                  |
-| ------------------------ | ------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `laneway:last-workspace` | local   | the workspace id `/w/<id>` last loaded                                                 | cleared                                                                                           |
-| `laneway:copy-jobs-seen` | local   | ids of finished copies the user already saw                                            | cleared                                                                                           |
-| `lnw:pending-signup`     | session | the email a sign-up just used                                                          | cleared, and also on verification, any sign-in in the tab, and each signed-in page load           |
-| `lnw:refreshed-at`       | local   | when a refresh, password sign-in, verification, or Google sign-up last set the cookies | kept: a time only, and other tabs read it to skip a refresh they don't need                       |
-| `lnw:kicked`             | session | why the tab was signed out                                                             | written last by `endBrowserSession()`, and removed by the sign-in notice or a signed-in page load |
-| `lnw:lost-changes`       | session | changes that didn't save, with their owner's user id                                   | kept, shown only if the same user signs back in within 10 minutes, dropped for anyone else        |
+| Key                      | Storage | Holds                                                                                  | At a session end                                                                                                                        |
+| ------------------------ | ------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `laneway:last-workspace` | local   | the workspace id `/w/<id>` last loaded                                                 | cleared                                                                                                                                 |
+| `laneway:copy-jobs-seen` | local   | ids of finished copies the user already saw                                            | cleared                                                                                                                                 |
+| `lnw:pending-signup`     | session | the email a sign-up just used                                                          | cleared, and also on verification, any sign-in in the tab, and each signed-in page load                                                 |
+| `lnw:invited-email`      | session | the address an invite went to, kept for the trip to Google                             | cleared, and also when a sign-up finishes, on any sign-in in the tab, on each signed-in page load, and on "Carry on without the invite" |
+| `lnw:refreshed-at`       | local   | when a refresh, password sign-in, verification, or Google sign-up last set the cookies | kept: a time only, and other tabs read it to skip a refresh they don't need                                                             |
+| `lnw:kicked`             | session | why the tab was signed out                                                             | written last by `endBrowserSession()`, and removed by the sign-in notice or a signed-in page load                                       |
+| `lnw:lost-changes`       | session | changes that didn't save, with their owner's user id                                   | kept, shown only if the same user signs back in within 10 minutes, dropped for anyone else                                              |
 
-A Google sign-in comes back as a redirect, so the sign-in form never sees it succeed. `signedInPageLoaded()` in `src/lib/auth/session-ended.ts` runs when a signed-in page loads, and removes `lnw:pending-signup` and `lnw:kicked` there.
+A Google sign-in comes back as a redirect, so the sign-in form never sees it succeed. `signedInPageLoaded()` in `src/lib/auth/session-ended.ts` runs when a signed-in page loads, and removes `lnw:pending-signup`, `lnw:invited-email`, and `lnw:kicked` there.
 
 Faro keeps its own random session id in `sessionStorage`. The UI holds no service worker, IndexedDB, or Cache Storage, and laneway-api sends `Cache-Control: no-store`, so no board data sits on disk. The query cache lives in memory, and every session end clears it.
 

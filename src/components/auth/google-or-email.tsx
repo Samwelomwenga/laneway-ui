@@ -12,28 +12,27 @@ import { emailStepSchema } from "@/lib/auth-schemas"
 
 type GoogleOrEmailProps = Readonly<{
   returnTo: string
-  defaultEmail?: string
   /** The rest of the form, email field included, once the user continues with an email. */
   children: (email: string) => ReactNode
 }>
 
-export function GoogleOrEmail({ returnTo, defaultEmail = "", children }: GoogleOrEmailProps) {
+export function GoogleOrEmail({ returnTo, children }: GoogleOrEmailProps) {
   const [email, setEmail] = useState<string | null>(null)
   return (
     <>
       <GoogleButton returnTo={returnTo} className="mt-section-gap" />
       <FieldSeparator className="mt-form-gap mb-0">or</FieldSeparator>
       {email === null
-        ? <EmailStep defaultEmail={defaultEmail} onContinue={setEmail} />
+        ? <EmailStep onContinue={setEmail} />
         : children(email)}
     </>
   )
 }
 
-function EmailStep({ defaultEmail, onContinue }: Readonly<{ defaultEmail: string, onContinue: (email: string) => void }>) {
+function EmailStep({ onContinue }: Readonly<{ onContinue: (email: string) => void }>) {
   const form = useForm({
     resolver: zodResolver(emailStepSchema),
-    defaultValues: { email: defaultEmail },
+    defaultValues: { email: "" },
   })
   return (
     <FormProvider {...form}>

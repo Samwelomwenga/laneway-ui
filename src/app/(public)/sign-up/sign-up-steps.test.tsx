@@ -1,7 +1,7 @@
 import { cleanup, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { InvitedSignUp } from "@/app/(public)/sign-up/invited-sign-up"
+import { SignUpSteps } from "@/app/(public)/sign-up/sign-up-steps"
 import { signUp, usernameAvailable } from "@/lib/api/auth"
 import { pendingSignUpEmail } from "@/lib/auth/pending-sign-up"
 import { TERMS_VERSION } from "@/lib/legal/versions"
@@ -30,7 +30,7 @@ function signUpButton() {
 }
 
 async function openForm() {
-  renderWithQueries(<InvitedSignUp />)
+  renderWithQueries(<SignUpSteps />)
   await userEvent.type(screen.getByLabelText("Email"), "sam@laneway.test")
   await userEvent.click(screen.getByRole("button", { name: "Continue with email" }))
 }
@@ -49,12 +49,11 @@ afterEach(() => {
   cleanup()
   vi.resetAllMocks()
   sessionStorage.clear()
-  location.hash = ""
 })
 
-describe("invitedSignUp", () => {
+describe("signUpSteps", () => {
   it("starts with Google, returning to the home page, and an email", () => {
-    renderWithQueries(<InvitedSignUp />)
+    renderWithQueries(<SignUpSteps />)
 
     expect(screen.getByText("Continue with Google").getAttribute("href")).toBe("/api/v1/auth/google/start?returnTo=%2F")
     expect(screen.queryByLabelText("First name")).toBeNull()
@@ -67,13 +66,6 @@ describe("invitedSignUp", () => {
     expect(document.activeElement).toBe(screen.getByLabelText("First name"))
     expect(signUp).not.toHaveBeenCalled()
     expect(usernameAvailable).not.toHaveBeenCalled()
-  })
-
-  it("fills in the email an invite link carries", () => {
-    location.hash = "#email=a%40b.test"
-    renderWithQueries(<InvitedSignUp />)
-
-    expect(screen.getByLabelText<HTMLInputElement>("Email").value).toBe("a@b.test")
   })
 
   it("keeps Sign up disabled until both boxes are ticked", async () => {

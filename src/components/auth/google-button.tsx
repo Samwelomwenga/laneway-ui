@@ -3,7 +3,9 @@ import { cn } from "@/lib/utils"
 
 type GoogleButtonProps = Readonly<{
   returnTo: string
+  label?: string
   className?: string
+  onClick?: () => void
 }>
 
 export function googleStartHref(returnTo: string): string {
@@ -11,16 +13,16 @@ export function googleStartHref(returnTo: string): string {
 }
 
 /** A plain link, because laneway-api answers with a redirect to Google that only a full page load can follow. */
-export function GoogleButton({ returnTo, className }: GoogleButtonProps) {
+export function GoogleButton({ returnTo, label = "Continue with Google", className, onClick }: GoogleButtonProps) {
   return (
     <Button
       variant="secondary"
       className={cn("w-full border border-border bg-card", className)}
       nativeButton={false}
       render={(
-        <a href={googleStartHref(returnTo)}>
+        <a href={googleStartHref(returnTo)} onClick={onClick}>
           <GoogleMark />
-          Continue with Google
+          {label}
         </a>
       )}
     />

@@ -27,13 +27,15 @@ afterEach(() => {
 })
 
 describe("sessionWatch", () => {
-  it("forgets the pending sign-up and the kicked notice once a signed-in page loads, however the session started", () => {
+  it("forgets the pending sign-up, the invited address and the kicked notice once a signed-in page loads, however the session started", () => {
     sessionStorage.setItem("lnw:pending-signup", "sam@laneway.test")
+    sessionStorage.setItem("lnw:invited-email", "sam@laneway.test")
     sessionStorage.setItem("lnw:kicked", "ended")
 
     renderWithQueries(<SessionWatch />)
 
     expect(sessionStorage.getItem("lnw:pending-signup")).toBeNull()
+    expect(sessionStorage.getItem("lnw:invited-email")).toBeNull()
     expect(sessionStorage.getItem("lnw:kicked")).toBeNull()
   })
 
