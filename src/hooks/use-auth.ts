@@ -34,7 +34,7 @@ import {
   unlinkGoogle,
   verifyEmail,
 } from "@/lib/api/auth"
-import { ApiError, SessionEndedError } from "@/lib/api/errors"
+import { ApiError, isReplacedGoogleSignUp, SessionEndedError } from "@/lib/api/errors"
 import { listSessions } from "@/lib/api/sessions"
 import { postAuthMessage } from "@/lib/auth/broadcast"
 import { endBrowserSession } from "@/lib/auth/browser-state"
@@ -94,9 +94,17 @@ export function useGoogleSignUpPrefill() {
 
 export function useFinishGoogleSignUp({ email, returnTo }: Pick<GoogleSignUpPrefill, "email" | "returnTo">) {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const enter = useEnterSession()
   return useMutation({
     mutationFn: finishGoogleSignUp,
+    onError: async (error) => {
+      if (isReplacedGoogleSignUp(error)) {
+        await queryClient.refetchQueries({
+          queryKey: googleSignUpKeys.prefill(),
+        })
+      }
+    },
     onSuccess: ({ signedIn }) => {
       if (signedIn) {
         enter(safeReturnTo(returnTo))

@@ -21,7 +21,7 @@ export type GoogleSignUpPrefill = {
   returnTo: string
 }
 
-export type NewGoogleUser = Omit<NewUser, "email" | "password"> & { keepPhoto: boolean }
+export type NewGoogleUser = Omit<NewUser, "password"> & { keepPhoto: boolean }
 
 export type GoogleReturnPlace = "Profile" | "Email" | "Password" | "Leave" | "PendingDeletion" | "AcceptTerms"
 

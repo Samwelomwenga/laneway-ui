@@ -199,6 +199,7 @@ describe("googleSignUp", () => {
 
     await vi.waitFor(() => expect(loadPage).toHaveBeenCalledWith("/w/1?tab=a"))
     expect(finishGoogleSignUp).toHaveBeenCalledWith({
+      email: "ada.odhiambo@gmail.com",
       firstName: "Adaeze",
       lastName: "Odhiambo",
       username: "ada-odhiambo",
@@ -280,6 +281,57 @@ describe("googleSignUp", () => {
     await screen.findByText("Continue with Google")
 
     expectStartAgain("Someone signed up with that Google account or email while this page was open. Pick your Google account again to carry on.", "%2Fw%2F1%3Ftab%3Da")
+  })
+
+  describe("when another tab picked another Google account", () => {
+    const grace: GoogleSignUpPrefill = {
+      ...ada,
+      email: "grace.wanjiru@gmail.com",
+      firstName: "Grace",
+      lastName: "Wanjiru",
+    }
+
+    const REPLACED = "You picked this Google account in another tab, so we switched to it. Check your details, then sign up."
+
+    function replaceSignUp() {
+      vi.mocked(getGoogleSignUp).mockResolvedValue(grace)
+      vi.mocked(finishGoogleSignUp).mockRejectedValueOnce(apiError(409, [
+        { field: null, code: "googleSignUpReplaced" },
+      ])).mockResolvedValue({ signedIn: true })
+    }
+
+    it("shows that account and waits for a new Sign up", async () => {
+      await open()
+      replaceSignUp()
+
+      await submit()
+
+      expect(await screen.findByText(REPLACED)).toBeTruthy()
+      expect(screen.getByText("grace.wanjiru@gmail.com")).toBeTruthy()
+      expect(valueOf("First name")).toBe("Grace")
+      expect(valueOf("Username")).toBe("grace-wanjiru")
+      expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1, name: "Almost done" }))
+      expect(signUpButton().disabled).toBe(true)
+      expect(finishGoogleSignUp).toHaveBeenCalledOnce()
+
+      await submit()
+
+      await vi.waitFor(() => expect(loadPage).toHaveBeenCalledWith("/w/1?tab=a"))
+      expect(finishGoogleSignUp).toHaveBeenLastCalledWith(expect.objectContaining({
+        email: "grace.wanjiru@gmail.com",
+        firstName: "Grace",
+      }), expect.anything())
+    })
+
+    it("stops an invited person whose invite went to the first account", async () => {
+      await openInvited(ada.email)
+      replaceSignUp()
+
+      await submit()
+
+      expect(await screen.findByRole("heading", { level: 1, name: DIFFERENT_ADDRESS })).toBeTruthy()
+      expect(finishGoogleSignUp).toHaveBeenCalledOnce()
+    })
   })
 
   it("keeps the form and marks the username when someone just took it", async () => {

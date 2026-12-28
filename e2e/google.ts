@@ -49,7 +49,8 @@ export async function stubGoogleFlow(page: Page, flow: "confirm" | "link" | "und
   return { bodies }
 }
 
-export async function stubGoogleSignUp(page: Page, prefill: GoogleSignUpPrefill, reply: Parameters<Route["fulfill"]>[0]): Promise<{ bodies: unknown[] }> {
+/** Without a `reply`, the POST goes to the real API. */
+export async function stubGoogleSignUp(page: Page, prefill: GoogleSignUpPrefill, reply?: Parameters<Route["fulfill"]>[0]): Promise<{ bodies: unknown[] }> {
   const bodies: unknown[] = []
   await page.route(url => url.pathname === `${GOOGLE_ROUTES}/sign-up`, async (route) => {
     if (route.request().method() === "GET") {
@@ -59,7 +60,9 @@ export async function stubGoogleSignUp(page: Page, prefill: GoogleSignUpPrefill,
       return
     }
     bodies.push(route.request().postDataJSON())
-    await route.fulfill(reply)
+    await (reply === undefined
+      ? route.continue()
+      : route.fulfill(reply))
   })
   return { bodies }
 }

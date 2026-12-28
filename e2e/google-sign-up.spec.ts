@@ -54,6 +54,7 @@ test("a trusted Google sign-up shows the photo, suggests a username and opens re
   await expect(page).toHaveURL("/settings/profile")
   expect(bodies).toMatchObject([
     {
+      email: prefill.email,
       username,
       firstName: "Ada",
       lastName: "Odhiambo",
@@ -124,6 +125,35 @@ test("carrying on without the invite finishes the sign-up, and a reload doesn't 
   await agreeAndSignUp(page)
 
   await expect(page).toHaveURL("/check-your-email")
+})
+
+test("a sign-up another tab replaced shows the account picked there", async ({ page }) => {
+  const { username: _, ...prefill } = googleUser()
+  const picked = {
+    ...googleUser(),
+    firstName: "Grace",
+  }
+  await stubGoogleSignUp(page, prefill)
+  await page.goto("/sign-up/google")
+  await expect(page.getByText(prefill.email)).toBeVisible()
+  await stubGoogleSignUp(page, picked, apiFailure(409, "Reload the page.", "googleSignUpReplaced"))
+
+  await agreeAndSignUp(page)
+
+  await expect(page.getByText(picked.email)).toBeVisible()
+  await expect(page.getByLabel("First name")).toHaveValue("Grace")
+  await expect(page.getByLabel("Username")).toHaveValue(picked.username)
+  await expect(page.getByRole("button", { name: "Sign up" })).toBeDisabled()
+})
+
+test("the real API takes the form, and misses only the sign-up cookie", async ({ page }) => {
+  const { username: _, ...prefill } = googleUser()
+  await stubGoogleSignUp(page, prefill)
+  await page.goto("/sign-up/google")
+
+  await agreeAndSignUp(page)
+
+  await expect(page.getByRole("heading", { level: 1, name: "Start again with Google" })).toBeVisible()
 })
 
 test("the real API answers a missing Google sign-up with an offer to start again", async ({ page }) => {

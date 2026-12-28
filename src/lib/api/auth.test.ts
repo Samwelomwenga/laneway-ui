@@ -9,6 +9,7 @@ const fetchMock = vi.fn<typeof fetch>()
 let locks: FakeLocks
 
 const googleSignUp = {
+  email: "ada@laneway.test",
   firstName: "Ada",
   lastName: "Odhiambo",
   username: "ada",

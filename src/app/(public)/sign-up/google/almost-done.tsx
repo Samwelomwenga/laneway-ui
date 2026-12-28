@@ -17,6 +17,7 @@ import { MemberAvatar } from "@/components/members/member-avatar"
 import { Button, linkClassName } from "@/components/ui/button"
 import { FieldGroup } from "@/components/ui/field"
 import { useFinishGoogleSignUp } from "@/hooks/use-auth"
+import { isReplacedGoogleSignUp } from "@/lib/api/errors"
 import { newUserSchema } from "@/lib/auth-schemas"
 import { focusOnMount } from "@/lib/utils"
 
@@ -27,6 +28,32 @@ type AlmostDoneProps = Readonly<{
 
 export function AlmostDone({ prefill, isInvited }: AlmostDoneProps) {
   const finish = useFinishGoogleSignUp(prefill)
+  const isReplaced = isReplacedGoogleSignUp(finish.error)
+  const failure = finish.error === null || isReplaced
+    ? null
+    : googleSignUpFailure(finish.error)
+  if (failure?.status === "dead") {
+    return <StartAgain reason={failure.reason} returnTo={prefill.returnTo} />
+  }
+  return (
+    <AlmostDoneForm
+      key={prefill.email}
+      prefill={prefill}
+      isInvited={isInvited}
+      finish={finish}
+      failure={failure}
+      isReplaced={isReplaced}
+    />
+  )
+}
+
+type AlmostDoneFormProps = AlmostDoneProps & Readonly<{
+  finish: ReturnType<typeof useFinishGoogleSignUp>
+  failure: Exclude<ReturnType<typeof googleSignUpFailure>, { status: "dead" }> | null
+  isReplaced: boolean
+}>
+
+function AlmostDoneForm({ prefill, isInvited, finish, failure, isReplaced }: AlmostDoneFormProps) {
   const [keepPhoto, setKeepPhoto] = useState(true)
   const form = useForm({
     resolver: zodResolver(newUserSchema),
@@ -38,13 +65,6 @@ export function AlmostDone({ prefill, isInvited }: AlmostDoneProps) {
       ageConfirmed: false,
     },
   })
-
-  const failure = finish.error === null
-    ? null
-    : googleSignUpFailure(finish.error)
-  if (failure?.status === "dead") {
-    return <StartAgain reason={failure.reason} returnTo={prefill.returnTo} />
-  }
 
   return (
     <>
@@ -71,6 +91,11 @@ export function AlmostDone({ prefill, isInvited }: AlmostDoneProps) {
             : "You can sign in once you open it."}
         </Notice>
       )}
+      {isReplaced && (
+        <Notice className="mt-section-gap">
+          You picked this Google account in another tab, so we switched to it. Check your details, then sign up.
+        </Notice>
+      )}
       {failure !== null && <SignUpResult failure={failure} submittedAt={finish.submittedAt} />}
       <FormProvider {...form}>
         <form
@@ -80,6 +105,7 @@ export function AlmostDone({ prefill, isInvited }: AlmostDoneProps) {
           onSubmit={(event) => {
             void form.handleSubmit(({ termsAccepted: _, ...values }) => {
               finish.mutate({
+                email: prefill.email,
                 ...values,
                 ...signUpDetails(),
                 keepPhoto,

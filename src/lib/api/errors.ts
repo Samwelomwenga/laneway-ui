@@ -58,6 +58,10 @@ export function isStaleTerms(error: unknown): boolean {
   return error instanceof ApiError && error.hasCode("staleTerms")
 }
 
+export function isReplacedGoogleSignUp(error: Error | null): boolean {
+  return error instanceof ApiError && error.hasCode("googleSignUpReplaced")
+}
+
 /** laneway-api refused a request sent without a password, because the user has one. */
 export function needsPassword(error: Error): boolean {
   return error instanceof ApiError && error.errors.some(({ field, code }) => field === "password" && code === "required")
