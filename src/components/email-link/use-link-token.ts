@@ -1,5 +1,6 @@
 "use client"
 
+import type { ProofKind } from "@/types/auth"
 import type { LinkToken } from "@/types/email-link"
 import { useEffect, useState, useSyncExternalStore } from "react"
 import { fragmentParam } from "@/lib/url-fragment"
@@ -8,11 +9,21 @@ const UNREAD: LinkToken = { state: "unread" }
 
 const MISSING: LinkToken = { state: "missing" }
 
-type Opening = Readonly<{ count: number, fragmentToken: string | null }>
+type Opening = Readonly<{ count: number, fragmentToken: string | null, proof: ProofKind }>
 
 function stripFragment() {
   if (location.hash !== "") {
     history.replaceState(null, "", location.pathname + location.search)
+  }
+}
+
+/** laneway-api adds `proof=google` to an undo link when only Google can undo the change. */
+function readFragment(): Omit<Opening, "count"> {
+  return {
+    fragmentToken: fragmentParam("token"),
+    proof: fragmentParam("proof") === "google"
+      ? "google"
+      : "password",
   }
 }
 
@@ -21,7 +32,7 @@ function createLinkTokenStore() {
   const read = (): Opening => {
     opening ??= {
       count: 1,
-      fragmentToken: fragmentParam("token"),
+      ...readFragment(),
     }
     return opening
   }
@@ -29,7 +40,7 @@ function createLinkTokenStore() {
     const listener = () => {
       opening = {
         count: read().count + 1,
-        fragmentToken: fragmentParam("token"),
+        ...readFragment(),
       }
       stripFragment()
       onChange()
@@ -60,6 +71,7 @@ export function useLinkToken(): LinkToken {
         state: "present",
         value: opening.fragmentToken,
         opening: opening.count,
+        proof: opening.proof,
       }
 }
 

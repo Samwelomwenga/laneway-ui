@@ -1,15 +1,15 @@
 import type { Metadata } from "next"
 import { Suspense } from "react"
-import { PasswordPane } from "@/app/(protected)/settings/panes"
+import { PasswordAndGooglePane } from "@/app/(protected)/settings/panes"
 
 export const metadata: Metadata = {
-  title: "Password · Settings · Laneway",
+  title: "Password and Google · Settings · Laneway",
 }
 
 export default function PasswordPage() {
   return (
     <Suspense>
-      <PasswordPane />
+      <PasswordAndGooglePane />
     </Suspense>
   )
 }

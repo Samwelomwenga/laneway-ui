@@ -1,23 +1,41 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { afterEach, expect, it } from "vitest"
+import { NuqsTestingAdapter } from "nuqs/adapters/testing"
+import { afterEach, beforeEach, expect, it } from "vitest"
 import { LeaveForm } from "@/app/(protected)/settings/leave-form"
 import { SignInBlockProvider } from "@/app/(protected)/settings/sign-in-block"
+import { useGoogleConfirmation } from "@/hooks/use-google-confirmation"
+import { profileKeys } from "@/lib/queries/keys"
+import { ada } from "@/test/profile"
+
+const queryClient = new QueryClient()
+
+function LeavingOn({ deletionDate }: Readonly<{ deletionDate: string }>) {
+  const confirmation = useGoogleConfirmation("Leave", "leave")
+  return <LeaveForm deletionDate={deletionDate} soleAdminOf={[]} confirmation={confirmation} />
+}
 
 function leavingOn(deletionDate: string) {
   return (
-    <QueryClientProvider client={new QueryClient()}>
-      <SignInBlockProvider>
-        <LeaveForm deletionDate={deletionDate} soleAdminOf={[]} />
-      </SignInBlockProvider>
-    </QueryClientProvider>
+    <NuqsTestingAdapter>
+      <QueryClientProvider client={queryClient}>
+        <SignInBlockProvider>
+          <LeavingOn deletionDate={deletionDate} />
+        </SignInBlockProvider>
+      </QueryClientProvider>
+    </NuqsTestingAdapter>
   )
 }
 
 function leaveButton() {
   return screen.getByRole<HTMLButtonElement>("button", { name: "Leave Laneway" })
 }
+
+beforeEach(() => {
+  queryClient.setQueryDefaults(profileKeys.me(), { staleTime: Infinity })
+  queryClient.setQueryData(profileKeys.me(), ada)
+})
 
 afterEach(cleanup)
 

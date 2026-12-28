@@ -22,6 +22,7 @@ export function toBoardMembers({ pages }: MemberPages): BoardMember[] {
     id: user.id,
     fullName: fullName(user),
     username: user.username,
+    pictureUrl: user.profilePictureUrl,
     role: fromWireRole(role),
     ...(isGuest && { guest: true }),
     ...(user.pendingDeletion && { pendingDeletion: true }),

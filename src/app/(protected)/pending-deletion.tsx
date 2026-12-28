@@ -8,6 +8,7 @@ import { SignOutDialog } from "@/components/app-shell/sign-out-dialog"
 import { EdgeScreen } from "@/components/edge-screen"
 import { Button } from "@/components/ui/button"
 import { useCancelDeletion } from "@/hooks/use-auth"
+import { useGoogleConfirmation } from "@/hooks/use-google-confirmation"
 import { formatDateIn } from "@/lib/dates"
 
 type PendingDeletionProps = Readonly<{
@@ -17,7 +18,8 @@ type PendingDeletionProps = Readonly<{
 
 export function PendingDeletion({ deletionDate, timeZone }: PendingDeletionProps) {
   const cancel = useCancelDeletion()
-  const download = useDownloadDisclosure()
+  const confirmation = useGoogleConfirmation("PendingDeletion", "export")
+  const download = useDownloadDisclosure(confirmation)
   const [signingOut, setSigningOut] = useState(false)
 
   return (
@@ -38,7 +40,7 @@ export function PendingDeletion({ deletionDate, timeZone }: PendingDeletionProps
               <Button variant="secondary" ref={download.returnFocusRef} onClick={download.show}>Download your data</Button>
             )}
             <Button variant="ghost" onClick={() => setSigningOut(true)}>Sign out</Button>
-            {download.open && <DownloadData onClose={download.close} />}
+            {download.open && <DownloadData confirmation={confirmation} onClose={download.close} />}
           </>
         )}
       />

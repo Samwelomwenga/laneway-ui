@@ -268,7 +268,7 @@ List tint, by theme:
 
 ### Avatar colors
 
-laneway-api gives a user no picture, so initials are the avatar. The disc is one of four moss steps, picked by hashing the user id. No label hue appears, so an avatar never reads as a label.
+The avatar is the user's Google photo if laneway-api has one and it loads, and their initials if not. The disc is one of four moss steps, picked by hashing the user id. No label hue appears, so an avatar never reads as a label.
 
 | Step | Light disc              | Light initials                 | Dark disc               | Dark initials                  |
 | ---- | ----------------------- | ------------------------------ | ----------------------- | ------------------------------ |
@@ -423,7 +423,7 @@ Calm and solid. 0.75rem corners, 2.25rem tall, 0.875rem inline padding, 2.75rem 
 - **Primary:** lime fill with dark olive text. One per view at most.
 - **Secondary:** `secondary` fill with `foreground` text. Share in the board header uses it.
 - **Ghost and icon:** no fill at rest and the faint lime `accent` on hover. Icon buttons are 1.75rem.
-- **Destructive:** a faint `destructive` tint with `destructive` text, shadcn's own variant. Only for an action nobody can undo, like Sign out everywhere, and for Leave Laneway and "Delete my account", which can be undone for 14 days only.
+- **Destructive:** a faint `destructive` tint with `destructive` text, shadcn's own variant. Only for an action nobody can undo, like Sign out everywhere, for "Unlink Google", which signs out every other device, and for Leave Laneway and "Delete my account", which can be undone for 14 days only.
 - **Focus:** a visible ring in `ring`, which is olive in light mode and lime in dark mode, at 3:1 or better against what it sits on.
 
 ### Chips and labels
@@ -483,6 +483,7 @@ The sidebar uses `sidebar`, 1.25rem `nav` icons, and lime `sidebar-accent` with 
 ### Members
 
 - **Avatar:** 2rem initials disc in one of the four moss steps, initials at 40% of the size and weight 600. Every avatar is `aria-hidden`, because a name always sits beside it or in the button's label.
+- **Remove photo:** a link button beside the user's own photo at the top of Settings > Profile. The row shows only while there is a photo. One press removes it, and a toast offers Undo. If Undo fails, the error toast offers Try again. Focus moves to the profile details, because the button is gone.
 - **Stack:** in the board header, 2rem avatars overlapping 0.375rem, each with a 2px `background` ring. Three faces, then a +N disc in `muted` with `muted-foreground` text. Four members show all four. The stack is one button, "Board members, N", at control height.
 - **Share:** a `secondary` button beside the stack, icon and label from 40rem up, icon only below 40rem. It shows only to people who may add members.
 - **Members panel:** 22.5rem wide. At 64rem and up it sits beside the board, and the board narrows instead of sitting under it. From 40rem to 64rem it slides over the board's right side with a scrim, and the board keeps its width. Full screen below 40rem. `popover` surface with `--shadow-popover`. Members group under Admins, Normals, and Observers with counts, and an empty group hides. A row has the avatar, the full name, a "you" marker, and "@username" below. Guests get an outlined "Guest" pill titled "Not a member of this workspace". Someone who asked to be deleted gets an outlined "Pending deletion" pill, here and in the workspace's member list.
@@ -497,25 +498,25 @@ The sidebar uses `sidebar`, 1.25rem `nav` icons, and lime `sidebar-accent` with 
 
 Cobble, a small matte pebble creature. It appears only on screens that would otherwise be empty or blocked, never on a screen with cards, and never in a dialog, toast, or banner. It is always decorative: `aria-hidden="true"` and an empty `alt`. The heading and text beside it carry the whole message. [ADR 0004](docs/adr/0004-mascot-raster-from-masko.md) records why it is raster art from masko.ai.
 
-| Placement                                           | Expression                          | Format                    | Size                         |
-| --------------------------------------------------- | ----------------------------------- | ------------------------- | ---------------------------- |
-| No workspaces yet                                   | welcoming                           | animated once, then still | hero                         |
-| Onboarding, first step                              | welcoming                           | animated once, then still | hero                         |
-| Onboarding, later steps                             | pointing toward the action          | still                     | hero                         |
-| Empty board, no lists yet                           | inviting, gesturing at "Add a list" | still                     | small                        |
-| Empty workspace, no boards yet                      | pointing toward "New board"         | still                     | small                        |
-| 404, and a board or workspace you can't read        | puzzled                             | still                     | hero                         |
-| Full-page error                                     | apologetic                          | still                     | hero                         |
-| Full-page offline, nothing cached                   | waiting                             | still                     | hero                         |
-| Sign-in, sign-up, forgot password, check your email | neutral base                        | still                     | panel from 64rem, hero below |
-| Delete account, and its confirm screen              | neutral base                        | still                     | panel from 64rem, hero below |
-| Email verified, password reset done                 | pleased                             | still                     | hero                         |
-| Email-link page, ready or working                   | neutral base, waiting while working | still                     | hero                         |
-| Email-link page, done                               | pleased                             | still                     | hero                         |
-| Email-link page, any failure                        | puzzled                             | still                     | hero                         |
-| Signed out                                          | inviting                            | still                     | hero                         |
-| Left Laneway                                        | neutral base                        | still                     | hero                         |
-| Pending deletion                                    | waiting                             | still                     | hero                         |
+| Placement                                                          | Expression                          | Format                    | Size                         |
+| ------------------------------------------------------------------ | ----------------------------------- | ------------------------- | ---------------------------- |
+| No workspaces yet                                                  | welcoming                           | animated once, then still | hero                         |
+| Onboarding, first step                                             | welcoming                           | animated once, then still | hero                         |
+| Onboarding, later steps                                            | pointing toward the action          | still                     | hero                         |
+| Empty board, no lists yet                                          | inviting, gesturing at "Add a list" | still                     | small                        |
+| Empty workspace, no boards yet                                     | pointing toward "New board"         | still                     | small                        |
+| 404, and a board or workspace you can't read                       | puzzled                             | still                     | hero                         |
+| Full-page error                                                    | apologetic                          | still                     | hero                         |
+| Full-page offline, nothing cached                                  | waiting                             | still                     | hero                         |
+| Sign-in, sign-up, "Almost done", forgot password, check your email | neutral base                        | still                     | panel from 64rem, hero below |
+| Delete account, and its confirm screen                             | neutral base                        | still                     | panel from 64rem, hero below |
+| Email verified, password reset done                                | pleased                             | still                     | hero                         |
+| Email-link page, ready or working                                  | neutral base, waiting while working | still                     | hero                         |
+| Email-link page, done                                              | pleased                             | still                     | hero                         |
+| Email-link page, any failure                                       | puzzled                             | still                     | hero                         |
+| Signed out                                                         | inviting                            | still                     | hero                         |
+| Left Laneway                                                       | neutral base                        | still                     | hero                         |
+| Pending deletion                                                   | waiting                             | still                     | hero                         |
 
 - 404 and "can't read this board" share one screen, so the app never reveals that a private board exists.
 - Stills are transparent PNGs, named like `cobble-pleased.png`. The one clip is WebM with an HEVC fallback for Safari. It plays once in under 5 seconds and rests on its last frame. Nothing loops.
@@ -552,7 +553,7 @@ The shell is only 1.5 to 3.7:1 against the light board. That is accepted for `ar
 
 ### Split edge
 
-The split edge is the layout for sign-in, sign-up, forgot password, check your email, and the two delete-account pages, and for no other screen. Every other email-link page, 404, errors, onboarding, and empty states stay centered edges. `SplitEdge` in `src/components/split-edge.tsx` builds it.
+The split edge is the layout for sign-in, sign-up, the invite page, "That's a different address", the "Almost done" step, forgot password, check your email, and the two delete-account pages, and for no other screen. Every other email-link page, 404, errors, onboarding, and empty states stay centered edges. `SplitEdge` in `src/components/split-edge.tsx` builds it.
 
 - From 64rem up there are two equal columns with no gap and no page padding. The form is on the left and the panel on the right.
 - The form column has "Laneway" in `title` at the top left, with 1.5rem padding above and below, 1rem at the sides, and 2.5rem at the sides from 64rem up. The form is centered in its half. It stops at 24rem wide, and at 28rem from 64rem up, so less empty space surrounds it on a wide screen.
@@ -566,6 +567,12 @@ The split edge is the layout for sign-in, sign-up, forgot password, check your e
 - The caption is the same on every screen: "A list for each stage, a card for each task. Drag the card when the work moves."
 - Call it "the split edge's panel". It's never a term of its own, so it doesn't clash with the members panel.
 - The legal footer, with Terms, Privacy, and Delete your account in `meta`, sits at the bottom of the form column.
+- Sign-in, and sign-up without an invite, open with "Continue with Google", an "or" divider, and one email field. `GoogleOrEmail` in `src/components/auth/google-or-email.tsx` builds them. Continuing with an email opens the rest of the form in place, keeps the email, and moves focus to the first empty field. That step never calls laneway-api, so it can't say whether a user exists.
+- The Google button is `card` with a `border` hairline, so the lime button stays the primary action. Google's mark keeps its own four colors.
+- What went wrong at Google shows as a notice above the Google button on `/sign-in`.
+- `/sign-up/google` is the "Almost done" step of a Google sign-up. It names the email in a line of text, never in a field. If Google sent a photo, it shows as a member avatar beside a "Remove photo" link, and removing it shows the initials. When the sign-up is gone, "Start again with Google" replaces the whole form.
+- `/sign-up` opened from an invite is a page about the invite, built by `InviteLanding` in `src/app/(public)/sign-up/invite-landing.tsx`. The panel says "Someone saved you a spot on a board." The heading is "Join your team on Laneway", and the invited address sits under it in a `secondary` box. Below are "Continue with Google" and a ghost button, "Use a password instead", which opens the form in place.
+- If Google's email isn't the invited one, "That's a different address" comes before "Almost done". It names both addresses and keeps the invite's panel. It offers another Google account, a password with the invited address, and carrying on without the invite.
 
 ### Legal pages
 
@@ -613,10 +620,40 @@ One form downloads a user's data export. It opens in place from "Your data" at t
 
 - The button that opens it hides while it's open. The form takes focus, and the button gets focus back when the form closes.
 - "Your data" shows when the user's last data export finished. Before the first one, it says what the zip is.
-- The form lists what the zip holds, then asks for the password. Download is a secondary button, because the pending deletion and accept screens already have a primary one. "N of 5 left today" sits across from the buttons.
+- The form lists what the zip holds, then asks for the password, or for a [Google confirmation](#confirm-with-google). Download is a secondary button, because the pending deletion and accept screens already have a primary one. Once the form shows, "N of 5 left today" sits across from the buttons.
 - An incorrect password shows under the field. Every other refusal is an error notice above it. With none left today, the notice names the time the user can start another, and the field and Download are disabled.
 - While the zip arrives, a busy bar and the size received replace the form. laneway-api doesn't know the size up front, so the bar never shows a share. Leaving the page closes the form and stops the data export.
 - The last step names the saved file and offers Done.
+
+### Password and Google pane
+
+Settings > Password and Google lists the ways a user signs in, one row each. `PasswordAndGoogle` in `src/app/(protected)/settings/password-and-google.tsx` builds it.
+
+- A row has a mark, a name, `meta` text, and a secondary button. The button opens the row's form in place and hides while it's open. One form is open at a time. The form takes focus, and Cancel gives focus back to the button.
+- When the user can't unlink Google, the row has no button, and its text says why.
+- A user with no password goes through the [confirm step](#confirm-with-google) before "Add password" shows its form.
+- "Confirm with Google" and "Link Google" look like the Google button on sign-in.
+- What happened at Google shows as a notice above the rows. It goes when the user opens a row or leaves the pane.
+- If another tab or device got there first, the form closes. An error notice above the rows takes focus and says what changed.
+- When a form succeeds, its row closes. A `success` panel above the rows takes focus and names the devices it signed out.
+
+### Confirm with Google
+
+A user with no password confirms with Google in place of giving one. Adding a password, changing the email, Leave Laneway, and the data export hide their form behind it, because the trip to Google drops anything typed. `ConfirmWithGoogleFirst` in `src/app/(protected)/settings/confirm-with-google.tsx` builds the step.
+
+- The step says "First, confirm it's you", why, and "Confirm with Google". It has a Cancel button only where the form behind it has one.
+- Back from Google, the form that asked opens under "Confirmed with Google. Finish within 5 minutes." in `success`. Other forms on the screen keep their own step.
+- laneway-api takes a confirmation once. The step returns when the change goes through, when the 5 minutes run out, and when a data export stops partway or the user cancels it.
+- What went wrong at Google shows as a notice at the top of Email and of Password and Google. On Leave Laneway and on every data export form it shows inside the form, because the top can be off the screen.
+- The button is disabled when the user can't finish: they're the only admin somewhere, or have started 5 data exports in a day.
+- With an email change waiting for its link, one confirmation covers sending the link again, cancelling, or picking another email.
+
+`/undo-email-change` asks for Google too, when the emailed link says only Google can undo the change. Nobody is signed in there, so `UndoWithGoogle` in `src/app/(public)/undo-email-change/undo-with-google.tsx` builds it instead.
+
+- "Confirm with Google" replaces the password form. A dead link or a taken address shows before the trip to Google.
+- Until the browser reads the link, the page shows its heading and no form, so a user with no password never sees one ask for it.
+- What went wrong at Google shows as a notice above the button, and the user can try again from there.
+- Once the change is undone, "Your email is back" offers "Continue with Google".
 
 ### Motion
 

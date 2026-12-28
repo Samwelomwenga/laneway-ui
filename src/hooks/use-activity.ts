@@ -5,6 +5,7 @@ import type { ActivityPages, ConversationEntry, ConversationState, ConversationV
 import { infiniteQueryOptions, useInfiniteQuery } from "@tanstack/react-query"
 import { useBoardAbility } from "@/hooks/use-abilities"
 import { boardMemberQueries } from "@/hooks/use-board-members"
+import { workspaceMemberQueries } from "@/hooks/use-workspace-members"
 import { toConversation, toFeed } from "@/lib/activity/conversation"
 import { listActivity } from "@/lib/api/activity"
 import { SessionEndedError } from "@/lib/api/errors"
@@ -70,9 +71,13 @@ export function useBoardActivity(boardId: string, view: ConversationView) {
 }
 
 export function useWorkspaceActivity(workspaceId: string) {
+  const members = useInfiniteQuery({
+    ...workspaceMemberQueries.list(workspaceId),
+    select: ({ pages }) => pages.flatMap(page => page.data),
+  }).data ?? []
   return useInfiniteQuery({
     ...activityQueries.forWorkspace(workspaceId),
-    select: (pages: ActivityPages) => toFeed(pages, [], "workspace"),
+    select: (pages: ActivityPages) => toFeed(pages, members, "workspace"),
   })
 }
 

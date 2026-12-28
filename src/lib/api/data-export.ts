@@ -1,3 +1,4 @@
+import type { ProofOfUser } from "@/types/api/auth"
 import type { DataExportStatus } from "@/types/api/data-export"
 import { apiClient } from "@/lib/api/client"
 import { ExportDroppedError } from "@/lib/api/errors"
@@ -12,7 +13,7 @@ export async function getDataExportStatus(signal?: AbortSignal): Promise<DataExp
   return apiClient.get("/data-export", { signal })
 }
 
-export async function downloadDataExport(password: string, { signal, onAccepted, onReceived }: DownloadOptions): Promise<File> {
+export async function downloadDataExport(password: ProofOfUser["password"], { signal, onAccepted, onReceived }: DownloadOptions): Promise<File> {
   const response = await apiClient.postUnread("/data-export", { password }, { signal })
   onAccepted()
   const chunks = await readChunks(response, onReceived).catch((error: unknown) => {

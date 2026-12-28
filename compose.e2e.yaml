@@ -1,7 +1,7 @@
 name: laneway-e2e
 
 x-api: &api
-  image: ${LANEWAY_API_IMAGE:?Set LANEWAY_API_IMAGE to a laneway-api image at v0.2.1 or later}
+  image: ${LANEWAY_API_IMAGE:?Set LANEWAY_API_IMAGE to a laneway-api image at v0.2.3 or later}
   network_mode: host
   environment: &api-environment
     CONNECTIONSTRINGS__DEFAULTCONNECTION: Host=127.0.0.1;Port=55432;Database=laneway;Username=laneway;Password=laneway
@@ -44,11 +44,15 @@ services:
       BREVO__APIKEY: e2e-not-a-key
       BREVO__SENDEREMAIL: e2e@example.com
       BREVO__WEBHOOKSIGNINGKEY: e2e-webhook-signing-key-not-a-secret
+      GOOGLE__CLIENTID: e2e-not-a-client-id
+      GOOGLE__CLIENTSECRET: e2e-not-a-secret
       SUPABASE__URL: http://127.0.0.1:54321
       SUPABASE__SERVICEROLEKEY: e2e-not-a-key
     # An unreachable Brevo makes every send retry, which keeps the token in "Deliveries"."Secret" for the tests to read.
+    # Without Google's metadata the API can't start a Google flow, so no test reaches the real Google.
     extra_hosts:
       - api.brevo.com:127.0.0.1
+      - accounts.google.com:127.0.0.1
     depends_on:
       migrate:
         condition: service_completed_successfully

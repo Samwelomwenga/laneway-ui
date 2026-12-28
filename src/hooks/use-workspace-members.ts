@@ -23,7 +23,7 @@ type NewMember = { target: AddTarget, role: WorkspaceRole }
 
 type Snapshot = { previous: WorkspaceMemberPages | undefined }
 
-const workspaceMemberQueries = {
+export const workspaceMemberQueries = {
   list: (workspaceId: string) => infiniteQueryOptions({
     queryKey: workspaceMemberKeys.infinite({ workspaceId }),
     queryFn: async ({ pageParam, signal }) => listWorkspaceMembers(workspaceId, pageParam, signal),

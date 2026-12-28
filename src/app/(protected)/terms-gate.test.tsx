@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
 import { cleanup, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { NuqsTestingAdapter } from "nuqs/adapters/testing"
 import { Activity } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { SessionWatch } from "@/app/(protected)/session-watch"
@@ -15,6 +16,7 @@ const router = vi.hoisted(() => ({
 }))
 
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
   useRouter: () => router,
 }))
 
@@ -82,7 +84,7 @@ function Boards() {
 }
 
 async function openAppOnOldTerms(): Promise<void> {
-  renderWithQueries(<TermsGate><Boards /></TermsGate>)
+  renderWithQueries(<NuqsTestingAdapter><TermsGate><Boards /></TermsGate></NuqsTestingAdapter>)
   await screen.findByRole("heading", { level: 1, name: "The terms changed" })
 }
 
@@ -194,7 +196,9 @@ describe("termsGate", () => {
     )
     const queryClient = new QueryClient()
     const { rerender } = render(layout("visible"), {
-      wrapper: ({ children }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>,
+      wrapper: ({ children }) => (
+        <NuqsTestingAdapter><QueryClientProvider client={queryClient}>{children}</QueryClientProvider></NuqsTestingAdapter>
+      ),
     })
 
     rerender(layout("hidden"))

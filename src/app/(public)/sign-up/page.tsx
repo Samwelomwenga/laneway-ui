@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
-import { InvitedSignUp } from "@/app/(public)/sign-up/invited-sign-up"
+import { InviteLanding } from "@/app/(public)/sign-up/invite-landing"
+import { SignUpSteps } from "@/app/(public)/sign-up/sign-up-steps"
 import { FooterLink } from "@/components/auth/footer-link"
 import { SplitEdge } from "@/components/split-edge"
 import { accountFreeCopy } from "@/lib/auth/error-copy"
@@ -10,15 +11,17 @@ export const metadata: Metadata = {
 
 export default function SignUpPage() {
   return (
-    <SplitEdge eyebrow="Boards, lists, cards" headline="Get the work out of your head and onto a board.">
-      <h1 className="text-display text-balance">{accountFreeCopy.signUp}</h1>
-      <p className="mt-2 text-body text-pretty text-muted-foreground">Takes a minute. You'll confirm your email after.</p>
-      <InvitedSignUp />
-      <p className="mt-section-gap text-center text-meta text-muted-foreground">
-        {accountFreeCopy.alreadySignedUp.text}
-        {" "}
-        <FooterLink href="/sign-in">{accountFreeCopy.alreadySignedUp.link}</FooterLink>
-      </p>
-    </SplitEdge>
+    <InviteLanding>
+      <SplitEdge eyebrow="Boards, lists, cards" headline="Get the work out of your head and onto a board.">
+        <h1 className="text-display text-balance">{accountFreeCopy.signUp}</h1>
+        <p className="mt-2 text-body text-pretty text-muted-foreground">Takes a minute. If you use an email, you'll confirm it after.</p>
+        <SignUpSteps />
+        <p className="mt-section-gap text-center text-meta text-muted-foreground">
+          {accountFreeCopy.alreadySignedUp.text}
+          {" "}
+          <FooterLink href="/sign-in">{accountFreeCopy.alreadySignedUp.link}</FooterLink>
+        </p>
+      </SplitEdge>
+    </InviteLanding>
   )
 }

@@ -16,16 +16,16 @@ function emailErrorCopy(error: Error): string {
     : FALLBACK_ERROR_COPY
 }
 
-export function ResendVerificationForm() {
+export function ResendVerificationForm({ variant = "default" }: Readonly<{ variant?: "default" | "secondary" }>) {
   const resend = useResendVerification()
   const form = useForm({
     resolver: zodResolver(resendVerificationSchema),
-    defaultValues: { email: "" },
+    defaultValues: { unverifiedEmail: "" },
   })
 
   if (resend.isSuccess) {
     return (
-      <p role="status" className="max-w-sm text-body text-muted-foreground">
+      <p role="status" className="text-body text-muted-foreground">
         If that email is waiting to be verified, a fresh link is on its way.
       </p>
     )
@@ -35,11 +35,12 @@ export function ResendVerificationForm() {
     <FormProvider {...form}>
       <form
         noValidate
-        className="flex w-full max-w-sm flex-col gap-3 text-left"
+        method="post"
+        className="flex w-full flex-col gap-3 text-left"
         onSubmit={(event) => {
-          void form.handleSubmit(({ email }) => {
-            resend.mutate(email, {
-              onError: error => form.setError("email", {
+          void form.handleSubmit(({ unverifiedEmail }) => {
+            resend.mutate(unverifiedEmail, {
+              onError: error => form.setError("unverifiedEmail", {
                 type: "server",
                 message: emailErrorCopy(error),
               }),
@@ -48,9 +49,9 @@ export function ResendVerificationForm() {
         }}
       >
         <fieldset disabled={resend.isPending} className="contents">
-          <TextField name="email" label="Email" type="email" autoComplete="email" />
+          <TextField name="unverifiedEmail" label="Email you signed up with" type="email" autoComplete="email" />
         </fieldset>
-        <Button type="submit" disabled={resend.isPending}>
+        <Button type="submit" variant={variant} disabled={resend.isPending}>
           {resend.isPending ? "Sending…" : "Send a new link"}
         </Button>
       </form>

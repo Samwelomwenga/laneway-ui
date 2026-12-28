@@ -33,17 +33,6 @@ export function fileAttachment(cardId: string, id: string, fileName: string, mim
   }
 }
 
-export function envelope(data: unknown) {
-  return {
-    success: true,
-    message: "OK",
-    data,
-    statusCode: 200,
-    errors: null,
-    traceId: null,
-  }
-}
-
 export async function cardOnBoard(page: Page, context: BrowserContext, clientIp: string) {
   await signedInUser(page)
   const seed = await seedAs(context, clientIp)

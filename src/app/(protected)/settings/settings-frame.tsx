@@ -28,7 +28,7 @@ const GROUPS = [
     name: "Sign-in and security",
     sections: [
       { href: "/settings/email", label: "Email", icon: Mail01Icon },
-      { href: "/settings/password", label: "Password", icon: LockPasswordIcon },
+      { href: "/settings/password", label: "Password and Google", icon: LockPasswordIcon },
       { href: "/settings/sessions", label: "Sessions", icon: LaptopIcon },
       { href: "/settings/leave", label: "Leave Laneway", icon: Delete02Icon },
     ],

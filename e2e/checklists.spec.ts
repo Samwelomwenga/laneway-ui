@@ -122,31 +122,17 @@ async function box(locator: Locator) {
 const PAST_DRAG_THRESHOLD = 15
 
 async function dragTo(page: Page, source: Locator, target: Locator, inset: number) {
-  await target.scrollIntoViewIfNeeded()
-  await source.scrollIntoViewIfNeeded()
-  const column = detail(page).locator("[data-slot=scroll-area-viewport]").first()
-  const scrollTop = async () => column.evaluate(element => element.scrollTop)
+  // dnd-kit scrolls the dialog while the pointer is near its top or bottom edge, which moves the target mid-drag.
+  await target.evaluate(element => element.scrollIntoView({ block: "center" }))
   const from = await box(source)
   const to = await box(target)
-  const scrolledFrom = await scrollTop()
   const start = { x: from.x + from.width / 2, y: from.y + from.height / 2 }
-  const x = to.x + to.width / 2
+  const end = { x: to.x + to.width / 2, y: to.y + inset }
   await page.mouse.move(start.x, start.y)
   await page.mouse.down()
   await page.mouse.move(start.x + PAST_DRAG_THRESHOLD, start.y + PAST_DRAG_THRESHOLD, { steps: 5 })
-  await page.mouse.move(x, to.y + inset, { steps: 20 })
-  let scrolledTo = Number.NaN
-  await expect.poll(async () => {
-    const now = await scrollTop()
-    const settled = now === scrolledTo
-    scrolledTo = now
-    return settled
-  }, {
-    intervals: [100],
-  }).toBe(true)
-  const y = to.y - (scrolledTo - scrolledFrom) + inset
-  await page.mouse.move(x, y, { steps: 2 })
-  await page.mouse.move(x, y + 1, { steps: 2 })
+  await page.mouse.move(end.x, end.y, { steps: 20 })
+  await page.mouse.move(end.x, end.y + 1, { steps: 2 })
   await page.mouse.up()
 }
 
@@ -154,7 +140,7 @@ const ITEM_MOVE = /\/check-items\/[^/]+\/position$/
 
 const CHECKLIST_MOVE = /\/checklists\/[^/]+\/position$/
 
-test.describe("in a window tall enough that the dialog doesn't scroll", () => {
+test.describe("in a window that fits the dialog at its full height", () => {
   test.use({
     viewport: { width: 1280, height: 1200 },
   })

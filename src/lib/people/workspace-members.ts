@@ -20,6 +20,7 @@ export function toWorkspaceMembers({ pages }: WorkspaceMemberPages): WorkspaceMe
       id: user.id,
       fullName: fullName(user),
       username: user.username,
+      pictureUrl: user.profilePictureUrl,
       role,
       ...(user.pendingDeletion && { pendingDeletion: true }),
     }))),

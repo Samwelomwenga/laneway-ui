@@ -11,6 +11,14 @@ const SIGN_IN_PATH = "/sign-in"
 
 const SIGNED_OUT_ONLY_PATHS: ReadonlySet<string> = new Set([SIGN_IN_PATH, "/sign-up"])
 
+/** laneway-api's Google callback sends some errors to sign-in without knowing the browser has a session. */
+function signedInTarget(query: URLSearchParams): string {
+  const googleError = query.get("googleError")
+  return googleError === null
+    ? safeReturnTo(query.get("returnTo"))
+    : `/?${new URLSearchParams({ googleError })}`
+}
+
 function route(request: NextRequest): NextResponse {
   const { pathname, search } = request.nextUrl
   const hasRefreshCookie = (request.cookies.get(REFRESH_COOKIE)?.value ?? "") !== ""
@@ -23,7 +31,7 @@ function route(request: NextRequest): NextResponse {
 
   // Every refresh 401 clears both cookies, so this can't bounce a signed-out user back to sign-in.
   if (hasRefreshCookie && SIGNED_OUT_ONLY_PATHS.has(pathname)) {
-    return NextResponse.redirect(new URL(safeReturnTo(request.nextUrl.searchParams.get("returnTo")), request.url))
+    return NextResponse.redirect(new URL(signedInTarget(request.nextUrl.searchParams), request.url))
   }
 
   return NextResponse.next()

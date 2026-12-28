@@ -1,5 +1,7 @@
+import type { QueryClient } from "@tanstack/react-query"
 import { queryOptions } from "@tanstack/react-query"
 import { usernameAvailable } from "@/lib/api/auth"
+import { suggestUsernames } from "@/lib/auth/username"
 import { usernameKeys } from "@/lib/queries/keys"
 
 const DEBOUNCE_MS = 400
@@ -24,4 +26,18 @@ export const usernameQueries = {
     retry: false,
     staleTime: 30_000,
   }),
+}
+
+export async function suggestUsername(email: string, queryClient: QueryClient, signal: AbortSignal): Promise<string> {
+  for (const name of suggestUsernames(email)) {
+    const available = await usernameAvailable(name, { signal }).catch(() => null)
+    if (available === null) {
+      return name
+    }
+    queryClient.setQueryData(usernameQueries.available(name).queryKey, available)
+    if (available) {
+      return name
+    }
+  }
+  return ""
 }

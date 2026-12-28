@@ -1,8 +1,22 @@
 import type { PasswordCheckedFailure } from "@/types/auth"
-import { ApiError } from "@/lib/api/errors"
+import { apiErrorCopy } from "@/hooks/use-api-error"
+import { ApiError, needsPassword } from "@/lib/api/errors"
 import { copyForError, lastAdminCopy } from "@/lib/auth/error-copy"
 import { retryAfterOf } from "@/lib/auth/form-state"
 import { refusedPlaces } from "@/lib/auth/last-admin"
+
+/**
+ * For a request sent without a password. Its 429 is a rate limit, never a sign-in block, because the
+ * user has no password to get wrong.
+ */
+export function confirmedRefusalCopy(error: Error): string | null {
+  if (needsPassword(error)) {
+    return copyForError({ field: null, code: "hasPassword" })
+  }
+  return error instanceof ApiError && error.status === 429
+    ? apiErrorCopy(error)
+    : null
+}
 
 const FAILED = { reason: "failed" } as const
 

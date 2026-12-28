@@ -35,20 +35,29 @@ function formTags(source: string): string[] {
   return tags
 }
 
+const SHARED_FORMS = [
+  { tag: "<RowForm", path: "app/(protected)/settings/row-form.tsx" },
+  { tag: "<LinkForm", path: "components/email-link/link-form.tsx" },
+]
+
 const passwordForms = tsxFiles(SRC)
   .map(path => ({
     path: relative(SRC, path),
     source: readFileSync(path, "utf8"),
   }))
-  .filter(({ source }) => source.includes("<PasswordField"))
+  .filter(({ path, source }) => source.includes("<PasswordField") || SHARED_FORMS.some(form => form.path === path))
 
 describe("forms with a password field", () => {
   it("finds the password forms", () => {
-    expect(passwordForms.map(file => file.path)).toContain("app/(public)/sign-in/sign-in-form.tsx")
+    const paths = passwordForms.map(file => file.path)
+    expect(paths).toContain("app/(public)/sign-in/sign-in-form.tsx")
+    expect(paths).toEqual(expect.arrayContaining(SHARED_FORMS.map(form => form.path)))
   })
 
   it.each(passwordForms)("post their body in $path, so a submit before hydration keeps the password out of the URL", ({ source }) => {
-    for (const tag of formTags(source)) {
+    const tags = formTags(source)
+    expect(tags.length > 0 || SHARED_FORMS.some(form => source.includes(form.tag)), "no form this test can check").toBe(true)
+    for (const tag of tags) {
       expect(tag).toContain(`method="post"`)
     }
   })

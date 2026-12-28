@@ -1,20 +1,19 @@
 "use client"
 
-import type { EndedSessions } from "@/types/auth"
+import type { GoogleConfirmation } from "@/hooks/use-google-confirmation"
+import type { FormClosers } from "@/types/auth"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { FormProvider, useForm, useFormState } from "react-hook-form"
-import { FormOutcome } from "@/app/(protected)/settings/form-outcome"
+import { useForm, useFormState } from "react-hook-form"
+import { ConfirmedWithGoogle } from "@/app/(protected)/settings/confirm-with-google"
+import { confirmedRefusalCopy } from "@/app/(protected)/settings/password-checked-failure"
+import { RowForm } from "@/app/(protected)/settings/row-form"
 import { usePasswordChecked } from "@/app/(protected)/settings/use-password-checked"
 import { PasswordField } from "@/components/auth/password-field"
-import { Button } from "@/components/ui/button"
-import { FieldGroup, FieldSet } from "@/components/ui/field"
-import { useChangePassword } from "@/hooks/use-auth"
+import { useAddPassword, useChangePassword } from "@/hooks/use-auth"
 import { useUnsaved } from "@/hooks/use-unsaved"
-import { changePasswordSchema } from "@/lib/auth-schemas"
+import { addPasswordSchema, changePasswordSchema } from "@/lib/auth-schemas"
 
-const LOST_CHANGE_LABEL = "Change your password"
-
-export function PasswordForm() {
+export function ChangePasswordForm({ onDone, onCancel }: Readonly<Pick<FormClosers, "onDone" | "onCancel">>) {
   const changePassword = useChangePassword()
   const form = useForm({
     resolver: zodResolver(changePasswordSchema),
@@ -22,68 +21,55 @@ export function PasswordForm() {
   })
   const check = usePasswordChecked(form, { currentPassword: "currentPassword", newPassword: "newPassword" }, changePassword)
   const { isDirty } = useFormState({ control: form.control })
-  useUnsaved(isDirty ? LOST_CHANGE_LABEL : null)
+  useUnsaved(isDirty ? "Change your password" : null)
 
   return (
-    <>
-      {changePassword.isSuccess && <PasswordChanged ended={changePassword.data} />}
-      <FormOutcome notice={check.notice} />
-      <FormProvider {...form}>
-        <form
-          noValidate
-          method="post"
-          className="mt-section-gap max-w-100"
-          onSubmit={(event) => {
-            void form.handleSubmit(values => check.submit(values, () => form.reset()))(event)
-          }}
-        >
-          <FieldSet disabled={check.blocked}>
-            <FieldGroup>
-              <PasswordField name="currentPassword" label="Current password" autoComplete="current-password" />
-              <PasswordField
-                name="newPassword"
-                label="New password"
-                hint="Use 8 to 128 characters. Leave out your username, your email, and the word laneway."
-                autoComplete="new-password"
-              />
-              <div>
-                <Button type="submit" disabled={check.pending}>
-                  {check.pending
-                    ? "Checking…"
-                    : "Change password"}
-                </Button>
-              </div>
-            </FieldGroup>
-          </FieldSet>
-        </form>
-      </FormProvider>
-    </>
+    <RowForm
+      label="Change password"
+      form={form}
+      check={check}
+      submit={{ children: "Change password" }}
+      onSubmit={values => check.submit(values, onDone)}
+      onCancel={onCancel}
+    >
+      <PasswordField name="currentPassword" label="Current password" autoComplete="current-password" />
+      <NewPasswordField />
+    </RowForm>
   )
 }
 
-function PasswordChanged({ ended }: Readonly<{ ended: EndedSessions }>) {
+export function AddPasswordForm({ onDone, onCancel, onChangedElsewhere, confirmation }: Readonly<FormClosers & { confirmation: GoogleConfirmation }>) {
+  const addPassword = useAddPassword({ onChangedElsewhere, onFailed: confirmation.onFailed })
+  const form = useForm({
+    resolver: zodResolver(addPasswordSchema),
+    defaultValues: { newPassword: "" },
+  })
+  const check = usePasswordChecked(form, { newPassword: "newPassword" }, addPassword, confirmedRefusalCopy)
+  const { isDirty } = useFormState({ control: form.control })
+  useUnsaved(isDirty ? "Add a password" : null)
+
   return (
-    <div role="status" className="mb-6 max-w-120 rounded-list bg-success/10 p-4 text-body">
-      <p className="font-semibold">Your password changed.</p>
-      <SignedOutDevices ended={ended} />
-      <p className="mt-2 text-meta text-muted-foreground">We emailed you about the change.</p>
-    </div>
+    <RowForm
+      label="Add password"
+      form={form}
+      check={check}
+      submit={{ children: "Add password" }}
+      onSubmit={values => check.submit(values, onDone)}
+      onCancel={onCancel}
+    >
+      <ConfirmedWithGoogle />
+      <NewPasswordField />
+    </RowForm>
   )
 }
 
-function SignedOutDevices({ ended }: Readonly<{ ended: EndedSessions }>) {
-  if (!ended.known) {
-    return <p className="mt-1">Every other device was signed out.</p>
-  }
-  if (ended.sessions.length === 0) {
-    return <p className="mt-1">No other devices were signed in.</p>
-  }
+function NewPasswordField() {
   return (
-    <>
-      <p className="mt-1">These devices were signed out:</p>
-      <ul className="mt-1 list-disc ps-5">
-        {ended.sessions.map(session => <li key={session.id}>{session.device}</li>)}
-      </ul>
-    </>
+    <PasswordField
+      name="newPassword"
+      label="New password"
+      hint="Use 8 to 128 characters. Leave out your username, your email, and the word laneway."
+      autoComplete="new-password"
+    />
   )
 }

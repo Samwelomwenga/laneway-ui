@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { toastManager } from "@/components/ui/toast"
 import { ApiError, NetworkError, SessionEndedError } from "@/lib/api/errors"
 import { readLostChanges } from "@/lib/auth/lost-changes"
-import { sessionStarted } from "@/lib/auth/session-ended"
+import { signedInPageLoaded } from "@/lib/auth/session-ended"
 import { getQueryClient, setQueryRouter } from "@/lib/queries/client"
 import { reportError } from "@/lib/telemetry/browser-report"
 import { memoryStorage } from "@/test/storage"
@@ -62,7 +62,7 @@ beforeEach(() => {
   history.replaceState(null, "", "/settings/sessions?tab=1")
   addToast.mockReturnValue("toast-id")
   setQueryRouter(router)
-  sessionStarted()
+  signedInPageLoaded()
 })
 
 afterEach(() => {
@@ -128,7 +128,7 @@ describe("the ended handler", () => {
 
   it("goes to sign-in again once a new session starts", async () => {
     await runQuery(async () => Promise.reject(new SessionEndedError()), "first")
-    sessionStarted()
+    signedInPageLoaded()
     await runQuery(async () => Promise.reject(new SessionEndedError()), "second")
 
     expect(router.replace).toHaveBeenCalledTimes(2)

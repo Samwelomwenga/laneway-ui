@@ -1,11 +1,14 @@
 "use client"
 
+import type { GoogleConfirmation } from "@/hooks/use-google-confirmation"
 import type { Profile } from "@/types/api/user"
 import { useQuery } from "@tanstack/react-query"
+import { Suspense } from "react"
 import { DownloadData, useDownloadDisclosure } from "@/app/(protected)/settings/download-data"
 import { EmailSettings } from "@/app/(protected)/settings/email-settings"
 import { LeaveForm } from "@/app/(protected)/settings/leave-form"
-import { PasswordForm } from "@/app/(protected)/settings/password-form"
+import { PasswordAndGoogle } from "@/app/(protected)/settings/password-and-google"
+import { ProfileDetails } from "@/app/(protected)/settings/profile-details"
 import { SessionsList } from "@/app/(protected)/settings/sessions-list"
 import { ApiErrorNotice } from "@/components/api-error-notice"
 import { DeletedWorkspaces } from "@/components/deletion/deleted-workspaces"
@@ -13,8 +16,8 @@ import { ThemeRadioGroup } from "@/components/theme-choices"
 import { Button } from "@/components/ui/button"
 import { useDeletionPreview } from "@/hooks/use-auth"
 import { useDataExportStatus } from "@/hooks/use-data-export"
+import { useGoogleConfirmation } from "@/hooks/use-google-confirmation"
 import { profileQueries, useTimeZone } from "@/hooks/use-profile"
-import { fullName } from "@/lib/api/profile"
 import { soleAdminPlaces } from "@/lib/auth/last-admin"
 import { formatDateIn, formatDateTimeIn } from "@/lib/dates"
 
@@ -29,13 +32,12 @@ function PaneHeading({ title, description }: Readonly<{ title: string, descripti
 
 function WithProfile({ children }: Readonly<{ children: (profile: Profile) => React.JSX.Element }>) {
   const profile = useQuery(profileQueries.me())
-  if (profile.isPending) {
-    return <p role="status" className="text-body text-muted-foreground">Loading…</p>
+  if (profile.data !== undefined) {
+    return children(profile.data)
   }
-  if (profile.isError) {
-    return <ApiErrorNotice state={profile.error} onRetry={() => void profile.refetch()} />
-  }
-  return children(profile.data)
+  return profile.isError
+    ? <ApiErrorNotice state={profile.error} onRetry={() => void profile.refetch()} />
+    : <p role="status" className="text-body text-muted-foreground">Loading…</p>
 }
 
 export function ProfilePane() {
@@ -43,35 +45,21 @@ export function ProfilePane() {
     <>
       <PaneHeading title="Profile" description="Your name, your username, and the email you sign in with." />
       <WithProfile>
-        {profile => (
-          <dl className="flex flex-col gap-form-gap">
-            {[
-              {
-                term: "Name",
-                detail: fullName(profile),
-              },
-              { term: "Username", detail: profile.username },
-              { term: "Email", detail: profile.email },
-            ].map(row => (
-              <div key={row.term}>
-                <dt className="text-meta text-muted-foreground">{row.term}</dt>
-                <dd className="text-body break-words">{row.detail}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
+        {profile => <ProfileDetails profile={profile} />}
       </WithProfile>
-      <YourData />
+      <Suspense>
+        <YourData />
+      </Suspense>
     </>
   )
 }
 
-export function DownloadDataFirst() {
-  const download = useDownloadDisclosure()
+function DownloadDataFirst({ confirmation }: Readonly<{ confirmation: GoogleConfirmation }>) {
+  const download = useDownloadDisclosure(confirmation)
   return (
     <div className="mt-section-gap">
       {download.open
-        ? <DownloadData onClose={download.close} />
+        ? <DownloadData confirmation={confirmation} onClose={download.close} />
         : <Button variant="secondary" ref={download.returnFocusRef} onClick={download.show}>Download your data first</Button>}
     </div>
   )
@@ -80,7 +68,8 @@ export function DownloadDataFirst() {
 function YourData() {
   const status = useDataExportStatus()
   const timeZone = useTimeZone()
-  const download = useDownloadDisclosure()
+  const confirmation = useGoogleConfirmation("Profile", "export")
+  const download = useDownloadDisclosure(confirmation)
   const lastCompletedAt = status.data?.lastCompletedAt ?? null
   return (
     <section aria-labelledby="your-data" className="mt-section-gap max-w-150 border-t pt-section-gap">
@@ -99,7 +88,7 @@ function YourData() {
       </div>
       {download.open && (
         <div className="mt-section-gap">
-          <DownloadData onClose={download.close} />
+          <DownloadData confirmation={confirmation} onClose={download.close} />
         </div>
       )}
     </section>
@@ -115,6 +104,12 @@ export function AppearancePane() {
   )
 }
 
+function howEmailIsUsed({ email, hasPassword }: Profile): string {
+  return hasPassword
+    ? `You sign in with ${email}.`
+    : `You sign in with Google, and we email you at ${email}.`
+}
+
 export function EmailPane() {
   return (
     <WithProfile>
@@ -122,7 +117,7 @@ export function EmailPane() {
         <>
           <PaneHeading
             title="Email"
-            description={`You sign in with ${profile.email}. A new address only takes over once you open the link we send it.`}
+            description={`${howEmailIsUsed(profile)} A new address only takes over once you open the link we send it.`}
           />
           <EmailSettings email={profile.email} pending={pendingChange(profile)} />
         </>
@@ -141,11 +136,13 @@ function pendingChange({ pendingEmail, pendingEmailExpiresAt, timeZone }: Profil
   }
 }
 
-export function PasswordPane() {
+export function PasswordAndGooglePane() {
   return (
     <>
-      <PaneHeading title="Password" description="Changing your password signs out every other device. This one stays signed in." />
-      <PasswordForm />
+      <PaneHeading title="Password and Google" description="The ways you can sign in. With both set up, either one works." />
+      <WithProfile>
+        {profile => <PasswordAndGoogle profile={profile} />}
+      </WithProfile>
     </>
   )
 }
@@ -168,15 +165,26 @@ const LEAVING_MEANS = [
   "Cards and comments you added to shared boards stay, shown as \"Deleted user\".",
 ]
 
-export function LeavePane({ beforeForm }: Readonly<{ beforeForm?: React.ReactNode }>) {
+export function LeaveSettingsPane() {
+  const leaveConfirmation = useGoogleConfirmation("Leave", "leave")
+  const exportConfirmation = useGoogleConfirmation("Leave", "export")
+  return <LeavePane confirmation={leaveConfirmation} beforeForm={<DownloadDataFirst confirmation={exportConfirmation} />} />
+}
+
+type LeavePaneProps = Readonly<{
+  confirmation: GoogleConfirmation
+  beforeForm?: React.ReactNode
+}>
+
+export function LeavePane({ confirmation, beforeForm }: LeavePaneProps) {
   return (
     <WithProfile>
-      {profile => <LeaveDetails timeZone={profile.timeZone} beforeForm={beforeForm} />}
+      {profile => <LeaveDetails timeZone={profile.timeZone} confirmation={confirmation} beforeForm={beforeForm} />}
     </WithProfile>
   )
 }
 
-function LeaveDetails({ timeZone, beforeForm }: Readonly<Pick<Profile, "timeZone"> & { beforeForm: React.ReactNode }>) {
+function LeaveDetails({ timeZone, confirmation, beforeForm }: LeavePaneProps & Readonly<Pick<Profile, "timeZone">>) {
   const preview = useDeletionPreview()
   if (preview.data === undefined) {
     return preview.isError
@@ -192,7 +200,7 @@ function LeaveDetails({ timeZone, beforeForm }: Readonly<Pick<Profile, "timeZone
       </ul>
       <DeletedWorkspaces workspaces={preview.data.soleMemberWorkspaces} headingLevel={3} />
       {beforeForm}
-      <LeaveForm deletionDate={date} soleAdminOf={soleAdminPlaces(preview.data)} />
+      <LeaveForm deletionDate={date} soleAdminOf={soleAdminPlaces(preview.data)} confirmation={confirmation} />
     </>
   )
 }

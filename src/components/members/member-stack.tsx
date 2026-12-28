@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils"
 const RING = "ring-2 ring-background"
 
 type MemberStackProps = Readonly<Omit<React.ComponentProps<typeof Button>, "children" | "aria-label"> & {
-  members: Pick<BoardMember, "id" | "fullName">[]
+  members: Pick<BoardMember, "id" | "fullName" | "pictureUrl">[]
   /** Read before the count, as in "Board members, 4". */
   label: string
   totalCount?: number

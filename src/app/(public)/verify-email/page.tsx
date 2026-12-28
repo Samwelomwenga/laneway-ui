@@ -38,7 +38,9 @@ function VerifyEmail({ token }: Readonly<{ token: LinkToken }>) {
           description="It may have expired, been used already, or been replaced by a newer one. If you already verified, sign in. If not, we can send a fresh link."
         >
           <LinkActions>
-            <ResendVerificationForm />
+            <div className="w-full max-w-sm">
+              <ResendVerificationForm />
+            </div>
             <LinkButtons>
               <LinkButton to={SIGN_IN} variant="secondary" />
             </LinkButtons>

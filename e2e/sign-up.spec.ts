@@ -36,14 +36,31 @@ test("a stale-terms refusal reloads the page", async ({ page }) => {
 
   await submitSignUp(page, newUser())
 
-  await expect(page.getByLabel("First name")).toHaveValue("")
-  await expect(page.getByRole("checkbox", { name: "I agree to the Terms of Service" })).not.toBeChecked()
+  await expect(page.getByRole("button", { name: "Continue with email" })).toBeVisible()
+  await expect(page.getByLabel("Email")).toHaveValue("")
   await expect(page).toHaveURL("/sign-up")
 })
 
-test("an invite's sign-up link prefills the email and says why", async ({ page }) => {
+test("an invite's sign-up link opens a page about the invite, and a password fills in the address", async ({ page }) => {
   await page.goto("/sign-up#email=a%40b.test")
 
+  await expect(page.getByRole("heading", { level: 1, name: "Join your team on Laneway" })).toBeVisible()
+  await expect(page.getByText("a@b.test")).toBeVisible()
+  await page.getByRole("button", { name: "Use a password instead" }).click()
+
   await expect(page.getByLabel("Email")).toHaveValue("a@b.test")
-  await expect(page.getByText("Sign up with this email to join the boards you were invited to.")).toBeVisible()
+  await expect(page.getByLabel("First name")).toBeFocused()
+})
+
+test("sign-up opened again from sign-in drops the invite", async ({ page }) => {
+  await page.goto("/sign-up#email=a%40b.test")
+  await expect(page.getByRole("heading", { level: 1, name: "Join your team on Laneway" })).toBeVisible()
+
+  await page.getByRole("link", { name: "Sign in" }).click()
+  await expect(page).toHaveURL("/sign-in")
+  await page.getByRole("link", { name: "Sign up" }).click()
+
+  await expect(page).toHaveURL("/sign-up")
+  await expect(page.getByRole("heading", { level: 1, name: "Sign up" })).toBeVisible()
+  await expect(page.getByLabel("Email")).toHaveValue("")
 })

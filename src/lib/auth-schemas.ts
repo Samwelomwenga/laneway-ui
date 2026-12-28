@@ -1,3 +1,4 @@
+import type { ProofKind } from "@/types/auth"
 import { z } from "zod"
 import { copyForError } from "@/lib/auth/error-copy"
 import { isUsername, normalizeUsername, USERNAME_COPY } from "@/lib/auth/username"
@@ -28,24 +29,34 @@ export const emailField = z.email({
 
 const passwordField = z.string().min(1, { error: "Enter your password." })
 
+const proofFields = {
+  password: passwordField,
+  google: z.undefined(),
+}
+
 export const noFieldsSchema = z.object({})
+
+export const emailStepSchema = z.object({ email: emailField })
 
 export const signInSchema = z.object({
   email: emailField,
   password: passwordField,
 })
 
-export const signUpSchema = z.object({
+export const newUserSchema = z.object({
   firstName: z.string().trim().min(1, { error: "Enter your first name." }),
   lastName: z.string().trim().min(1, { error: "Enter your last name." }),
   username: z
     .string()
     .min(1, { error: USERNAME_COPY.empty })
     .refine(value => isUsername(normalizeUsername(value)), { error: USERNAME_COPY.format }),
-  email: emailField,
-  password: newPasswordField,
   termsAccepted: z.boolean(),
   ageConfirmed: z.boolean(),
+})
+
+export const signUpSchema = newUserSchema.extend({
+  email: emailField,
+  password: newPasswordField,
 })
 
 export type SignUpValues = z.infer<typeof signUpSchema>
@@ -54,7 +65,7 @@ export const forgotPasswordSchema = z.object({ email: emailField })
 
 export const requestDeleteLinkSchema = z.object({ email: emailField })
 
-export const resendVerificationSchema = z.object({ email: emailField })
+export const resendVerificationSchema = z.object({ unverifiedEmail: emailField })
 
 export const resetPasswordSchema = z.object({ newPassword: newPasswordField })
 
@@ -68,17 +79,35 @@ export const changePasswordSchema = z.object({
   newPassword: newPasswordField,
 })
 
-export const leaveLanewaySchema = z.object({ password: passwordField })
+export const addPasswordSchema = z.object({ newPassword: newPasswordField })
 
-export const downloadDataSchema = z.object({ exportPassword: passwordField })
+export const linkPasswordSchema = z.object({ linkPassword: passwordField })
 
-export const changeEmailSchema = z.object({
-  newEmail: z.email({
-    error: issue => issue.input === ""
-      ? "Enter the new email."
-      : "Enter an email address like sam@example.com.",
-  }),
-  password: passwordField,
-})
+export function leaveLanewaySchema(proof: ProofKind) {
+  return z.object({
+    leavePassword: proofFields[proof],
+  })
+}
 
-export const pendingEmailSchema = z.object({ pendingPassword: passwordField })
+export function downloadDataSchema(proof: ProofKind) {
+  return z.object({
+    exportPassword: proofFields[proof],
+  })
+}
+
+export function changeEmailSchema(proof: ProofKind) {
+  return z.object({
+    newEmail: z.email({
+      error: issue => issue.input === ""
+        ? "Enter the new email."
+        : "Enter an email address like sam@example.com.",
+    }),
+    emailPassword: proofFields[proof],
+  })
+}
+
+export function pendingEmailSchema(proof: ProofKind) {
+  return z.object({
+    pendingPassword: proofFields[proof],
+  })
+}
