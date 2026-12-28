@@ -25,6 +25,14 @@ export function useTimeZone(): string {
   }).data ?? "UTC"
 }
 
+/** True until the profile loads. */
+export function useHasPassword(): boolean {
+  return useQuery({
+    ...profileQueries.me(),
+    select: profile => profile.hasPassword,
+  }).data ?? true
+}
+
 const PHOTO_SCOPE = "profilePhoto"
 
 async function showSavedPhoto(queryClient: QueryClient, saved: Profile): Promise<void> {

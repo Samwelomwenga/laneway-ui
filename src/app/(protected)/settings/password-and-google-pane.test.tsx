@@ -323,11 +323,11 @@ describe("adding a password", () => {
   it("keeps the form and what's typed when laneway-api can't be reached for the profile either", async () => {
     vi.mocked(addPassword).mockRejectedValue(new NetworkError(new TypeError("offline")))
     await open(GOOGLE_ONLY, "?googleConfirmed=1")
-    vi.mocked(getProfile).mockRejectedValue(new NetworkError(new TypeError("offline")))
+    vi.mocked(getProfile).mockReset().mockRejectedValue(new NetworkError(new TypeError("offline")))
 
     await submitNewPassword()
 
-    await vi.waitFor(() => expect(getProfile).toHaveBeenCalledTimes(2))
+    await vi.waitFor(() => expect(getProfile).toHaveBeenCalledOnce())
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(screen.getByRole("alert").textContent).toBe("Something went wrong. Try again.")
     expect(screen.getByLabelText<HTMLInputElement>("New password").value).toBe("a new strong password")

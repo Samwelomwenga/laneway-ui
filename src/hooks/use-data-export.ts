@@ -1,3 +1,5 @@
+import type { GoogleConfirmation } from "@/hooks/use-google-confirmation"
+import type { ProofOfUser } from "@/types/api/auth"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useRef, useState } from "react"
 import { downloadDataExport, getDataExportStatus } from "@/lib/api/data-export"
@@ -13,14 +15,14 @@ export function useDataExportStatus() {
   })
 }
 
-export function useDownloadData() {
+export function useDownloadData({ onFailed }: Pick<GoogleConfirmation, "onFailed">) {
   const queryClient = useQueryClient()
   const [receiving, setReceiving] = useState<{ bytes: number } | null>(null)
   const runningRef = useRef<AbortController>(null)
   useEffect(() => () => runningRef.current?.abort(), [])
 
   const mutation = useMutation({
-    mutationFn: async (password: string) => {
+    mutationFn: async (password: ProofOfUser["password"]) => {
       const running = new AbortController()
       runningRef.current = running
       setReceiving(null)
@@ -37,6 +39,7 @@ export function useDownloadData() {
     meta: {
       lostChange: () => "Download your data",
     },
+    onError: onFailed,
     onSettled: async (_fileName, error) => {
       const refreshed = queryClient.invalidateQueries({ queryKey: dataExportKeys.root })
       if (error instanceof ApiError && error.hasCode("tooManyExports")) {

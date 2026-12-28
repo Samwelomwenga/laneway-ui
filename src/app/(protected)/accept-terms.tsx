@@ -10,6 +10,7 @@ import { SignOutDialog } from "@/components/app-shell/sign-out-dialog"
 import { ConfirmCheckbox } from "@/components/auth/confirm-checkbox"
 import { AcceptTermsText } from "@/components/legal/accept-terms-text"
 import { Button } from "@/components/ui/button"
+import { useGoogleConfirmation } from "@/hooks/use-google-confirmation"
 import { useAcceptTerms } from "@/hooks/use-terms"
 import { isStaleTerms } from "@/lib/api/errors"
 import { TERMS } from "@/lib/legal/terms"
@@ -82,8 +83,11 @@ function AcceptForm({ acceptedVersion }: Pick<AcceptTermsProps, "acceptedVersion
 }
 
 function WaysOut() {
-  const [leaving, setLeaving] = useState(false)
-  const download = useDownloadDisclosure()
+  const leaveConfirmation = useGoogleConfirmation("AcceptTerms", "leave")
+  const exportConfirmation = useGoogleConfirmation("AcceptTerms", "export")
+  const [toggledLeaving, setToggledLeaving] = useState<boolean | null>(null)
+  const leaving = toggledLeaving ?? leaveConfirmation.cameBack
+  const download = useDownloadDisclosure(exportConfirmation)
   const [signingOut, setSigningOut] = useState(false)
   return (
     <div className="mt-section-gap border-t pt-4">
@@ -95,7 +99,7 @@ function WaysOut() {
           </li>
         )}
         <li>
-          <Button variant="link" size="inline" aria-expanded={leaving} aria-controls="leave-laneway" onClick={() => setLeaving(open => !open)}>
+          <Button variant="link" size="inline" aria-expanded={leaving} aria-controls="leave-laneway" onClick={() => setToggledLeaving(!leaving)}>
             Leave Laneway
           </Button>
         </li>
@@ -105,12 +109,12 @@ function WaysOut() {
         <SignInBlockBanner />
         {download.open && (
           <div className="mt-section-gap">
-            <DownloadData onClose={download.close} />
+            <DownloadData confirmation={exportConfirmation} onClose={download.close} />
           </div>
         )}
         {leaving && (
           <section id="leave-laneway" aria-label="Leave Laneway" className="mt-section-gap">
-            <LeavePane />
+            <LeavePane confirmation={leaveConfirmation} />
           </section>
         )}
       </SignInBlockProvider>

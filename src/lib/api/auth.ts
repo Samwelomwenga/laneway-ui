@@ -1,4 +1,4 @@
-import type { Credentials, CurrentPassword, DeletionPreview, EmailChange, EmailChangeUndo, FirstPassword, GoogleReturnPlace, GoogleSignUpPrefill, GoogleUrl, NewGoogleUser, NewUser, PasswordChange, PasswordReset } from "@/types/api/auth"
+import type { Credentials, CurrentPassword, DeletionPreview, EmailChange, EmailChangeUndo, FirstPassword, GoogleReturnPlace, GoogleSignUpPrefill, GoogleUrl, NewGoogleUser, NewUser, PasswordChange, PasswordReset, ProofOfUser } from "@/types/api/auth"
 import { apiClient } from "@/lib/api/client"
 
 const NO_REFRESH = { refresh: false } as const
@@ -100,7 +100,7 @@ export async function confirmDeleteRequest({ token }: { token: string }): Promis
 }
 
 /** Starts the user's pending deletion, ends every session, and clears this device's cookies. */
-export async function leaveLaneway({ password }: { password: string }): Promise<void> {
+export async function leaveLaneway({ password }: ProofOfUser): Promise<void> {
   await apiClient.post("/auth/delete-user", { password })
 }
 

@@ -620,7 +620,7 @@ One form downloads a user's data export. It opens in place from "Your data" at t
 
 - The button that opens it hides while it's open. The form takes focus, and the button gets focus back when the form closes.
 - "Your data" shows when the user's last data export finished. Before the first one, it says what the zip is.
-- The form lists what the zip holds, then asks for the password. Download is a secondary button, because the pending deletion and accept screens already have a primary one. "N of 5 left today" sits across from the buttons.
+- The form lists what the zip holds, then asks for the password, or for a [Google confirmation](#confirm-with-google). Download is a secondary button, because the pending deletion and accept screens already have a primary one. Once the form shows, "N of 5 left today" sits across from the buttons.
 - An incorrect password shows under the field. Every other refusal is an error notice above it. With none left today, the notice names the time the user can start another, and the field and Download are disabled.
 - While the zip arrives, a busy bar and the size received replace the form. laneway-api doesn't know the size up front, so the bar never shows a share. Leaving the page closes the form and stops the data export.
 - The last step names the saved file and offers Done.
@@ -631,11 +631,22 @@ Settings > Password and Google lists the ways a user signs in, one row each. `Pa
 
 - A row has a mark, a name, `meta` text, and a secondary button. The button opens the row's form in place and hides while it's open. One form is open at a time. The form takes focus, and Cancel gives focus back to the button.
 - When the user can't unlink Google, the row has no button, and its text says why.
-- A user with no password sees "First, confirm it's you" and "Confirm with Google" in place of the form, because the trip to Google drops anything typed. Back from Google, the form opens under "Confirmed with Google. Finish within 5 minutes." in `success`. If that runs out, the confirm step returns.
+- A user with no password goes through the [confirm step](#confirm-with-google) before "Add password" shows its form.
 - "Confirm with Google" and "Link Google" look like the Google button on sign-in.
 - What happened at Google shows as a notice above the rows. It goes when the user opens a row or leaves the pane.
 - If another tab or device got there first, the form closes. An error notice above the rows takes focus and says what changed.
 - When a form succeeds, its row closes. A `success` panel above the rows takes focus and names the devices it signed out.
+
+### Confirm with Google
+
+A user with no password confirms with Google in place of giving one. Adding a password, changing the email, Leave Laneway, and the data export hide their form behind it, because the trip to Google drops anything typed. `ConfirmWithGoogleFirst` in `src/app/(protected)/settings/confirm-with-google.tsx` builds the step.
+
+- The step says "First, confirm it's you", why, and "Confirm with Google". It has a Cancel button only where the form behind it has one.
+- Back from Google, the form that asked opens under "Confirmed with Google. Finish within 5 minutes." in `success`. Other forms on the screen keep their own step.
+- laneway-api takes a confirmation once. The step returns when the change goes through, when the 5 minutes run out, and when a data export stops partway or the user cancels it.
+- What went wrong at Google shows as a notice at the top of Email and of Password and Google. On Leave Laneway and on every data export form it shows inside the form, because the top can be off the screen.
+- The button is disabled when the user can't finish: they're the only admin somewhere, or have started 5 data exports in a day.
+- With an email change waiting for its link, one confirmation covers sending the link again, cancelling, or picking another email.
 
 ### Motion
 

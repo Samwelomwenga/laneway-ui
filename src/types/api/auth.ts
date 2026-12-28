@@ -31,13 +31,16 @@ export type PasswordReset = { token: string, newPassword: string }
 
 export type EmailChangeUndo = { token: string, recentPassword: string, newPassword: string }
 
-export type EmailChange = { password: string, newEmail: string }
+export type EmailChange = { newEmail: string } & ProofOfUser
 
 export type PasswordChange = { currentPassword: string, newPassword: string }
 
 export type FirstPassword = { newPassword: string }
 
 export type CurrentPassword = { password: string }
+
+/** Left out by a user with no password, whose Google confirmation takes its place. */
+export type ProofOfUser = { password: string | undefined }
 
 type Place = { id: string, name: string }
 

@@ -11,7 +11,12 @@ const googleReturnParsers = {
   googleError: parseAsString,
 }
 
-const NOTHING: GoogleReturn = { linked: false, confirmed: false, error: null }
+export const NO_GOOGLE_RETURN: GoogleReturn = { linked: false, confirmed: false, error: null }
+
+export function useHasUnreadGoogleReturn(): boolean {
+  const [query] = useQueryStates(googleReturnParsers)
+  return Object.values(query).some(value => value !== null)
+}
 
 /**
  * Reads what laneway-api put in the URL after a trip to Google, then takes it out of the URL.
@@ -36,7 +41,7 @@ export function useGoogleReturn(): { visit: number, googleReturn: GoogleReturn }
     setState({
       visit: state.visit + 1,
       pathname,
-      googleReturn: NOTHING,
+      googleReturn: NO_GOOGLE_RETURN,
     })
   }
 

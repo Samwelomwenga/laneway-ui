@@ -2,6 +2,7 @@ import type { SignOutReason } from "@/lib/auth/broadcast"
 import { faro } from "@grafana/faro-web-sdk"
 import { forgetLastWorkspace } from "@/hooks/use-last-workspace"
 import { forgetKick, rememberKick } from "@/lib/auth/broadcast"
+import { forgetConfirmingFor } from "@/lib/auth/google-confirmation"
 import { forgetInvitedEmail } from "@/lib/auth/invited-email"
 import { forgetPendingSignUp } from "@/lib/auth/pending-sign-up"
 import { forgetAllSeen } from "@/lib/copies/seen"
@@ -9,6 +10,7 @@ import { forgetAllSeen } from "@/lib/copies/seen"
 function clearBrowserState(): void {
   forgetLastWorkspace()
   forgetAllSeen()
+  forgetConfirmingFor()
   forgetInvitedEmail()
   forgetPendingSignUp()
   faro.api.resetSession()

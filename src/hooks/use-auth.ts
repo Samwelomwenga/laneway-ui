@@ -1,3 +1,4 @@
+import type { GoogleConfirmation } from "@/hooks/use-google-confirmation"
 import type { CurrentPassword, EmailChange, EmailChangeUndo, FirstPassword, GoogleReturnPlace, GoogleSignUpPrefill, NewUser, PasswordChange, PasswordReset, Session } from "@/types/api/auth"
 import type { EndedSessions, FormClosers } from "@/types/auth"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -151,13 +152,16 @@ export function useUndoEmailChange() {
 /** `lostChange` names the request on the sign-in page if the session ends before it lands. */
 export type EmailChangeRequest = EmailChange & { lostChange: string }
 
-export function useChangeEmail() {
+type OnFailed = Pick<GoogleConfirmation, "onFailed">
+
+export function useChangeEmail({ onFailed }: OnFailed) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async ({ password, newEmail }: EmailChangeRequest) => changeEmail({ password, newEmail }),
     meta: {
       lostChange: (request: EmailChangeRequest) => request.lostChange,
     },
+    onError: onFailed,
     onSuccess: async () => queryClient.invalidateQueries({
       queryKey: profileKeys.me(),
     }),
@@ -170,12 +174,12 @@ async function readSessionsBypassingCache(): Promise<Session[] | null> {
 
 type ChangedElsewhere = Pick<FormClosers, "onChangedElsewhere">
 
-function useSignInWaysCallbacks({ onChangedElsewhere }: ChangedElsewhere) {
+function useSignInWaysCallbacks({ onChangedElsewhere }: Partial<ChangedElsewhere>) {
   const queryClient = useQueryClient()
   return {
     onError: (error: Error) => {
       if (error instanceof ApiError && error.status === 409) {
-        onChangedElsewhere(apiErrorCopy(error))
+        onChangedElsewhere?.(apiErrorCopy(error))
       }
     },
     onSettled: (_: unknown, error: Error | null) => {
@@ -208,7 +212,7 @@ export function useChangePassword() {
   })
 }
 
-export function useAddPassword({ onChangedElsewhere, onUnconfirmed }: ChangedElsewhere & { onUnconfirmed: () => void }) {
+export function useAddPassword({ onChangedElsewhere, onFailed }: ChangedElsewhere & OnFailed) {
   const { onError, onSettled } = useSignInWaysCallbacks({ onChangedElsewhere })
   return useMutation({
     mutationFn: async (first: FirstPassword) => endingOtherSessions(async () => addPassword(first)),
@@ -218,9 +222,7 @@ export function useAddPassword({ onChangedElsewhere, onUnconfirmed }: ChangedEls
     ...FAIL_WHEN_OFFLINE,
     onError: (error) => {
       onError(error)
-      if (error instanceof ApiError && error.hasCode("requiresGoogleConfirmation")) {
-        onUnconfirmed()
-      }
+      onFailed(error)
     },
     onSettled,
   })
@@ -249,7 +251,7 @@ export function useLinkGoogle(changedElsewhere: ChangedElsewhere) {
   })
 }
 
-export function useConfirmWithGoogle(returnTo: GoogleReturnPlace, changedElsewhere: ChangedElsewhere) {
+export function useConfirmWithGoogle(returnTo: GoogleReturnPlace, changedElsewhere: Partial<ChangedElsewhere>) {
   return useMutation({
     mutationFn: async () => startGoogleConfirmation(returnTo),
     ...FAIL_WHEN_OFFLINE,
@@ -292,13 +294,14 @@ export function useCancelDeletion() {
   })
 }
 
-export function useLeaveLaneway() {
+export function useLeaveLaneway({ onFailed }: OnFailed) {
   const leave = useLeaveSession()
   return useMutation({
     mutationFn: leaveLaneway,
     meta: {
       lostChange: () => "Leave Laneway",
     },
+    onError: onFailed,
     onSuccess: () => leave("/left"),
   })
 }

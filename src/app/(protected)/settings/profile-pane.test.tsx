@@ -2,6 +2,7 @@ import type * as ProfileApi from "@/lib/api/profile"
 import type { Profile } from "@/types/api/user"
 import { cleanup, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { NuqsTestingAdapter } from "nuqs/adapters/testing"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ProfilePane } from "@/app/(protected)/settings/panes"
 import { Toaster } from "@/components/ui/toast"
@@ -31,7 +32,7 @@ async function open(profile: Partial<Profile> = {}) {
     ...adaWithPhoto,
     ...profile,
   })
-  renderWithQueries(<Toaster><ProfilePane /></Toaster>)
+  renderWithQueries(<NuqsTestingAdapter><Toaster><ProfilePane /></Toaster></NuqsTestingAdapter>)
   await screen.findByText("ada@laneway.test")
 }
 

@@ -28,6 +28,10 @@ export type FormClosers = {
 
 export type GoogleReturn = { linked: boolean, confirmed: boolean, error: string | null }
 
+export type ProofKind = "password" | "google"
+
+export type GoogleConfirmedAction = "addPassword" | "changeEmail" | "leave" | "export"
+
 export type PasswordCheckedFailure
   = | { reason: "invalid", errors: Partial<Record<string, string>> }
     | { reason: "blocked", retryAfterSeconds: number }

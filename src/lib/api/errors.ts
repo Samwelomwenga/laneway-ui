@@ -58,6 +58,11 @@ export function isStaleTerms(error: unknown): boolean {
   return error instanceof ApiError && error.hasCode("staleTerms")
 }
 
+/** laneway-api refused a request sent without a password, because the user has one. */
+export function needsPassword(error: Error): boolean {
+  return error instanceof ApiError && error.errors.some(({ field, code }) => field === "password" && code === "required")
+}
+
 export class SessionEndedError extends Error {
   constructor() {
     super("The session ended")

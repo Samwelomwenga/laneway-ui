@@ -6,6 +6,7 @@ import { HomeSkeleton, NoWorkspace } from "@/app/(protected)/w/[workspaceId]/hom
 import { ApiErrorNotice } from "@/components/api-error-notice"
 import { SidebarInset } from "@/components/ui/sidebar"
 import { useCreateParam } from "@/hooks/use-create-param"
+import { useHasUnreadGoogleReturn } from "@/hooks/use-google-return"
 import { useLastWorkspace } from "@/hooks/use-last-workspace"
 import { useWorkspaces } from "@/hooks/use-workspaces"
 import { workspaceHref } from "@/lib/routes"
@@ -24,7 +25,11 @@ function WorkspaceRedirect() {
   const lastWorkspace = useLastWorkspace()
   const workspaces = useWorkspaces()
   const { open: openCreate } = useCreateParam()
-  const target = lastWorkspace ?? workspaces.data?.[0]?.id
+  // laneway-api returns here from Google for the pending deletion and accept screens.
+  const mayBeGated = useHasUnreadGoogleReturn() && !workspaces.isSuccess
+  const target = mayBeGated
+    ? undefined
+    : lastWorkspace ?? workspaces.data?.[0]?.id
 
   if (target !== undefined) {
     redirect(workspaceHref(target))

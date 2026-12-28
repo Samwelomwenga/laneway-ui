@@ -12,6 +12,7 @@ import { GoogleMark } from "@/components/auth/google-button"
 import { Notice } from "@/components/auth/notice"
 import { Icon } from "@/components/icon"
 import { Button } from "@/components/ui/button"
+import { useGoogleConfirmation } from "@/hooks/use-google-confirmation"
 import { useGoogleReturn } from "@/hooks/use-google-return"
 import { formatDateIn } from "@/lib/dates"
 import { focusOnMount } from "@/lib/utils"
@@ -34,8 +35,6 @@ type View
     | { state: "done", title: string, ended: EndedSessions }
     | { state: "changedElsewhere", copy: string }
 
-type Confirmation = "none" | "live" | "ranOut"
-
 /** Must run inside `SignInBlockProvider`. */
 export function PasswordAndGoogle({ profile }: Readonly<{ profile: Profile }>) {
   const { visit, googleReturn } = useGoogleReturn()
@@ -45,12 +44,11 @@ export function PasswordAndGoogle({ profile }: Readonly<{ profile: Profile }>) {
 type RowsProps = Readonly<{ profile: Profile, googleReturn: GoogleReturn }>
 
 function Rows({ profile, googleReturn }: RowsProps) {
-  const cameFromConfirming = !profile.hasPassword && (googleReturn.confirmed || googleReturn.error !== null)
+  const confirmation = useGoogleConfirmation("Password", "addPassword")
   const [view, setView] = useState<View>({
     state: "untouched",
-    form: cameFromConfirming ? "addPassword" : null,
+    form: confirmation.cameBack ? "addPassword" : null,
   })
-  const [confirmation, setConfirmation] = useState<Confirmation>(googleReturn.confirmed ? "live" : "none")
   const openForm = view.state === "open" || view.state === "untouched"
     ? view.form
     : null
@@ -79,19 +77,19 @@ function Rows({ profile, googleReturn }: RowsProps) {
         onOpen={open}
       >
         {openForm === "changePassword" && <ChangePasswordForm onDone={finish("Your password changed.")} onCancel={cancel("changePassword")} />}
-        {openForm === "addPassword" && confirmation === "live" && (
+        {openForm === "addPassword" && confirmation.status === "live" && (
           <AddPasswordForm
             onDone={finish("You have a password now.")}
             onCancel={cancel("addPassword")}
             onChangedElsewhere={showChangedElsewhere}
-            onUnconfirmed={() => setConfirmation("ranOut")}
+            confirmation={confirmation}
           />
         )}
-        {openForm === "addPassword" && confirmation !== "live" && (
+        {openForm === "addPassword" && confirmation.status !== "live" && (
           <ConfirmWithGoogleFirst
             why="Google confirms it's you before you add a password."
-            ranOut={confirmation === "ranOut"}
-            returnTo="Password"
+            focusOnOpen
+            confirmation={confirmation}
             onCancel={cancel("addPassword")}
             onChangedElsewhere={showChangedElsewhere}
           />

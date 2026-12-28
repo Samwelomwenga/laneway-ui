@@ -19,3 +19,9 @@ export const ada: Profile = {
   bio: null,
   profilePictureUrl: null,
 }
+
+export const adaWithGoogleOnly: Profile = {
+  ...ada,
+  hasPassword: false,
+  googleLinkedAt: "2026-12-01T09:00:00Z",
+}
