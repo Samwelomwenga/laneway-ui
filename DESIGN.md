@@ -268,7 +268,7 @@ List tint, by theme:
 
 ### Avatar colors
 
-laneway-api gives a user no picture, so initials are the avatar. The disc is one of four moss steps, picked by hashing the user id. No label hue appears, so an avatar never reads as a label.
+The avatar is the user's Google photo if laneway-api has one and it loads, and their initials if not. The disc is one of four moss steps, picked by hashing the user id. No label hue appears, so an avatar never reads as a label.
 
 | Step | Light disc              | Light initials                 | Dark disc               | Dark initials                  |
 | ---- | ----------------------- | ------------------------------ | ----------------------- | ------------------------------ |
@@ -497,25 +497,25 @@ The sidebar uses `sidebar`, 1.25rem `nav` icons, and lime `sidebar-accent` with 
 
 Cobble, a small matte pebble creature. It appears only on screens that would otherwise be empty or blocked, never on a screen with cards, and never in a dialog, toast, or banner. It is always decorative: `aria-hidden="true"` and an empty `alt`. The heading and text beside it carry the whole message. [ADR 0004](docs/adr/0004-mascot-raster-from-masko.md) records why it is raster art from masko.ai.
 
-| Placement                                           | Expression                          | Format                    | Size                         |
-| --------------------------------------------------- | ----------------------------------- | ------------------------- | ---------------------------- |
-| No workspaces yet                                   | welcoming                           | animated once, then still | hero                         |
-| Onboarding, first step                              | welcoming                           | animated once, then still | hero                         |
-| Onboarding, later steps                             | pointing toward the action          | still                     | hero                         |
-| Empty board, no lists yet                           | inviting, gesturing at "Add a list" | still                     | small                        |
-| Empty workspace, no boards yet                      | pointing toward "New board"         | still                     | small                        |
-| 404, and a board or workspace you can't read        | puzzled                             | still                     | hero                         |
-| Full-page error                                     | apologetic                          | still                     | hero                         |
-| Full-page offline, nothing cached                   | waiting                             | still                     | hero                         |
-| Sign-in, sign-up, forgot password, check your email | neutral base                        | still                     | panel from 64rem, hero below |
-| Delete account, and its confirm screen              | neutral base                        | still                     | panel from 64rem, hero below |
-| Email verified, password reset done                 | pleased                             | still                     | hero                         |
-| Email-link page, ready or working                   | neutral base, waiting while working | still                     | hero                         |
-| Email-link page, done                               | pleased                             | still                     | hero                         |
-| Email-link page, any failure                        | puzzled                             | still                     | hero                         |
-| Signed out                                          | inviting                            | still                     | hero                         |
-| Left Laneway                                        | neutral base                        | still                     | hero                         |
-| Pending deletion                                    | waiting                             | still                     | hero                         |
+| Placement                                                          | Expression                          | Format                    | Size                         |
+| ------------------------------------------------------------------ | ----------------------------------- | ------------------------- | ---------------------------- |
+| No workspaces yet                                                  | welcoming                           | animated once, then still | hero                         |
+| Onboarding, first step                                             | welcoming                           | animated once, then still | hero                         |
+| Onboarding, later steps                                            | pointing toward the action          | still                     | hero                         |
+| Empty board, no lists yet                                          | inviting, gesturing at "Add a list" | still                     | small                        |
+| Empty workspace, no boards yet                                     | pointing toward "New board"         | still                     | small                        |
+| 404, and a board or workspace you can't read                       | puzzled                             | still                     | hero                         |
+| Full-page error                                                    | apologetic                          | still                     | hero                         |
+| Full-page offline, nothing cached                                  | waiting                             | still                     | hero                         |
+| Sign-in, sign-up, "Almost done", forgot password, check your email | neutral base                        | still                     | panel from 64rem, hero below |
+| Delete account, and its confirm screen                             | neutral base                        | still                     | panel from 64rem, hero below |
+| Email verified, password reset done                                | pleased                             | still                     | hero                         |
+| Email-link page, ready or working                                  | neutral base, waiting while working | still                     | hero                         |
+| Email-link page, done                                              | pleased                             | still                     | hero                         |
+| Email-link page, any failure                                       | puzzled                             | still                     | hero                         |
+| Signed out                                                         | inviting                            | still                     | hero                         |
+| Left Laneway                                                       | neutral base                        | still                     | hero                         |
+| Pending deletion                                                   | waiting                             | still                     | hero                         |
 
 - 404 and "can't read this board" share one screen, so the app never reveals that a private board exists.
 - Stills are transparent PNGs, named like `cobble-pleased.png`. The one clip is WebM with an HEVC fallback for Safari. It plays once in under 5 seconds and rests on its last frame. Nothing loops.
@@ -552,7 +552,7 @@ The shell is only 1.5 to 3.7:1 against the light board. That is accepted for `ar
 
 ### Split edge
 
-The split edge is the layout for sign-in, sign-up, forgot password, check your email, and the two delete-account pages, and for no other screen. Every other email-link page, 404, errors, onboarding, and empty states stay centered edges. `SplitEdge` in `src/components/split-edge.tsx` builds it.
+The split edge is the layout for sign-in, sign-up, the "Almost done" step, forgot password, check your email, and the two delete-account pages, and for no other screen. Every other email-link page, 404, errors, onboarding, and empty states stay centered edges. `SplitEdge` in `src/components/split-edge.tsx` builds it.
 
 - From 64rem up there are two equal columns with no gap and no page padding. The form is on the left and the panel on the right.
 - The form column has "Laneway" in `title` at the top left, with 1.5rem padding above and below, 1rem at the sides, and 2.5rem at the sides from 64rem up. The form is centered in its half. It stops at 24rem wide, and at 28rem from 64rem up, so less empty space surrounds it on a wide screen.
@@ -569,6 +569,7 @@ The split edge is the layout for sign-in, sign-up, forgot password, check your e
 - Sign-in and sign-up open with "Continue with Google", an "or" divider, and one email field. `GoogleOrEmail` in `src/components/auth/google-or-email.tsx` builds them. Continuing with an email opens the rest of the form in place, keeps the email, and moves focus to the first empty field. That step never calls laneway-api, so it can't say whether a user exists.
 - The Google button is `card` with a `border` hairline, so the lime button stays the primary action. Google's mark keeps its own four colors.
 - What went wrong at Google shows as a notice above the Google button on `/sign-in`.
+- `/sign-up/google` is the "Almost done" step of a Google sign-up. It names the email in a line of text, never in a field. If Google sent a photo, it shows as a member avatar beside a "Remove photo" link, and removing it shows the initials. When the sign-up is gone, "Start again with Google" replaces the whole form.
 
 ### Legal pages
 

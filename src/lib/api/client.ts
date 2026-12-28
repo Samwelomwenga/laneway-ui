@@ -9,7 +9,7 @@ const API_V1 = "/api/v1"
 
 const REFRESH_LOCK = "lnw:refresh"
 
-/** Survives sign-out. It holds only the time a refresh, password sign-in, or verification last set the cookies, and tabs read it to skip a refresh they don't need. */
+/** Survives sign-out. It holds only the time a refresh, password sign-in, verification, or Google sign-up last set the cookies, and tabs read it to skip a refresh they don't need. */
 const COOKIES_SET_AT_KEY = "lnw:refreshed-at"
 
 const SUPERSEDED_WAIT_MS = 500
@@ -231,12 +231,17 @@ async function request<T>(method: Method, path: string, body: unknown, options?:
 
 /**
  * For calls that sign in. laneway-api ends the browser's old session on them, so the reply to a refresh
- * running at the same time would clear or overwrite the new cookies.
+ * running at the same time would clear or overwrite the new cookies. On a 202 laneway-api set no cookies,
+ * so `signedIn` is false.
  */
-async function startSession(path: string, body: unknown): Promise<void> {
-  await navigator.locks.request(REFRESH_LOCK, async () => {
-    await request("POST", path, body, { refresh: false })
-    rememberCookiesSet()
+async function startSession(path: string, body: unknown): Promise<{ signedIn: boolean }> {
+  return navigator.locks.request(REFRESH_LOCK, async () => {
+    const response = await exchange("POST", path, body, { refresh: false })
+    const signedIn = response.status !== 202
+    if (signedIn) {
+      rememberCookiesSet()
+    }
+    return { signedIn }
   })
 }
 

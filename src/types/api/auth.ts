@@ -21,6 +21,8 @@ export type GoogleSignUpPrefill = {
   returnTo: string
 }
 
+export type NewGoogleUser = Omit<NewUser, "email" | "password"> & { keepPhoto: boolean }
+
 export type PasswordReset = { token: string, newPassword: string }
 
 export type EmailChangeUndo = { token: string, recentPassword: string, newPassword: string }

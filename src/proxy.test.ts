@@ -6,8 +6,8 @@ import { config, proxy } from "@/proxy"
 
 const REFRESH = "__Host-Http-lnw_refresh"
 
-const csp = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://storage.laneway.test; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
-const devCsp = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://storage.laneway.test; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+const csp = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://lh3.googleusercontent.com https://storage.laneway.test; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+const devCsp = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://lh3.googleusercontent.com https://storage.laneway.test; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
 
 const fetchMock = vi.fn<typeof fetch>()
 
@@ -88,8 +88,8 @@ describe("proxy redirect", () => {
     expect(getRedirectUrl(response)).toBe("https://laneway.test/sign-in?returnTo=%2Fsettings%2Femail")
   })
 
-  it("never redirects away from a public path", () => {
-    const response = proxy(request("/sign-up"))
+  it.each(["/sign-up", "/sign-up/google"])("never redirects away from the public path %s", (path) => {
+    const response = proxy(request(path))
 
     expect(getRedirectUrl(response)).toBeNull()
   })
@@ -135,8 +135,8 @@ describe("proxy signed-in redirect", () => {
     expect(getRedirectUrl(response)).toBe("https://laneway.test/settings")
   })
 
-  it("leaves other public pages alone", () => {
-    const response = proxy(request("/forgot-password", signedIn))
+  it.each(["/forgot-password", "/sign-up/google"])("leaves %s alone", (path) => {
+    const response = proxy(request(path, signedIn))
 
     expect(getRedirectUrl(response)).toBeNull()
   })
@@ -162,7 +162,7 @@ describe("proxy content security policy", () => {
   it("names whatever storage origin the server started with", () => {
     vi.stubEnv("LANEWAY_STORAGE_ORIGIN", "https://storage.other.test")
 
-    expect(cspFor("/sign-up")).toContain("img-src 'self' data: blob: https://storage.other.test;")
+    expect(cspFor("/sign-up")).toContain("img-src 'self' data: blob: https://lh3.googleusercontent.com https://storage.other.test;")
   })
 
   it("keeps upgrade-insecure-requests off when storage answers on plain http", () => {
@@ -170,7 +170,7 @@ describe("proxy content security policy", () => {
 
     const policy = cspFor("/sign-up")
 
-    expect(policy).toContain("img-src 'self' data: blob: http://127.0.0.1:54421;")
+    expect(policy).toContain("img-src 'self' data: blob: https://lh3.googleusercontent.com http://127.0.0.1:54421;")
     expect(policy).not.toContain("upgrade-insecure-requests")
   })
 

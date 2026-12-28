@@ -6,16 +6,19 @@ type GoogleButtonProps = Readonly<{
   className?: string
 }>
 
+export function googleStartHref(returnTo: string): string {
+  return `/api/v1/auth/google/start?${new URLSearchParams({ returnTo })}`
+}
+
 /** A plain link, because laneway-api answers with a redirect to Google that only a full page load can follow. */
 export function GoogleButton({ returnTo, className }: GoogleButtonProps) {
-  const query = new URLSearchParams({ returnTo })
   return (
     <Button
       variant="secondary"
       className={cn("w-full border border-border bg-card", className)}
       nativeButton={false}
       render={(
-        <a href={`/api/v1/auth/google/start?${query}`}>
+        <a href={googleStartHref(returnTo)}>
           <GoogleMark />
           Continue with Google
         </a>

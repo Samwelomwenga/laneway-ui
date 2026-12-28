@@ -1,15 +1,18 @@
-import type { EmailChange, EmailChangeUndo, NewUser, PasswordChange, PasswordReset, Session } from "@/types/api/auth"
+import type { EmailChange, EmailChangeUndo, GoogleSignUpPrefill, NewUser, PasswordChange, PasswordReset, Session } from "@/types/api/auth"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
 import { ignoringEndedSession, useLeaveSession } from "@/hooks/use-leave-session"
 import { profileQueries } from "@/hooks/use-profile"
+import { suggestUsername } from "@/hooks/use-username"
 import {
   cancelDeletion,
   changeEmail,
   changePassword,
   confirmDeleteRequest,
   confirmEmailChange,
+  finishGoogleSignUp,
   forgotPassword,
+  getGoogleSignUp,
   leaveLaneway,
   previewDeleteRequest,
   previewDeletion,
@@ -26,7 +29,8 @@ import { listSessions } from "@/lib/api/sessions"
 import { postAuthMessage } from "@/lib/auth/broadcast"
 import { endBrowserSession } from "@/lib/auth/browser-state"
 import { forgetPendingSignUp, rememberPendingSignUp } from "@/lib/auth/pending-sign-up"
-import { profileKeys } from "@/lib/queries/keys"
+import { safeReturnTo } from "@/lib/auth/return-to"
+import { googleSignUpKeys, profileKeys } from "@/lib/queries/keys"
 import { endedSessions } from "@/lib/sessions"
 
 /** Loads a new document, because Next keeps the last user's pages mounted, with what they typed, across a client-side navigation. */
@@ -55,6 +59,36 @@ export function useSignUp() {
     onSuccess: (_, user: NewUser) => {
       rememberPendingSignUp(user.email)
       router.push("/check-your-email")
+    },
+  })
+}
+
+export function useGoogleSignUpPrefill() {
+  return useQuery({
+    queryKey: googleSignUpKeys.prefill(),
+    queryFn: async ({ client, signal }) => {
+      const prefill = await getGoogleSignUp(signal)
+      return {
+        ...prefill,
+        username: await suggestUsername(prefill.email, client, signal),
+      }
+    },
+    staleTime: Infinity,
+  })
+}
+
+export function useFinishGoogleSignUp({ email, returnTo }: Pick<GoogleSignUpPrefill, "email" | "returnTo">) {
+  const router = useRouter()
+  const enter = useEnterSession()
+  return useMutation({
+    mutationFn: finishGoogleSignUp,
+    onSuccess: ({ signedIn }) => {
+      if (signedIn) {
+        enter(safeReturnTo(returnTo))
+        return
+      }
+      rememberPendingSignUp(email)
+      router.replace("/check-your-email")
     },
   })
 }

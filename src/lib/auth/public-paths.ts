@@ -3,6 +3,7 @@ import { requireEnv } from "@/lib/env"
 const PUBLIC_PATHS: ReadonlySet<string> = new Set([
   "/sign-in",
   "/sign-up",
+  "/sign-up/google",
   "/forgot-password",
   "/check-your-email",
   "/verify-email",

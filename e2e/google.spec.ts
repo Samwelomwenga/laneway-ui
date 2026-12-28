@@ -1,9 +1,8 @@
 import { randomUUID } from "node:crypto"
-import { apiFailure } from "./api"
 import { signedInUser } from "./auth"
 import { confirmWithGoogle, linkGoogle, removePassword } from "./database"
 import { expect, test } from "./fixtures"
-import { stubGoogleFlow, stubGoogleSignUp } from "./google"
+import { stubGoogleFlow } from "./google"
 
 test("laneway-api takes a seeded Google confirmation from a user with no password", async ({ page }) => {
   const { email } = await signedInUser(page)
@@ -59,35 +58,5 @@ test("the flow stub sends the browser through the callback, which seeds before i
   expect(seeded).toBe(true)
   expect(bodies).toEqual([
     { returnTo: "Email" },
-  ])
-})
-
-test("the sign-up stub serves the ticket and answers the form", async ({ page }) => {
-  const prefill = {
-    email: "ada@example.com",
-    emailTrusted: true,
-    firstName: "Ada",
-    lastName: null,
-    photoUrl: null,
-    returnTo: "/",
-  }
-  const { bodies } = await stubGoogleSignUp(page, prefill, apiFailure(409, "Someone already has that email.", "duplicate"))
-  await page.goto("/privacy")
-
-  const signUp = await page.evaluate(async () => {
-    const ticket = await fetch("/api/v1/auth/google/sign-up")
-    const finished = await fetch("/api/v1/auth/google/sign-up", {
-      method: "POST",
-      body: JSON.stringify({ username: "ada" }),
-    })
-    return { ticket: await ticket.json() as unknown, status: finished.status }
-  })
-
-  expect(signUp).toMatchObject({
-    ticket: { data: prefill },
-    status: 409,
-  })
-  expect(bodies).toEqual([
-    { username: "ada" },
   ])
 })

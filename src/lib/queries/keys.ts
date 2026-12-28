@@ -49,6 +49,13 @@ export const usernameKeys = {
   available: (name: string) => [...usernameBase.root, "available", name] as const,
 }
 
+const googleSignUpBase = createKeys("googleSignUp")
+
+export const googleSignUpKeys = {
+  ...googleSignUpBase,
+  prefill: () => [...googleSignUpBase.root, "prefill"] as const,
+}
+
 const profileBase = createKeys("profile")
 
 export const profileKeys = {

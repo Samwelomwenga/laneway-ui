@@ -20,6 +20,7 @@ const ROUTE_PATTERNS = [
   "/settings/sessions",
   "/sign-in",
   "/sign-up",
+  "/sign-up/google",
   "/signed-out",
   "/specimen",
   "/specimen/board",

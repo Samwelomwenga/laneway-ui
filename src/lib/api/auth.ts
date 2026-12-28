@@ -1,4 +1,4 @@
-import type { Credentials, DeletionPreview, EmailChange, EmailChangeUndo, NewUser, PasswordChange, PasswordReset } from "@/types/api/auth"
+import type { Credentials, DeletionPreview, EmailChange, EmailChangeUndo, GoogleSignUpPrefill, NewGoogleUser, NewUser, PasswordChange, PasswordReset } from "@/types/api/auth"
 import { apiClient } from "@/lib/api/client"
 
 const NO_REFRESH = { refresh: false } as const
@@ -20,6 +20,15 @@ export async function signIn(credentials: Credentials): Promise<void> {
 
 export async function signUp(user: NewUser): Promise<void> {
   await apiClient.post("/auth/sign-up", user, NO_REFRESH)
+}
+
+/** Reads the sign-up that laneway-api keeps in a cookie for 30 minutes after Google. */
+export async function getGoogleSignUp(signal?: AbortSignal): Promise<GoogleSignUpPrefill> {
+  return apiClient.get("/auth/google/sign-up", { signal, ...NO_REFRESH })
+}
+
+export async function finishGoogleSignUp(user: NewGoogleUser): Promise<{ signedIn: boolean }> {
+  return apiClient.startSession("/auth/google/sign-up", user)
 }
 
 export async function forgotPassword(email: string): Promise<void> {

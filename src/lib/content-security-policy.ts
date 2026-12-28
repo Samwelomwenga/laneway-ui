@@ -11,8 +11,8 @@ export function contentSecurityPolicy(): string {
     "default-src 'self'",
     scriptSrc,
     "style-src 'self' 'unsafe-inline'",
-    // Attachment content answers with a redirect to a signed URL on the storage host.
-    `img-src 'self' data: blob: ${storageOrigin}`,
+    // Attachment content answers with a redirect to a signed URL on the storage host. laneway-api takes a Google profile photo from lh3 only.
+    `img-src 'self' data: blob: https://lh3.googleusercontent.com ${storageOrigin}`,
     "font-src 'self'",
     "connect-src 'self'",
     "object-src 'none'",

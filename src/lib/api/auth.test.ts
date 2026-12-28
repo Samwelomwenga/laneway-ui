@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { signIn, verifyEmail } from "@/lib/api/auth"
+import { finishGoogleSignUp, getGoogleSignUp, signIn, verifyEmail } from "@/lib/api/auth"
 import { apiClient } from "@/lib/api/client"
 import { FakeLocks } from "@/test/locks"
 import { memoryStorage } from "@/test/storage"
@@ -7,6 +7,17 @@ import { memoryStorage } from "@/test/storage"
 const fetchMock = vi.fn<typeof fetch>()
 
 let locks: FakeLocks
+
+const googleSignUp = {
+  firstName: "Ada",
+  lastName: "Odhiambo",
+  username: "ada",
+  language: "en-KE",
+  timeZone: "Africa/Nairobi",
+  termsVersion: "2026-12-23",
+  ageConfirmed: true,
+  keepPhoto: true,
+}
 
 function reply(status: number, code = "none"): Response {
   return Response.json({
@@ -54,6 +65,11 @@ describe.each([
     "verifyEmail",
     "/auth/verify-email",
     async () => verifyEmail({ token: "t" }),
+  ],
+  [
+    "finishGoogleSignUp",
+    "/auth/google/sign-up",
+    async () => finishGoogleSignUp(googleSignUp),
   ],
 ])("%s", (_, path, startSession) => {
   it("waits for another tab's refresh to finish before it sends", async () => {
@@ -123,5 +139,62 @@ describe.each([
       "/auth/refresh",
       "/boards",
     ])
+  })
+})
+
+describe("the Google sign-up calls", () => {
+  it("says a 200 signed the user in", async () => {
+    fetchMock.mockResolvedValue(reply(200))
+
+    await expect(finishGoogleSignUp(googleSignUp)).resolves.toEqual({ signedIn: true })
+  })
+
+  it("lets a waiting refresh run after a 202, because that reply sets no cookies", async () => {
+    const held = Promise.withResolvers<Response>()
+    const boards = [
+      reply(401),
+      reply(200),
+    ]
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.endsWith("/auth/google/sign-up")) {
+        return held.promise
+      }
+      return url.endsWith("/boards")
+        ? boards.shift() ?? reply(500)
+        : reply(200)
+    })
+    const finished = finishGoogleSignUp(googleSignUp)
+    await vi.waitFor(() => expect(sentPaths()).toEqual(["/auth/google/sign-up"]))
+    const read = apiClient.get("/boards")
+    await vi.waitFor(() => expect(locks.requested).toHaveLength(2))
+
+    vi.setSystemTime(Date.now() + 1_000)
+    held.resolve(reply(202))
+
+    await expect(finished).resolves.toEqual({ signedIn: false })
+    await read
+    expect(sentPaths()).toEqual([
+      "/auth/google/sign-up",
+      "/boards",
+      "/auth/refresh",
+      "/boards",
+    ])
+  })
+
+  it.each([
+    [
+      "getGoogleSignUp",
+      async () => getGoogleSignUp(),
+    ],
+    [
+      "finishGoogleSignUp",
+      async () => finishGoogleSignUp(googleSignUp),
+    ],
+  ])("sends no refresh when %s gets a 401, because that means the sign-up is gone", async (_, call) => {
+    fetchMock.mockResolvedValue(reply(401, "noGoogleSignUp"))
+
+    await expect(call()).rejects.toMatchObject({ name: "ApiError", status: 401 })
+    expect(sentPaths()).toEqual(["/auth/google/sign-up"])
   })
 })
