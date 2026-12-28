@@ -1,7 +1,6 @@
 "use client"
 
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useEffect } from "react"
 import { FormProvider, useForm } from "react-hook-form"
 import { AgreeAndSubmit } from "@/app/(public)/sign-up/agree-and-submit"
 import { signUpDetails } from "@/app/(public)/sign-up/sign-up-details"
@@ -13,6 +12,10 @@ import { TextField } from "@/components/auth/text-field"
 import { FieldGroup } from "@/components/ui/field"
 import { useSignUp } from "@/hooks/use-auth"
 import { signUpSchema } from "@/lib/auth-schemas"
+
+function focusFirstName(form: HTMLFormElement | null) {
+  form?.querySelector<HTMLInputElement>("#firstName")?.focus()
+}
 
 export function SignUpForm({ email }: Readonly<{ email: string }>) {
   const signUp = useSignUp()
@@ -28,17 +31,13 @@ export function SignUpForm({ email }: Readonly<{ email: string }>) {
       ageConfirmed: false,
     },
   })
-  const { setFocus } = form
-
-  useEffect(() => {
-    setFocus("firstName")
-  }, [setFocus])
 
   return (
     <>
       {signUp.error !== null && <SignUpResult failure={signUpFailure(signUp.error)} submittedAt={signUp.submittedAt} />}
       <FormProvider {...form}>
         <form
+          ref={focusFirstName}
           noValidate
           method="post"
           className="mt-form-gap"

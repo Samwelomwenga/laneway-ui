@@ -2,7 +2,6 @@
 
 import type { SignInFailure } from "@/app/(public)/sign-in/sign-in-failure"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useEffect } from "react"
 import { FormProvider, useForm } from "react-hook-form"
 import { signInFailure } from "@/app/(public)/sign-in/sign-in-failure"
 import { FooterLink } from "@/components/auth/footer-link"
@@ -17,17 +16,16 @@ import { useSignIn } from "@/hooks/use-auth"
 import { signInSchema } from "@/lib/auth-schemas"
 import { copyForError, signInBlockHint } from "@/lib/auth/error-copy"
 
+function focusPassword(form: HTMLFormElement | null) {
+  form?.querySelector<HTMLInputElement>("#password")?.focus()
+}
+
 export function SignInForm({ email, returnTo }: Readonly<{ email: string, returnTo: string }>) {
   const signIn = useSignIn(returnTo)
   const form = useForm({
     resolver: zodResolver(signInSchema),
     defaultValues: { email, password: "" },
   })
-  const { setFocus } = form
-
-  useEffect(() => {
-    setFocus("password")
-  }, [setFocus])
 
   const busy = signIn.isPending || signIn.isSuccess
 
@@ -42,6 +40,7 @@ export function SignInForm({ email, returnTo }: Readonly<{ email: string, return
       )}
       <FormProvider {...form}>
         <form
+          ref={focusPassword}
           noValidate
           method="post"
           className="mt-form-gap"
