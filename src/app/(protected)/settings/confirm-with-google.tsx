@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button"
 import { apiErrorCopy } from "@/hooks/use-api-error"
 import { useConfirmWithGoogle } from "@/hooks/use-auth"
 import { SessionEndedError } from "@/lib/api/errors"
-import { rememberConfirmingFor } from "@/lib/auth/google-confirmation"
 import { focusOnMount } from "@/lib/utils"
 
 const RAN_OUT = "Your Google confirmation ran out. Confirm again to carry on."
@@ -43,7 +42,7 @@ export function ConfirmWithGoogleFirst({ confirmation, why, disabled = false, fo
           disabled={disabled}
           onClick={() => confirm.mutate(undefined, {
             onSuccess: ({ url }) => {
-              rememberConfirmingFor(confirmation.action)
+              confirmation.rememberAsking()
               location.assign(url)
             },
           })}

@@ -7,7 +7,7 @@ import { useState } from "react"
 import { NO_GOOGLE_RETURN, useGoogleReturn } from "@/hooks/use-google-return"
 import { useHasPassword } from "@/hooks/use-profile"
 import { ApiError, ExportDroppedError, needsPassword } from "@/lib/api/errors"
-import { confirmingFor } from "@/lib/auth/google-confirmation"
+import { confirmingFor, rememberConfirmingFor } from "@/lib/auth/google-confirmation"
 import { profileKeys } from "@/lib/queries/keys"
 
 type Ended = { visit: number, status: "ranOut" | "spent" }
@@ -36,12 +36,12 @@ export function useGoogleConfirmation(returnTo: GoogleReturnPlace, action: Googl
 
   return {
     returnTo,
-    action,
     proof,
     googleReturn,
     status,
     isAsking: proof === "google" && status !== "live",
     cameBack: proof === "google" && (googleReturn.confirmed || googleReturn.error !== null),
+    rememberAsking: () => rememberConfirmingFor(action),
     spend: () => setEnded({ visit, status: "spent" }),
     onFailed: (error: Error) => {
       const mayBeSpent = error instanceof ExportDroppedError || error.name === "AbortError"
