@@ -32,6 +32,7 @@ async function openInviteWithGoogle(page: Page, invited: string, picked: GoogleS
     json: envelope(null),
   })
   await page.goto(`/sign-up#email=${encodeURIComponent(invited)}`)
+  await expect(page.getByRole("heading", { level: 1, name: "Join your team on Laneway" })).toBeVisible()
   await page.getByText("Continue with Google").click()
   await expect(page).toHaveURL("/sign-up/google")
 }
