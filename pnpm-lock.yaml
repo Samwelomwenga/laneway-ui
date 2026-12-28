@@ -235,6 +235,9 @@ importers:
       '@tanstack/react-query':
         specifier: ^5.108.4
         version: 5.108.4(@types/react@19.3.0)(react@19.3.0)
+      '@thesvg/react':
+        specifier: ^4.1.11
+        version: 4.1.11(react@19.3.0)
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -2254,6 +2257,12 @@ packages:
     engines: {node: '>=12', npm: '>=6'}
     peerDependencies:
       '@testing-library/dom': '>=7.21.4'
+
+  '@thesvg/react@4.1.11':
+    resolution: {integrity: sha512-wq7Wf2QbXowEkkGR224zah2h93w7fgV+SozBZKnh41JccS43fNCsJrJjje7xExQ/r3FeqgslbJj40CcqaDIdWA==}
+    engines: {node: '>=18'}
+    peerDependencies:
+      react: '>=18'
 
   '@ts-morph/common@0.27.0':
     resolution: {integrity: sha512-Wf29UqxWDpc+i61k3oIOzcUfQt79PIT9y/MWfAGlrkjg6lBC1hwDECLXPVJAhWjiGbfBCxZd65F/LIZF3+jeJQ==}
@@ -7420,6 +7429,10 @@ snapshots:
   '@testing-library/user-event@14.6.14(@testing-library/dom@10.4.2)':
     dependencies:
       '@testing-library/dom': 10.4.2
+
+  '@thesvg/react@4.1.11(react@19.3.0)':
+    dependencies:
+      react: 19.3.0
 
   '@ts-morph/common@0.27.0':
     dependencies:
